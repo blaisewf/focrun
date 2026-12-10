@@ -1,0 +1,84 @@
+name: Native mobile previews
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUSTUP_TOOLCHAIN: stable
+  CARGO_TERM_COLOR: always
+
+jobs:
+  android:
+    name: Android debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - name: Install Android SDK and Rust targets
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' 'ndk;29.0.13846066'
+          echo "NDK_HOME=$ANDROID_HOME/ndk/29.0.13846066" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android x86_64-linux-android
+      - name: Build ARM64 and emulator APK
+        working-directory: apps/workbench
+        run: |
+          npm run tauri -- android init --ci --skip-targets-install
+          npm run tauri -- android build --ci --debug --apk --target aarch64 x86_64 -- --locked
+      - name: Verify native libraries and Android package
+        run: |
+          apk=$(find apps/workbench/src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' -print -quit)
+          test -n "$apk"
+          unzip -Z1 "$apk" > apk-files.txt
+          grep -q '^lib/arm64-v8a/libcontroller_workbench.so$' apk-files.txt
+          grep -q '^lib/x86_64/libcontroller_workbench.so$' apk-files.txt
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
+          mkdir -p dist
+          cp "$apk" dist/controller-studio-android-debug.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-debug
+          path: dist/controller-studio-android-debug.apk
+          if-no-files-found: error
+
+  ios:
+    name: iPhone unsigned archive
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - run: rustup target add aarch64-apple-ios
+      - name: Build iPhone archive
+        working-directory: apps/workbench
+        run: |
+          npm run tauri -- ios init --ci --skip-targets-install
+          npm run tauri -- ios build --ci --no-sign --archive-only -- --locked
+      - name: Verify archive and local network usage description
+        run: |
+          archive=$(find apps/workbench/src-tauri/gen/apple -type d -name '*.xcarchive' -print -quit)
+          test -n "$archive"
+          app=$(find "$archive/Products/Applications" -maxdepth 1 -type d -name '*.app' -print -quit)
+          test -n "$app"
+          plutil -extract NSLocalNetworkUsageDescription raw "$app/Info.plist"
+          mkdir -p dist
+          ditto -c -k --keepParent "$archive" dist/controller-studio-iphone-unsigned.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: iphone-unsigned-archive
+          path: dist/controller-studio-iphone-unsigned.zip
+          if-no-files-found: error

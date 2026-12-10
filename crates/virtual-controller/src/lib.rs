@@ -18,11 +18,12 @@ use controller_core::config::{
 use controller_core::custom_config::{
     CHUNK_BYTES, CUSTOM_CONFIG, CUSTOM_CONFIG_DEFAULT, CUSTOM_CONFIG_XML,
 };
-use controller_core::device_files::{FILE_LIST, FILE_READ};
+use controller_core::device_files::{FILE_LIST, FILE_MKDIR, FILE_READ, FILE_REMOVE, FILE_WRITE};
 use controller_core::diagnostics::DiagnosticKind;
 use controller_core::frame::{self, Decoder};
 use controller_core::read_command::ReadCommand;
 use controller_core::setup::MotorMeasurements;
+use device_files::SimDeviceFiles;
 use telemetry::SimTelemetry;
 
 use controller_core::version::{
@@ -50,7 +51,7 @@ struct Target {
     schemas: BTreeMap<u8, Schema>,
     bootloader: Option<SimBootloader>,
     custom: Option<CustomConfig>,
-    demo_files: bool,
+    device_files: Option<SimDeviceFiles>,
     input_sweep: telemetry::InputSweep,
     motor_model: Option<MotorMeasurements>,
 }
@@ -64,7 +65,7 @@ impl Target {
             schemas: BTreeMap::new(),
             bootloader: None,
             custom: None,
-            demo_files: false,
+            device_files: None,
             input_sweep: telemetry::InputSweep::default(),
             motor_model: None,
         })
@@ -149,7 +150,7 @@ impl VirtualController {
             inductance_uh: 23.8,
             flux_linkage_mwb: 5.2,
         });
-        controller.local.demo_files = true;
+        controller.local.device_files = Some(SimDeviceFiles::default());
         remote.motor_model = Some(MotorMeasurements {
             resistance_mohm: 22.8,
             inductance_uh: 41.6,
@@ -243,11 +244,16 @@ impl VirtualController {
                 {
                     transmit(&reply);
                 }
-            } else if matches!(command, FILE_LIST | FILE_READ) {
-                if target.demo_files {
-                    if let Some(reply) = device_files::reply(command, body) {
-                        transmit(&reply);
-                    }
+            } else if matches!(
+                command,
+                FILE_LIST | FILE_READ | FILE_WRITE | FILE_MKDIR | FILE_REMOVE
+            ) {
+                if let Some(reply) = target
+                    .device_files
+                    .as_mut()
+                    .and_then(|files| files.reply(command, body))
+                {
+                    transmit(&reply);
                 }
             } else if !body.is_empty() {
                 if let Some(reply) = target.set_config(command, body) {

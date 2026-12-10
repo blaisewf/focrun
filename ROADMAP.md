@@ -33,7 +33,7 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [ ] Add legacy and current handshake oracles, capability negotiation and per-connection request handling.
 - [x] Add typed motor/setup telemetry and a deterministic virtual plant.
 - [ ] Port terminal replies, reconnect scenarios and general transport fault injection.
-- [x] Build the static Next.js/Tauri 2 configuration shell with typed transport interfaces, a dark palette, desktop sidebar, and mobile navigation. Browser smoke-tested at phone and widescreen widths. Linux Tauri release binary built.
+- [x] Build the static Next.js/Tauri 2 configuration shell with typed transport interfaces, a dark palette, a grouped desktop sidebar, a mobile navigation drawer, and framed workspaces. Browser smoke-tested at phone and widescreen widths. Linux Tauri release binary built.
 - [x] Build the WebAssembly worker for configuration, framed device reads, telemetry and simulation. Verify Web Serial and Web Bluetooth with browser API mocks.
 - [x] Connect by device identity for tools access without requesting a motor configuration. Exercise tools-only connection in the browser transport tests.
 - [x] Exercise the native USB/serial adapter using a Linux pseudo-terminal.
@@ -67,8 +67,10 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Open realtime and controller CSV logs with local parsing, missing-value handling and extrema-preserving plots.
 - [x] Record motor telemetry locally, reopen it offline and export it as a realtime CSV.
 - [x] Browse paginated SD directories, download files and open controller CSV logs directly from the app. Verify file bytes against the virtual device fixture.
-- [ ] Port SD uploads, folder creation and deletion. Qualify SD operations on Express and other supported hardware.
-- [ ] Record all upstream log channels and controller-initiated logger streams. Port saved ride tracks, map display, playback and analysis controls.
+- [x] Port SD uploads, folder creation and deletion to the simulated controller. Match the pinned Qt Tool and Express command layouts, check each upload acknowledgement, and verify file contents by reading them back.
+- [ ] Qualify SD uploads, overwrite, recursive deletion, cancellation and recovery on hardware. Expose compatible CLI write workflows after qualification.
+- [x] Scrub and play timestamped logs against the original sample rows. Scrub untimed logs by row. Compare cursor selection with the upstream first-sample-at-or-after rule.
+- [ ] Record all upstream log channels and controller-initiated logger streams. Port the saved ride tracks, map display, playback range controls, and remaining analysis tools.
 - [x] Implement Classic CAN fragmentation and the Linux SocketCAN read adapter.
 - [x] Scan for CAN nodes from a connected gateway and switch the active configuration read target. Verify direct and forwarded targets in the simulator.
 - [ ] Qualify CAN discovery and routing on physical devices. Port direct CAN discovery, capture, DBC decoding, traces and import/export.
@@ -103,6 +105,11 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 
 ### 6. Cross-platform release
 
+- [x] Add an installable web manifest and verify the phone-sized website, shared WASM core, and offline reload in browser automation.
+- [x] Add a local WASM runtime for the iPhone app and verify its startup and native command path with mocked Tauri IPC.
+- [ ] Run the native mobile preview workflow and verify its Android APK and unsigned iPhone archive.
+- [ ] Boot native builds on supported Android and iPhone versions. Qualify local network permissions, BLE, Android USB host, app resume, and storage.
+- [ ] Sign phone builds for development devices and verify TestFlight and Play Store packaging.
 - [ ] Publish a verified parity matrix for Windows, Linux, macOS, Android, iOS and web by workflow, route, hardware and firmware.
 - [ ] Verify offline behavior, accessible input and charts, safe write and recovery flows, and legacy import/export.
 - [x] Apply the Controller Studio product name to the browser and native shell.

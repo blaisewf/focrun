@@ -4,6 +4,25 @@ const UART_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 const UART_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
 const UART_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 
+export type HostPlatform = "web" | "desktop" | "android" | "ios" | "native";
+
+export async function detectHostPlatform(): Promise<HostPlatform> {
+  const { isTauri, invoke } = await import("@tauri-apps/api/core");
+  if (!isTauri()) return "web";
+  const platform = await invoke<string>("controller_platform").catch(() => undefined);
+  switch (platform) {
+    case "android":
+    case "ios":
+      return platform;
+    case "linux":
+    case "macos":
+    case "windows":
+      return "desktop";
+    default:
+      return "native";
+  }
+}
+
 export type Route =
   | { type: "simulator"; forwarded: boolean }
   | { type: "tcp" | "udp"; address: string; canId: number | null }

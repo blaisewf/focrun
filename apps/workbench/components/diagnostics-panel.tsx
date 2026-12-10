@@ -97,7 +97,7 @@ function format(value: unknown, unit?: string) {
 }
 
 function Readings({ rows }: { rows: Measurement[] }) {
-  return <dl className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+  return <dl className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
     {rows.map(([label, value, unit]) => <div key={label} className="bg-card px-4 py-3">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="mt-1 break-words font-medium tabular-nums">{format(value, unit)}</dd>
@@ -162,9 +162,10 @@ function Details({ snapshot }: { snapshot: DiagnosticSnapshot }) {
   }
 }
 
-export function DiagnosticsPanel({ read, source, mappingMessage, onStageMapping }: {
+export function DiagnosticsPanel({ read, source, suspended, mappingMessage, onStageMapping }: {
   read: (kind: DiagnosticKind) => Promise<DiagnosticSnapshot>;
   source: string;
+  suspended: boolean;
   mappingMessage: (kind: InputMapping["kind"], secondary: boolean) => string | null;
   onStageMapping: (input: InputMapping) => Promise<void>;
 }) {
@@ -178,10 +179,14 @@ export function DiagnosticsPanel({ read, source, mappingMessage, onStageMapping 
   useEffect(() => { existingRead.current = read; }, [read]);
 
   useEffect(() => {
-    if (!monitoring) return;
+    if (!monitoring || suspended) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function monitor() {
+      if (document.hidden) {
+        timer = setTimeout(() => void monitor(), 1000);
+        return;
+      }
       try {
         const values = await existingRead.current(kind);
         if (!active) return;
@@ -198,7 +203,7 @@ export function DiagnosticsPanel({ read, source, mappingMessage, onStageMapping 
     }
     void monitor();
     return () => { active = false; clearTimeout(timer); };
-  }, [kind, monitoring]);
+  }, [kind, monitoring, suspended]);
 
   const isInput = kind === "ppm" || kind === "adc" || kind === "nunchuk";
 
@@ -223,7 +228,7 @@ export function DiagnosticsPanel({ read, source, mappingMessage, onStageMapping 
       <div className="space-y-1.5">
         <label className="flex flex-col gap-1 text-sm font-medium">
         Diagnostic data
-        <select aria-describedby="diagnostic-kind-help" className="h-9 rounded-md border border-border bg-card px-2" value={kind} disabled={busy || monitoring}
+        <select aria-describedby="diagnostic-kind-help" className="h-9 rounded-lg border border-border bg-card px-2" value={kind} disabled={busy || monitoring}
           onChange={event => {
             setKind(event.target.value as DiagnosticKind);
             setSnapshot(null);
@@ -288,7 +293,7 @@ function InputCapture({ kind, snapshot, capture, monitoring, busy, onChange, onS
   const description = mappingMessage ?? (monitoring ? "Stop monitoring to freeze the measured values before review."
     : "Stage the measured endpoints and neutral in the application draft and open change review.");
 
-  return <section aria-labelledby="input-capture" className="space-y-4 rounded-xl border border-border bg-card p-4">
+  return <section aria-labelledby="input-capture" className="space-y-4 rounded-lg border border-border bg-card p-4">
     <div className="space-y-1">
       <h2 id="input-capture" className="font-semibold">Input mapping</h2>
       <p className="text-sm text-muted-foreground">Prevent motor output before moving the controls. Sweep through the full travel to measure the endpoints, then choose the neutral position.</p>

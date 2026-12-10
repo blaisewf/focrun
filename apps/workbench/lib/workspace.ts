@@ -75,12 +75,16 @@ export type MotorTelemetry = {
   q_voltage_v: number | null;
 };
 export type DashboardTelemetry = Pick<MotorTelemetry, "electrical_rpm" | "motor_current_a" | "input_current_a"
-  | "input_voltage_v" | "fault_code" | "duty_ratio" | "fet_temperature_c" | "motor_temperature_c"> & {
+  | "input_voltage_v" | "fault_code" | "duty_ratio" | "fet_temperature_c" | "motor_temperature_c"
+  | "watt_hours" | "watt_hours_charged" | "amp_hours" | "amp_hours_charged" | "controller_id" | "pid_position"> & {
   speed_m_s: number | null;
   battery_ratio: number | null;
+  distance_m: number | null;
   distance_absolute_m: number | null;
-  watt_hours: number | null;
-  watt_hours_charged: number | null;
+  controller_count: number | null;
+  battery_energy_wh: number | null;
+  odometer_m: number | null;
+  uptime_ms: number | null;
 };
 export type MotorMeasurements = {
   resistance_mohm: number;
@@ -145,6 +149,7 @@ export type LogSummary = {
   invalid_rows: number;
   duration_seconds: number | null;
 };
+export type LogCursor = { index: number; elapsed: number; value: number | null };
 export type LogPoint = { elapsed: number; value: number };
 
 export type FirmwareSimulation = { verified_bytes: number; staging_bytes: number; chunk_requests: number };
@@ -155,6 +160,10 @@ export type PackageSummary = {
   has_qml: boolean;
   fullscreen: boolean;
 };
+
+export type SimulatedFileMutation =
+  | { type: "write"; path: string; offset: number; total: number; data: Uint8Array }
+  | { type: "mkdir" | "remove"; path: string };
 
 type Operation = {
   catalog: [undefined, Catalog];
@@ -175,6 +184,7 @@ type Operation = {
   snapshot: [undefined, string];
   prepareSimulatedWrite: [undefined, { revision: number; xml: string }];
   applySimulatedWrite: [{ revision: number }, Draft];
+  simulatorFileMutation: [SimulatedFileMutation, undefined];
   simulatorRead: [{ command: ConfigCommand; canId: number | null }, Uint8Array];
   identify: [{ payload: Uint8Array }, Identity];
   telemetry: [{ payload: Uint8Array }, MotorTelemetry];
@@ -201,36 +211,60 @@ type Operation = {
   closeDeviceFiles: [{ id: number }, undefined];
   openLog: [{ input: Uint8Array }, LogSummary];
   logSeries: [{ key: string; points: number }, { points: LogPoint[]; latest: number | null }];
+  logSample: [{ key: string; position: number }, LogCursor | null];
   closeLog: [undefined, undefined];
 
 };
 
+type WorkspaceRuntime = {
+  call(type: string, params: unknown): Promise<unknown>;
+  close(): void;
+};
+
 export class WorkspaceWorker {
-  private worker = new Worker("/workspace-worker.mjs", { type: "module" });
+  private worker: Worker | undefined;
+  private local: Promise<WorkspaceRuntime> | undefined;
   private pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>();
   private nextId = 0;
   private failure: Error | undefined;
 
-  constructor() {
-    this.worker.onmessage = ({ data }) => {
+  constructor(mode: "worker" | "local" = "worker") {
+    if (mode === "local") {
+      const url = "/workspace-runtime.mjs";
+      this.local = import(/* turbopackIgnore: true */ /* webpackIgnore: true */ url)
+        .then(module => module.createWorkspaceRuntime());
+      return;
+    }
+    const worker = new Worker("/workspace-worker.mjs", { type: "module" });
+    this.worker = worker;
+    worker.onmessage = ({ data }) => {
       const job = this.pending.get(data.id);
       if (!job) return;
       this.pending.delete(data.id);
       if (typeof data.error === "string") job.reject(new Error(data.error));
       else job.resolve(data.value);
     };
-    this.worker.onerror = () => this.close(new Error("Could not start the configuration worker"));
-    this.worker.onmessageerror = () => this.close(new Error("Could not read the configuration worker response"));
+    worker.onerror = () => this.close(new Error("Could not start the configuration worker"));
+    worker.onmessageerror = () => this.close(new Error("Could not read the configuration worker response"));
   }
 
-  call<K extends keyof Operation>(type: K, params: Operation[K][0]): Promise<Operation[K][1]> {
-    const failure = this.failure;
-    if (failure) return Promise.reject(failure);
+  async call<K extends keyof Operation>(type: K, params: Operation[K][0]): Promise<Operation[K][1]> {
+    if (this.failure) throw this.failure;
+    if (this.local) {
+      const runtime = await this.local;
+      if (this.failure) throw this.failure;
+      const value = await runtime.call(type, params);
+      if (this.failure) throw this.failure;
+      return value as Operation[K][1];
+    }
+
+    const worker = this.worker;
+    if (!worker) throw new Error("The configuration workspace is unavailable");
     return new Promise((resolve, reject) => {
       const id = this.nextId++;
-      this.pending.set(id, { resolve: (value) => resolve(value as Operation[K][1]), reject });
+      this.pending.set(id, { resolve: value => resolve(value as Operation[K][1]), reject });
       try {
-        this.worker.postMessage({ id, type, params });
+        worker.postMessage({ id, type, params });
       } catch (error) {
         this.pending.delete(id);
         reject(error);
@@ -242,7 +276,8 @@ export class WorkspaceWorker {
     this.failure = error;
     for (const job of this.pending.values()) job.reject(error);
     this.pending.clear();
-    this.worker.terminate();
+    this.worker?.terminate();
+    void this.local?.then(runtime => runtime.close(), () => undefined);
   }
 }
 

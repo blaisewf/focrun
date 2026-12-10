@@ -10,6 +10,10 @@ use crate::read_command::ReadCommand;
 
 pub const FILE_LIST: u8 = 140;
 pub const FILE_READ: u8 = 141;
+pub const FILE_WRITE: u8 = 142;
+pub const FILE_MKDIR: u8 = 143;
+pub const FILE_REMOVE: u8 = 144;
+pub const FILE_WRITE_CHUNK_BYTES: usize = 384;
 const MAX_NAME_BYTES: usize = 255;
 const MAX_PATH_BYTES: usize = 1024;
 const MAX_DIRECTORY_ENTRIES: usize = 100_000;
@@ -30,15 +34,17 @@ pub enum DeviceFileError {
     SizeChanged,
     #[error("the file exceeds the download limit of {0} bytes")]
     DownloadTooLarge(usize),
-    #[error("the device file reply does not continue this download")]
+    #[error("the device file reply does not match the requested offset")]
     WrongOffset,
-    #[error("the device returned an empty or oversized file chunk")]
+    #[error("the file chunk does not fit the transfer bounds")]
     InvalidChunk,
+    #[error("the device rejected the file operation")]
+    Rejected,
     #[error("the device file operation is already complete")]
     Complete,
 }
 
-pub(crate) fn valid_path(path: &str) -> bool {
+pub fn valid_path(path: &str) -> bool {
     path == "/"
         || (path.len() <= MAX_PATH_BYTES
             && path
@@ -189,6 +195,81 @@ impl FileDownload {
         }
         self.offset = (end < length).then_some(end);
         Ok(bytes)
+    }
+}
+
+/// SD mutations use separate command types so read-only host links cannot send them.
+#[derive(Debug, Clone, Copy)]
+pub enum FileMutation<'a> {
+    Write {
+        path: &'a str,
+        offset: u32,
+        total: u32,
+        data: &'a [u8],
+    },
+    CreateDirectory(&'a str),
+    Remove(&'a str),
+}
+
+impl FileMutation<'_> {
+    pub fn id(self) -> u8 {
+        match self {
+            Self::Write { .. } => FILE_WRITE,
+            Self::CreateDirectory(_) => FILE_MKDIR,
+            Self::Remove(_) => FILE_REMOVE,
+        }
+    }
+
+    pub fn request(self) -> Result<Vec<u8>, DeviceFileError> {
+        let path = match self {
+            Self::Write { path, .. } | Self::CreateDirectory(path) | Self::Remove(path) => path,
+        };
+        if !valid_path(path) || path == "/" {
+            return Err(DeviceFileError::InvalidPath);
+        }
+        let mut bytes = vec![self.id()];
+        bytes.extend(path.as_bytes());
+        bytes.push(0);
+        if let Self::Write {
+            offset,
+            total,
+            data,
+            ..
+        } = self
+        {
+            if total > i32::MAX as u32
+                || data.len() > FILE_WRITE_CHUNK_BYTES
+                || (data.is_empty() && total != 0)
+                || offset
+                    .checked_add(data.len() as u32)
+                    .is_none_or(|end| end > total)
+            {
+                return Err(DeviceFileError::InvalidChunk);
+            }
+            bytes.extend(offset.to_be_bytes());
+            bytes.extend(total.to_be_bytes());
+            bytes.extend(data);
+        }
+        Ok(bytes)
+    }
+
+    pub fn accept(self, payload: &[u8]) -> Result<(), DeviceFileError> {
+        let mut bytes = payload
+            .strip_prefix(&[self.id()])
+            .ok_or(DeviceFileError::WrongCommand)?;
+        if let Self::Write { offset, .. } = self {
+            if nonnegative(&mut bytes, "offset")? != offset {
+                return Err(DeviceFileError::WrongOffset);
+            }
+        }
+        let ok = boolean(&mut bytes, "mutation status")?;
+        if !bytes.is_empty() {
+            return Err(DeviceFileError::InvalidField("mutation reply length"));
+        }
+        if !ok {
+            return Err(DeviceFileError::Rejected);
+        }
+        Ok(())
     }
 }
 

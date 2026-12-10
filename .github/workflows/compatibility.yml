@@ -76,7 +76,11 @@ jobs:
       - run: cargo check --locked --target wasm32-unknown-unknown -p controller-wasm
       - run: npm run build
         working-directory: apps/workbench
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
         working-directory: apps/workbench
       - run: npm run test:static
+        working-directory: apps/workbench
+      - run: npm run test:mobile-web
+        working-directory: apps/workbench
+      - run: npm run test:mobile-web -- --webkit
         working-directory: apps/workbench

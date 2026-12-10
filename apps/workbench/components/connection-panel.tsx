@@ -5,25 +5,27 @@ import { useEffect, useState } from "react";
 
 import { ControlHelp, DescribedButton } from "@/components/control-help";
 import { Input } from "@/components/ui/input";
-import { nativeSerialPorts, type Route } from "@/lib/device-link";
+import { nativeSerialPorts, type HostPlatform, type Route } from "@/lib/device-link";
 
-export function ConnectionPanel({ native, busy, onConnect }: {
-  native: boolean;
+export function ConnectionPanel({ host, busy, onConnect }: {
+  host: HostPlatform;
   busy: boolean;
   onConnect: (route: Route, readSettings: boolean) => Promise<void>;
 }) {
   const [mode, setMode] = useState<Route["type"]>("simulator");
-  const [address, setAddress] = useState("127.0.0.1:65102");
+  const mobile = host === "android" || host === "ios";
+  const [address, setAddress] = useState(mobile ? "" : "127.0.0.1:65102");
   const [path, setPath] = useState("");
   const [ports, setPorts] = useState<[string, string | null][] | null>(null);
   const [baud, setBaud] = useState("115200");
   const [can, setCan] = useState("");
   const [forwarded, setForwarded] = useState(false);
-  const browserSerial = !native && isSecureContext && "serial" in navigator;
-  const browserBle = !native && isSecureContext && "bluetooth" in navigator;
+  const web = host === "web";
+  const browserSerial = web && isSecureContext && typeof navigator.serial?.requestPort === "function";
+  const browserBle = web && isSecureContext && typeof navigator.bluetooth?.requestDevice === "function";
 
   useEffect(() => {
-    if (!native) return;
+    if (host !== "desktop") return;
     let active = true;
     void nativeSerialPorts().then((items) => {
       if (!active) return;
@@ -31,12 +33,12 @@ export function ConnectionPanel({ native, busy, onConnect }: {
       setPath((previous) => previous || items[0]?.[0] || "");
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [native]);
+  }, [host]);
 
   const choices = [
     { type: "simulator", label: "Simulator", description: "Use a virtual controller to try reads, draft writes and readback.", icon: Radio, enabled: true },
-    { type: "tcp", label: "TCP", description: "Read a controller or bridge over a TCP connection to its numeric network address.", icon: Cable, enabled: native },
-    { type: "udp", label: "UDP", description: "Send read requests as datagrams to a controller or bridge configured for UDP.", icon: Cable, enabled: native },
+    { type: "tcp", label: "TCP", description: "Read a controller or bridge over a TCP connection to its numeric network address.", icon: Cable, enabled: !web },
+    { type: "udp", label: "UDP", description: "Send read requests as datagrams to a controller or bridge configured for UDP.", icon: Cable, enabled: !web },
     { type: "native_serial", label: "USB / serial", description: "Use an operating-system serial port, including a USB device that exposes a serial port.", icon: Cable, enabled: ports !== null },
     { type: "web_serial", label: "Web Serial", description: "Grant this page access to a serial device through the browser’s device picker.", icon: Cable, enabled: browserSerial },
     { type: "web_ble", label: "Bluetooth", description: "Choose a nearby Bluetooth Low Energy device that exposes VESC’s BLE UART service.", icon: Bluetooth, enabled: browserBle },
@@ -44,6 +46,7 @@ export function ConnectionPanel({ native, busy, onConnect }: {
   const hasBaud = mode === "native_serial" || mode === "web_serial";
 
   function submit(readSettings: boolean) {
+    if (!choices.some(choice => choice.type === mode && choice.enabled)) return;
     const canId = can === "" ? null : Number(can);
     const baudRate = Number(baud);
     switch (mode) {
@@ -69,6 +72,12 @@ export function ConnectionPanel({ native, busy, onConnect }: {
             aria-pressed={mode === type} disabled={busy} onClick={() => setMode(type)}><Icon aria-hidden="true" />{label}</DescribedButton>
         ))}
       </div>
+      {web && !browserSerial && !browserBle ? <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+        This browser offers simulator and offline tools. Device connections require Web Serial or Web Bluetooth in a supported browser.
+      </p> : null}
+      {mobile ? <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+        Connect by network address to a controller or bridge on the same local network. Mobile Bluetooth and USB support are still in development.
+      </p> : null}
       <div className="mt-4 grid gap-4 border-t border-border pt-4">
         {mode === "simulator" ? (
           <div className="space-y-1">
@@ -83,9 +92,11 @@ export function ConnectionPanel({ native, busy, onConnect }: {
             {mode === "tcp" || mode === "udp" ? (
               <div className="space-y-1">
                 <label className="grid gap-1 text-sm font-medium">IP address and port
-                  <Input value={address} aria-describedby="connection-address-help" required autoCapitalize="off" disabled={busy} onChange={(event) => setAddress(event.currentTarget.value)} />
+                  <Input value={address} placeholder="192.168.1.20:65102" aria-describedby="connection-address-help" required autoCapitalize="off" disabled={busy} onChange={(event) => setAddress(event.currentTarget.value)} />
                 </label>
-                <ControlHelp id="connection-address-help">Enter the numeric address and listening port of the controller or bridge. The default 127.0.0.1 points to this computer.</ControlHelp>
+                <ControlHelp id="connection-address-help">{host === "ios" ? "Enter the controller or bridge address. Allow Local Network access if iOS prompts, then retry if needed."
+                  : mobile ? "Enter the numeric address and listening port of the controller or bridge on your network."
+                  : "Enter the numeric address and listening port of the controller or bridge. The default 127.0.0.1 points to this computer."}</ControlHelp>
               </div>
             ) : null}
             {mode === "native_serial" ? (

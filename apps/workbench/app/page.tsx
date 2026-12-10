@@ -1,5 +1,6 @@
+import { StudioLanguage } from "@/lib/studio-language";
 import { Workbench } from "@/components/workbench";
 
 export default function Home() {
-  return <Workbench />;
+  return <StudioLanguage><Workbench /></StudioLanguage>;
 }

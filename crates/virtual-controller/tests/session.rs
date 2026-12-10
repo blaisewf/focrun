@@ -53,3 +53,75 @@ fn discovers_local_and_forwarded_nodes_over_loopback() {
     );
     assert_eq!(forwarded.uuid, None);
 }
+
+fn sd_exchange(peer: &mut VirtualController, request: &[u8]) -> Vec<u8> {
+    let mut reply = Vec::new();
+    peer.receive(&frame::encode(request).unwrap(), |wire| {
+        Decoder::default().push(wire, |payload| reply.extend(payload));
+    });
+    reply
+}
+
+#[test]
+fn manages_virtual_sd_files_and_verifies_reads_after_mutations() {
+    use controller_core::device_files::{
+        DeviceFileError, DirectoryListing, FileDownload, FileMutation,
+    };
+
+    let mut peer = VirtualController::demo().unwrap();
+    let mut exchange = |mutation: FileMutation<'_>| {
+        let reply = sd_exchange(&mut peer, &mutation.request().unwrap());
+        mutation.accept(&reply)
+    };
+    exchange(FileMutation::CreateDirectory("/logs/new")).unwrap();
+    assert_eq!(
+        exchange(FileMutation::CreateDirectory("/logs/new")),
+        Err(DeviceFileError::Rejected)
+    );
+
+    let path = "/logs/new/record.bin";
+    let input = [0x12; 385];
+    let write = |path, offset, data| FileMutation::Write {
+        path,
+        offset,
+        total: 385,
+        data,
+    };
+    exchange(write(path, 0, &input[..384])).unwrap();
+    assert_eq!(
+        exchange(write("/logs/new/wrong.bin", 384, &input[384..])),
+        Err(DeviceFileError::Rejected)
+    );
+    assert_eq!(
+        exchange(write(path, 383, &input[384..])),
+        Err(DeviceFileError::Rejected)
+    );
+    exchange(write(path, 384, &input[384..])).unwrap();
+
+    let mut download = FileDownload::new(path.into(), input.len() as u32, 1024).unwrap();
+    let reply = sd_exchange(&mut peer, &download.next_request().unwrap().request(None));
+    assert_eq!(download.accept(&reply).unwrap(), input);
+    assert!(download.next_request().is_none());
+
+    let overwrite = FileMutation::Write {
+        path,
+        offset: 0,
+        total: 0,
+        data: b"",
+    };
+    overwrite
+        .accept(&sd_exchange(&mut peer, &overwrite.request().unwrap()))
+        .unwrap();
+    let mut empty = FileDownload::new(path.into(), 0, 1024).unwrap();
+    let reply = sd_exchange(&mut peer, &empty.next_request().unwrap().request(None));
+    assert!(empty.accept(&reply).unwrap().is_empty());
+
+    let remove = FileMutation::Remove("/logs/new");
+    remove
+        .accept(&sd_exchange(&mut peer, &remove.request().unwrap()))
+        .unwrap();
+    let mut listing = DirectoryListing::new("/logs/new".into()).unwrap();
+    let reply = sd_exchange(&mut peer, &listing.next_request().unwrap().request(None));
+    assert!(listing.accept(&reply).unwrap().is_empty());
+    assert_eq!(sd_exchange(&mut peer, b"\x90/\0"), b"\x90\0");
+}

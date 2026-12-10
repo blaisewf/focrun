@@ -1,6 +1,10 @@
-import type { ConfigCommand, DeviceFileEntry, DeviceFileRequest, WorkspaceWorker } from "@/lib/workspace";
+import type { ConfigCommand, DeviceFileEntry, DeviceFileRequest, SimulatedFileMutation, WorkspaceWorker } from "@/lib/workspace";
 
 export type DeviceRead = (command: ConfigCommand) => Promise<Uint8Array>;
+export type SimulatedDeviceWrite = (mutation: SimulatedFileMutation) => Promise<void>;
+
+export const SIMULATED_UPLOAD_LIMIT = 16 * 1024 * 1024;
+const SD_WRITE_CHUNK = 384;
 
 async function* readReplies(worker: WorkspaceWorker, read: DeviceRead, request: DeviceFileRequest, signal: AbortSignal) {
   const id = await worker.call("startDeviceFiles", request);
@@ -47,4 +51,31 @@ export async function downloadDeviceFile(
   signal.throwIfAborted();
   if (!bytes || completed !== size) throw new Error("The download ended before the complete file arrived");
   return bytes;
+}
+
+
+export async function uploadSimulatedFile(
+  worker: WorkspaceWorker, read: DeviceRead, write: SimulatedDeviceWrite, path: string, file: File,
+  signal: AbortSignal, onProgress: (completed: number) => void,
+) {
+  if (file.size > SIMULATED_UPLOAD_LIMIT) throw new Error("Virtual SD uploads are limited to 16 MiB");
+  const input = new Uint8Array(await file.arrayBuffer());
+  let offset = 0;
+  do {
+    signal.throwIfAborted();
+    const data = input.slice(offset, offset + SD_WRITE_CHUNK);
+    await write({ type: "write", path, offset, total: input.length, data });
+    offset += data.length;
+    if (offset === input.length || offset % (SD_WRITE_CHUNK * 32) === 0) onProgress(offset);
+  } while (offset < input.length);
+
+  let verified = 0;
+  for await (const response of readReplies(worker, read, { type: "download", path, size: input.length }, signal)) {
+    if (Array.isArray(response) || response.some((byte, index) => byte !== input[verified + index])) {
+      throw new Error("The uploaded bytes differ from the selected file");
+    }
+    verified += response.length;
+  }
+  signal.throwIfAborted();
+  if (verified !== input.length) throw new Error("The controller did not return the full upload for verification");
 }

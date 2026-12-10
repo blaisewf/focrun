@@ -65,7 +65,7 @@ export function PackagePanel({ worker }: { worker: WorkspaceWorker | null }) {
         }} />
       {error ? <div role="alert" className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-destructive">{error}</div> : null}
       {loaded ? (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-lg border border-border bg-card">
           <div className="border-b border-border p-4">
             <h2 className="break-all font-semibold">{loaded.summary.name ?? loaded.file}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{loaded.file}</p>

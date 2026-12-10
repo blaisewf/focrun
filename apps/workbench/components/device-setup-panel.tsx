@@ -5,7 +5,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 
 import { ControlHelp, DescribedButton } from "@/components/control-help";
 import { Input } from "@/components/ui/input";
-import { WorkspaceHeading } from "@/components/workspace-heading";
+import { Modal } from "@/components/ui/modal";
 import { formattedValue, type MotorMeasurements, type MotorSetupTarget, type NewMotorSetup, type OpenWorkspace } from "@/lib/workspace";
 
 const steps = ["Connection", "Vehicle", "Measurements", "Review"] as const;
@@ -28,10 +28,11 @@ function NumberEntry({ name, label, description, initial, min = 0.000001, step =
   </div>;
 }
 
-export function DeviceSetupPanel({ source, ready, onConnect, readTarget, detect, preview, openReview }: {
+export function DeviceSetupPanel({ source, ready, onConnect, onClose, readTarget, detect, preview, openReview }: {
   source: string;
   ready: boolean;
   onConnect: () => void;
+  onClose: () => void;
   readTarget: () => Promise<MotorSetupTarget>;
   detect: () => Promise<MotorMeasurements>;
   preview: (input: NewMotorSetup) => Promise<OpenWorkspace>;
@@ -92,21 +93,19 @@ export function DeviceSetupPanel({ source, ready, onConnect, readTarget, detect,
     }));
   }
 
-  return <section aria-labelledby="device-setup-title" className="space-y-4">
-    <WorkspaceHeading id="device-setup-title" title="New Device Setup" description="Read the controller, describe the vehicle, and review a field-oriented motor configuration." />
-    <ol aria-label="Setup progress" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {steps.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined}
-        className={"flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2.5 text-sm " +
-          (index === step ? "border-input bg-secondary font-semibold text-foreground" : "border-border bg-card text-muted-foreground")}>
-        <span className="grid size-6 shrink-0 place-items-center rounded-full border border-input text-xs tabular-nums">
-          {index < step ? <Check className="size-3.5" aria-label="Complete" /> : index + 1}
+  return <Modal title="New Device Setup" description="Read the controller, describe the vehicle, and review a field-oriented motor configuration."
+    closeLabel="Close device setup" onClose={onClose} busy={pending}>
+    <ol aria-label="Setup progress" className="studio-setup-steps">
+      {steps.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined}>
+        <span className="studio-step-number">
+          {index < step ? <Check className="size-3.5" aria-label="Complete" /> : String(index + 1).padStart(2, "0")}
         </span>
-        <span className="min-w-0 wrap-anywhere">{label}</span>
+        <span>{label}</span>
       </li>)}
     </ol>
-    <div className="space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6">
+    <div className="studio-setup-content">
       <div className="space-y-1">
-        <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight focus:outline-none">{steps[step]}</h2>
+        <h3 ref={heading} tabIndex={-1} className="text-[clamp(1.65rem,3vw,2.4rem)] leading-tight font-semibold tracking-[-0.05em] focus:outline-none">{steps[step]}</h3>
         {target && step > 0 ? <p className="text-sm text-muted-foreground">{target.label} · firmware {target.version}</p> : null}
       </div>
       {error ? <p role="alert" className="rounded-lg border border-border p-3 text-sm text-destructive">{error}</p> : null}
@@ -199,5 +198,5 @@ export function DeviceSetupPanel({ source, ready, onConnect, readTarget, detect,
           disabled={pending} onClick={() => advance(step - 1)}><ArrowLeft aria-hidden="true" />Back</DescribedButton>
       </div> : null}
     </div>
-  </section>;
+  </Modal>;
 }

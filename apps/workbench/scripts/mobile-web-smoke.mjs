@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { chromium, devices, webkit } from "playwright";
+
+import { serveStaticExport } from "./static-server.mjs";
+
+const server = await serveStaticExport();
+const origin = "http://127.0.0.1:" + server.address().port;
+const engines = process.argv.includes("--webkit")
+  ? [[webkit, devices["iPhone 13"]]]
+  : [[chromium, devices["Pixel 7"]], [chromium, devices["iPhone 13"]]];
+
+try {
+  for (const [engine, device] of engines) {
+    const browser = await engine.launch();
+    try {
+      await testWebsite(browser, device);
+      await testMobileHost(browser, device, device.defaultBrowserType === "webkit" ? "ios" : "android");
+    } finally {
+      await browser.close();
+    }
+  }
+  console.log("Mobile browser, offline installation assets and mocked Tauri host flows passed.");
+} finally {
+  await new Promise(resolve => server.close(resolve));
+}
+
+async function testWebsite(browser, device) {
+  const { defaultBrowserType: _browserType, ...options } = device;
+  const context = await browser.newContext(options);
+  try {
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, "serial", { value: undefined });
+      Object.defineProperty(navigator, "bluetooth", { value: undefined });
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(origin);
+
+    const manifestLink = page.locator("link[rel=manifest]");
+    const manifestUrl = await manifestLink.getAttribute("href");
+    const manifestResponse = await page.request.get(new URL(manifestUrl, origin).href);
+    assert.ok(manifestResponse.ok());
+    assert.match(manifestResponse.headers()["content-type"], /^application\/manifest\+json/);
+    const manifest = await manifestResponse.json();
+    assert.equal(manifest.display, "standalone");
+    assert.equal(manifest.start_url, "/");
+    assert.deepEqual(manifest.icons.map(icon => icon.sizes), ["192x192", "512x512"]);
+    for (const icon of manifest.icons) {
+      const loaded = await page.evaluate(async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        return image.naturalWidth + "x" + image.naturalHeight;
+      }, icon.src);
+      assert.equal(loaded, icon.sizes);
+    }
+
+    await page.getByRole("region", { name: "Vehicle speed" }).locator("[data-reading]").waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Connect", exact: true });
+    await dialog.getByText(/This browser offers simulator and offline tools/).waitFor();
+    assert.equal(await dialog.getByRole("button", { name: "Web Serial" }).count(), 0);
+    await dialog.getByRole("button", { name: "Close connection panel" }).click();
+
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await context.setOffline(true);
+    await page.reload();
+    await page.getByRole("region", { name: "Vehicle speed" }).locator("[data-reading]").waitFor();
+    assert.ok(await page.evaluate(async url => (await fetch(url)).ok, manifestUrl));
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+}
+
+async function testMobileHost(browser, device, host) {
+  const { defaultBrowserType: _browserType, ...options } = device;
+  const context = await browser.newContext(options);
+  try {
+    await context.addInitScript(platform => {
+      window.isTauri = true;
+      window.controllerInvocations = [];
+      if (platform === "ios") {
+        window.Worker = class {
+          constructor() { throw new Error("Custom-scheme workers are unavailable in this test"); }
+        };
+      }
+      window.__TAURI_INTERNALS__ = {
+        async invoke(command, args) {
+          window.controllerInvocations.push(command);
+          if (command === "controller_platform") return platform;
+          if (command !== "controller_read" || args.address !== "192.168.1.20:65102"
+            || !["firmware_version", "setup_telemetry"].includes(args.command) || args.udp) {
+            throw new Error("Unexpected native command");
+          }
+          const { default: init, Simulator } = await import(new URL("/wasm/controller_wasm.js", location.href).href);
+          await init();
+          const peer = new Simulator();
+          try { return Array.from(peer.request(JSON.stringify(args.command))); }
+          finally { peer.free(); }
+        },
+      };
+    }, host);
+
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(origin);
+    await page.getByRole("region", { name: "Vehicle speed" }).locator("[data-reading]").waitFor();
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Connect", exact: true });
+    await dialog.getByRole("button", { name: "TCP", exact: true }).click();
+    const address = dialog.getByLabel("IP address and port");
+    assert.equal(await address.inputValue(), "");
+    await address.fill("192.168.1.20:65102");
+    if (host === "ios") await dialog.getByText(/Allow Local Network access/).waitFor();
+    assert.equal(await dialog.getByRole("button", { name: "USB / serial" }).count(), 0);
+    await dialog.getByRole("button", { name: "Connect for tools" }).click();
+    await page.getByText(/Connected to SIM-LOCAL.*for device tools/).waitFor();
+    const commands = await page.evaluate(() => window.controllerInvocations);
+    assert.deepEqual(commands.slice(0, 2), ["controller_platform", "controller_read"]);
+    assert.ok(commands.slice(2).every(command => command === "controller_read"));
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+}

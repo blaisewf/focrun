@@ -17,3 +17,12 @@ try {
 }
 await cp(join(root, "resources", "schemas"), join(app, "public", "schemas"), { recursive: true });
 await cp(join(root, "LICENSE"), join(app, "public", "LICENSE.txt"));
+
+const installIcons = join(app, "public", "install-icons");
+const nativeIcons = join(app, "src-tauri", "icons");
+await mkdir(installIcons, { recursive: true });
+await Promise.all([
+  cp(join(nativeIcons, "ios", "AppIcon-60x60@3x.png"), join(installIcons, "studio-180.png")),
+  cp(join(nativeIcons, "android", "mipmap-xxxhdpi", "ic_launcher.png"), join(installIcons, "studio-192.png")),
+  cp(join(nativeIcons, "icon.png"), join(installIcons, "studio-512.png")),
+]);

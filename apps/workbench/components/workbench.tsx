@@ -1,7 +1,7 @@
 "use client";
 
 import { WorkspaceHeading } from "@/components/workspace-heading";
-import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, ChevronRight, DatabaseBackup, FileCode2, ListFilter, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, DatabaseBackup, FileCode2, Search, SlidersHorizontal } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { BackupsPanel } from "@/components/backups-panel";
@@ -10,7 +10,7 @@ import { ConnectionPanel } from "@/components/connection-panel";
 import { DashboardPanel } from "@/components/dashboard-panel";
 import { DeviceSetupPanel } from "@/components/device-setup-panel";
 import { ControlHelp, DescribedButton } from "@/components/control-help";
-import { openLink, readDevice, simulatorLink, type DeviceLink, type Route } from "@/lib/device-link";
+import { detectHostPlatform, openLink, readDevice, simulatorLink, type DeviceLink, type HostPlatform, type Route } from "@/lib/device-link";
 import { TelemetryPanel } from "@/components/telemetry-panel";
 import { DiagnosticsPanel } from "@/components/diagnostics-panel";
 import { LogPanel } from "@/components/log-panel";
@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { DraftToolsPopover } from "@/components/ui/popover";
 import { NoticeToast } from "@/components/ui/toast";
+import type { SimulatedDeviceWrite } from "@/lib/device-files";
 import { missingParameterDescription, parameterGuidance } from "@/lib/parameter-guidance";
 import { helpExcerpt, parseParameterHelp, type ParameterHelp } from "@/lib/parameter-help";
 import { deleteProfile, savedBackups, savedDraft, savedProfiles, saveBackup, saveDraft, saveProfileConfiguration, type Backup, type ProfileKind, type VehicleProfile } from "@/lib/drafts";
@@ -82,6 +83,7 @@ export function Workbench() {
   const [search, setSearch] = useState("");
   const [relatedSearch, setRelatedSearch] = useState<{ path: string; entries: ReturnType<typeof searchEntry>[] | null } | null>(null);
   const [showConnect, setShowConnect] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
   const [review, setReview] = useState(false);
   const [isSimulatedSnapshot, setIsSimulatedSnapshot] = useState(false);
   const [backups, setBackups] = useState<Backup[] | null>(null);
@@ -95,7 +97,7 @@ export function Workbench() {
   const [deviceLog, setDeviceLog] = useState<File | null>(null);
   const consumeDeviceLog = useCallback(() => setDeviceLog(null), []);
   const [customConfigs, setCustomConfigs] = useState(0);
-  const [native, setNative] = useState(false);
+  const [hostPlatform, setHostPlatform] = useState<HostPlatform>("web");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -109,19 +111,20 @@ export function Workbench() {
 
   useEffect(() => {
     let disposed = false;
-    const instance = new WorkspaceWorker();
-    client.current = instance;
-    void import("@tauri-apps/api/core").then(({ isTauri }) => {
-      if (disposed) return;
-      const native = isTauri();
-      setNative(native);
-      if (!native && process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-        void navigator.serviceWorker.register("/offline-worker.js").catch(() => undefined);
-      }
-    });
+    let instance: WorkspaceWorker | undefined;
 
     async function initialize() {
       try {
+        const host = await detectHostPlatform();
+        if (disposed) return;
+        setHostPlatform(host);
+        // WKWebView's bundled app uses a custom scheme on iOS, which cannot
+        // reliably start the module worker. Use the same serialized WASM runtime.
+        instance = new WorkspaceWorker(host === "ios" ? "local" : "worker");
+        client.current = instance;
+        if (host === "web" && process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+          void navigator.serviceWorker.register("/offline-worker.js").catch(() => undefined);
+        }
         const version = DEFAULT_VERSION;
         const path = schemaAsset(version, "motor");
         const [catalog, xml] = await Promise.all([
@@ -148,7 +151,7 @@ export function Workbench() {
       const current = link.current;
       link.current = null;
       if (current) void current.close().catch(() => undefined);
-      instance.close();
+      instance?.close();
     };
   }, []);
 
@@ -380,6 +383,18 @@ export function Workbench() {
     };
   }
 
+  function createSimulatedFileWriter(): SimulatedDeviceWrite {
+    const worker = client.current;
+    const target = link.current;
+    if (!worker || (target && (!target.simulated || target.canId !== null))) {
+      throw new Error("Select the local virtual controller to manage its files");
+    }
+    return mutation => {
+      if (client.current !== worker || link.current !== target) throw new Error("The selected device changed during the operation");
+      return worker.call("simulatorFileMutation", mutation);
+    };
+  }
+
   async function readTelemetry() {
     const { instance, payload } = await readMeasurement("motor_telemetry");
     return instance.call("telemetry", { payload });
@@ -475,6 +490,7 @@ export function Workbench() {
       setLocalVersion(null);
       setIsSimulatedSnapshot(session.target.simulated);
       setReview(true);
+      setShowSetup(false);
       setView("configuration");
     } finally { setBusy(false); }
   }
@@ -692,6 +708,14 @@ export function Workbench() {
     setReview(false);
   }
 
+  function jumpToParameterSection(index: number) {
+    const section = document.getElementById("configuration-section-" + index);
+    if (!(section instanceof HTMLDetailsElement)) return;
+    section.open = true;
+    section.querySelector("summary")?.focus({ preventScroll: true });
+    section.scrollIntoView({ block: "start" });
+  }
+
   function fields(items: GroupItem[]) {
     return items.map(({ type, value }, index) => {
       if (type === "separator") {
@@ -711,7 +735,7 @@ export function Workbench() {
 
   return (
     <StudioShell view={view} ready={!busy && Boolean(workspace)} connected={connected} simulated={link.current?.simulated ?? false}
-      connectionOpen={showConnect} onNavigate={next => {
+      connectionOpen={showConnect} setupOpen={showSetup} onSetup={() => setShowSetup(true)} onNavigate={next => {
         setShowConnect(false);
         setView(next);
       }} onConnect={() => {
@@ -720,30 +744,33 @@ export function Workbench() {
         window.scrollTo({ top: 0 });
       }}>
         {!dialogOpen ? <>{errorMessage}<NoticeToast message={status} onDismiss={dismissNotice} /></> : null}
+        {showSetup ? <DeviceSetupPanel key={connectionGeneration} source={liveSource} ready={!busy && Boolean(workspace)}
+          onConnect={() => setShowConnect(true)} onClose={() => {
+            motorSetup.current = null;
+            setShowSetup(false);
+          }} readTarget={readWizardTarget} detect={detectWizardMotor} preview={previewWizardMotor} openReview={openWizardReview} /> : null}
         {showConnect ? <Modal title="Connect" description="Choose a controller connection or use the simulator." closeLabel="Close connection panel"
           onClose={() => setShowConnect(false)} busy={busy}>
           {dialogFeedback}
-          <ConnectionPanel native={native} busy={busy} onConnect={connect} />
+          <ConnectionPanel host={hostPlatform} busy={busy} onConnect={connect} />
         </Modal> : null}
         {view === "dashboard" ? <DashboardPanel key={liveSource + connectionGeneration} source={liveSource} interval={sampleInterval} read={readDashboard}
-          enabled={!busy && !showConnect && motorConnected} legacy={legacyDashboard}
+          enabled={!busy && !showConnect && !showSetup && motorConnected} legacy={legacyDashboard}
           virtualThrottle={virtualThrottle[virtualCan ?? -1] ?? null}
-          setVirtualThrottle={simulatedDashboard ? changeVirtualThrottle : undefined} onSetup={() => setView("device-setup")} />
-          : view === "device-setup" ? <DeviceSetupPanel key={liveSource + connectionGeneration} source={liveSource} ready={!busy && Boolean(workspace)}
-            onConnect={() => setShowConnect(true)} readTarget={readWizardTarget} detect={detectWizardMotor}
-            preview={previewWizardMotor} openReview={openWizardReview} />
+          setVirtualThrottle={simulatedDashboard ? changeVirtualThrottle : undefined} />
           : view === "setup" && client.current ? <SetupPanel worker={client.current} stageMessage={setupStageMessage} onStage={stageSetup} />
           : view === "telemetry" ? <TelemetryPanel key={liveSource} read={readTelemetry}
-          source={liveSource} interval={sampleInterval} />
-          : view === "diagnostics" ? <DiagnosticsPanel key={liveSource} read={readDiagnostics} source={liveSource}
+          source={liveSource} interval={sampleInterval} suspended={showSetup} />
+          : view === "diagnostics" ? <DiagnosticsPanel key={liveSource} read={readDiagnostics} source={liveSource} suspended={showSetup}
             mappingMessage={mappingStageMessage} onStageMapping={stageMapping} />
           : view === "firmware" ? <FirmwarePanel worker={client.current} />
           : view === "logs" ? <LogPanel worker={client.current} pendingFile={deviceLog} onConsume={consumeDeviceLog} />
           : view === "can" ? <CanBusPanel source={liveSource} activeNode={link.current?.canId ?? null} busy={busy} onScan={scanCanBus} onSelect={selectCanTarget} />
           : view === "device-files" ? <DeviceFilesPanel key={liveSource} worker={client.current} source={liveSource}
-            createReader={createFileReader} onAnalyze={file => { setDeviceLog(file); setView("logs"); }} />
+            createReader={createFileReader} createWriter={simulatedDashboard && virtualCan === null ? createSimulatedFileWriter : undefined}
+            onAnalyze={file => { setDeviceLog(file); setView("logs"); }} />
           : view === "packages" ? <PackagePanel worker={client.current} /> : <>
-        <div className="mb-4">
+        <div className="mb-5">
           <WorkspaceHeading title="Configuration" description="Edit settings, compare your draft with its starting values and verify changes in the simulator." actionsClassName="ml-auto">
             <DraftToolsPopover>{close => <div className="grid gap-1">
               <DescribedButton description="Load a saved baseline as a draft." variant="ghost" disabled={busy || !workspace} onClick={() => { close(); void showBackups(); }}><DatabaseBackup aria-hidden="true" />Backups</DescribedButton>
@@ -772,14 +799,14 @@ export function Workbench() {
             onSave={saveProfile} onLoad={(profile, nextKind) => void loadProfile(profile, nextKind)} onDelete={profile => void removeProfile(profile)} />
         </Modal> : null}
 
-        <section className="mb-4 grid overflow-hidden rounded-xl border border-border bg-card min-[900px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]" aria-label="Configuration workspace">
-          <div className="space-y-2.5 p-3.5 sm:p-4">
-            <h2 className="text-sm font-semibold">Configuration type</h2>
-            <div className="grid grid-cols-2 gap-2" aria-label="Configuration type" role="group">
+        <section className="studio-config-controls" aria-label="Configuration workspace">
+          <div className="studio-config-modes">
+            <h2 className="studio-kicker">Configuration type</h2>
+            <div className="grid grid-cols-2 gap-2.5" aria-label="Configuration type" role="group">
               {CONTROLS.map(({ id, label, description }) => (
-                <button key={id} type="button" className="studio-mode-option text-left" aria-label={label} aria-describedby={id + "-mode-help"}
+                <button key={id} type="button" className="studio-config-mode" aria-label={label} aria-describedby={id + "-mode-help"}
                   aria-pressed={kind === id} disabled={busy || !workspace} onClick={() => void openCatalog(version, id)}>
-                  <span className="block text-sm font-medium">{label}</span>
+                  <span className="block text-base font-semibold">{label}</span>
                   <span id={id + "-mode-help"} className="mt-1 block text-xs leading-relaxed text-muted-foreground">{description}</span>
                 </button>
               ))}
@@ -787,7 +814,7 @@ export function Workbench() {
             {kind === "custom" ? <p className="text-xs text-muted-foreground">Editing a custom configuration.</p> : null}
             {customConfigs > 0 ? <div className="space-y-1.5 border-t border-border pt-3">
               <label className="grid gap-1 text-sm font-medium">Custom device configuration
-                <select aria-describedby="device-schema-help" className="h-8 w-fit max-w-full rounded-md border border-input px-2 text-sm text-foreground"
+                <select aria-describedby="device-schema-help" className="h-8 w-fit max-w-full rounded-lg border border-input px-2 text-sm text-foreground"
                   value="" disabled={busy} onChange={(event) => void readCustomConfig(Number(event.currentTarget.value))}>
                   <option value="" disabled>Read custom config</option>
                   {Array.from({ length: customConfigs }, (_, index) => <option key={index} value={index}>Custom config {index + 1}</option>)}
@@ -796,11 +823,11 @@ export function Workbench() {
               <ControlHelp id="device-schema-help">Read the selected configuration slot and its schema from the connected device.</ControlHelp>
             </div> : null}
           </div>
-          <div className="space-y-2.5 border-t border-border bg-muted/35 p-3.5 sm:p-4 min-[900px]:border-t-0 min-[900px]:border-l">
+          <div className="studio-config-schema">
             <div className="space-y-1.5">
               <label className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium" htmlFor="firmware-schema">
                 Firmware schema
-                <select id="firmware-schema" className="h-8 rounded-md border border-input px-2 text-sm text-foreground"
+                <select id="firmware-schema" className="h-8 rounded-lg border border-input px-2 text-sm text-foreground"
                   aria-describedby="firmware-schema-help" value={kind === "custom" ? "" : version} disabled={busy || !workspace}
                   onChange={(event) => void openCatalog(event.currentTarget.value, kind === "custom" ? "motor" : kind)}>
                   {!versions.length ? <option value={DEFAULT_VERSION}>{DEFAULT_VERSION}</option> : null}
@@ -812,17 +839,31 @@ export function Workbench() {
             </div>
             {schema ? <dl aria-label="Configuration source" className="space-y-1.5 border-t border-border pt-3 text-xs">
               <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-muted-foreground">Source</dt><dd className="break-all font-medium">{source}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Wire signature</dt><dd className="font-mono tabular-nums">{schema.signature.toString(16).padStart(8, "0").toUpperCase()}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Wire signature</dt><dd className="tabular-nums">{schema.signature.toString(16).padStart(8, "0").toUpperCase()}</dd></div>
               {connected ? <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-muted-foreground">Hardware</dt><dd className="break-all font-medium">{connected}</dd></div> : null}
             </dl> : null}
           </div>
         </section>
 
         {workspace ? (
-          <div className="grid items-start gap-4 xl:grid-cols-[clamp(10rem,12vw,14rem)_minmax(0,1fr)]">
-            <div className="min-w-0 space-y-1.5 rounded-xl border border-border bg-card p-3 xl:hidden">
+          <section aria-label="Configuration values" className="min-w-0">
+            <div className="studio-config-actions">
+              <div className="relative min-w-0 space-y-1.5">
+                <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-3.5 text-muted-foreground md:top-2.5" />
+                <Input ref={parameterSearch} type="search" aria-label="Search parameters" aria-keyshortcuts="Control+K Meta+K"
+                  placeholder="Search parameters" className="bg-card pl-9 md:pr-18"
+                  aria-describedby="parameter-search-help" value={search} disabled={busy} onChange={(event) => { setSearch(event.currentTarget.value); setReview(false); }} />
+                <kbd aria-hidden="true" className="pointer-events-none absolute top-1.5 right-2 hidden rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground md:block">Ctrl / ⌘ K</kbd>
+                <ControlHelp id="parameter-search-help">Search by name, parameter ID or description across the current firmware schemas.</ControlHelp>
+              </div>
+              <DescribedButton description="Compare your draft with its starting configuration." variant={review ? "secondary" : "default"} onClick={() => setReview(!review)} aria-pressed={review}>
+                Review changes <span className="min-w-5 rounded border border-current/20 px-1 text-center text-xs">{draftChangeCount}</span>
+              </DescribedButton>
+            </div>
+
+            <div className="mb-4 space-y-1.5 border-b border-border pb-3 md:hidden">
               <label className="grid gap-1.5 text-sm font-medium">Parameter group
-                <select className="h-11 w-full rounded-md border border-input px-2.5 text-base md:h-9 md:text-sm"
+                <select className="h-11 w-full rounded-lg border border-input px-2.5 text-base"
                   value={currentGroup?.name ?? ""} aria-describedby="mobile-group-help"
                   onChange={event => showGroup(event.currentTarget.value)}>
                   {groups.map(({ name }) => <option key={name}>{name}</option>)}
@@ -830,111 +871,98 @@ export function Workbench() {
               </label>
               <ControlHelp id="mobile-group-help">Jump to a category of settings in this configuration.</ControlHelp>
             </div>
-            <nav aria-label="Parameter groups" className="studio-parameter-groups hidden min-w-0 rounded-xl border border-border bg-card p-2.5 xl:block">
-              <div className="mb-1.5 flex items-center gap-2 px-2 py-1.5 text-xs font-semibold text-muted-foreground"><ListFilter size={15} aria-hidden="true" /> Parameter groups</div>
-              <div className="grid gap-1">
+            <nav aria-label="Parameter groups" className="studio-parameter-groups mb-5">
+              <span className="studio-kicker">Parameter groups</span>
+              <div>
                 {groups.map(({ name }) => (
-                  <button type="button" key={name} onClick={() => showGroup(name)} aria-current={currentGroup?.name === name && !matched && !review ? "true" : undefined}
-                    className={"flex min-w-0 items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-muted " +
-                      (currentGroup?.name === name && !matched && !review ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground")}>
-                    <span className="min-w-0 wrap-anywhere">{name}</span><ChevronRight size={14} aria-hidden="true" className="shrink-0" />
-                  </button>
+                  <button type="button" key={name} onClick={() => showGroup(name)}
+                    aria-current={currentGroup?.name === name && !matched && !review ? "true" : undefined}>{name}</button>
                 ))}
               </div>
             </nav>
 
-            <section aria-label="Configuration values" className="min-w-0">
-              <div className="mb-4 grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <div className="relative min-w-0 space-y-1.5">
-                  <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-3.5 text-muted-foreground md:top-2.5" />
-                  <Input ref={parameterSearch} type="search" aria-label="Search parameters" aria-keyshortcuts="Control+K Meta+K"
-                    placeholder="Search parameters" className="bg-card pl-9 md:pr-18"
-                    aria-describedby="parameter-search-help" value={search} disabled={busy} onChange={(event) => { setSearch(event.currentTarget.value); setReview(false); }} />
-                  <kbd aria-hidden="true" className="pointer-events-none absolute top-1.5 right-2 hidden rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground md:block">Ctrl / ⌘ K</kbd>
-                  <ControlHelp id="parameter-search-help">Search by name, parameter ID or description across the current firmware schemas.</ControlHelp>
-                </div>
-                <DescribedButton description="Compare your draft with its starting configuration." variant={review ? "secondary" : "outline"} onClick={() => setReview(!review)} aria-pressed={review}>
-                  Review changes <span className="min-w-5 rounded bg-muted px-1 text-center text-xs">{draftChangeCount}</span>
-                </DescribedButton>
-              </div>
-
-              {review ? (
-                <div className="rounded-xl border border-border bg-card">
-                  <div className="space-y-3 border-b border-border px-4 py-3 sm:px-5">
-                    <h2 className="text-sm font-semibold">Change review</h2>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <DescribedButton description="Save the starting configuration to local backups." variant="outline" size="sm" disabled={kind === "custom" || busy} onClick={() => void saveSnapshot()}>Back up baseline</DescribedButton>
-                      <DescribedButton description="Discard the current edits and restore the starting values after confirmation." variant="outline" size="sm" disabled={!draftChangeCount || busy}
-                        onClick={() => void resetDraft()}>Reset draft</DescribedButton>
-                      {isSimulatedSnapshot ? <DescribedButton description="Save a backup, apply the draft to the virtual controller and verify the settings by reading them back." size="sm" disabled={!changeCount || Boolean(unmappedFields.length) || busy} onClick={() => void applyToSimulator()}>Write to simulator</DescribedButton> : null}
-                    </div>
+            {review ? (
+              <div className="rounded-lg border border-border bg-card">
+                <div className="space-y-3 border-b border-border px-4 py-3 sm:px-5">
+                  <h2 className="text-sm font-semibold">Change review</h2>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <DescribedButton description="Save the starting configuration to local backups." variant="outline" size="sm" disabled={kind === "custom" || busy} onClick={() => void saveSnapshot()}>Back up baseline</DescribedButton>
+                    <DescribedButton description="Discard the current edits and restore the starting values after confirmation." variant="outline" size="sm" disabled={!draftChangeCount || busy}
+                      onClick={() => void resetDraft()}>Reset draft</DescribedButton>
+                    {isSimulatedSnapshot ? <DescribedButton description="Save a backup, apply the draft to the virtual controller and verify the settings by reading them back." size="sm" disabled={!changeCount || Boolean(unmappedFields.length) || busy} onClick={() => void applyToSimulator()}>Write to simulator</DescribedButton> : null}
                   </div>
-                  {unmappedFields.length ? <div className="border-b border-border px-4 py-3 text-sm sm:px-5">
-                    <p className="font-medium">Fields outside the active schema</p>
-                    <p className="mt-1 text-muted-foreground">These imported fields are preserved in XML exports. Applying the draft requires a schema that defines them.</p>
-                    <dl className="mt-2 space-y-1">
-                      {unmappedFields.map(([key, value]) => <div key={key} className="flex flex-wrap gap-x-3 break-all font-mono text-xs">
-                        <dt className="font-medium">{key}</dt>
-                        <dd className="whitespace-pre-wrap text-muted-foreground">{value || "Empty"}</dd>
-                      </div>)}
-                    </dl>
-                  </div> : null}
-                  {!changeCount ? <p className="px-4 py-5 text-sm text-muted-foreground sm:px-5">No parameter changes.</p> : (
-                    <ul>
-                      {workspace.changes.map(({ key, before, after }) => {
-                        const checks = kind === "custom" ? undefined : parameterGuidance(key)?.checks;
-                        return (
-                          <li key={key} className="space-y-2 border-b border-border px-4 py-3 text-sm last:border-0 sm:px-5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-medium">{parameters.get(key)?.label ?? key}</span>
-                              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                <span className="sr-only">Starting value</span>
-                                <span className="break-all text-muted-foreground">{formattedValue(parameters.get(key), before)}</span>
-                                <ArrowRight size={15} aria-hidden="true" />
-                                <span className="sr-only">Draft value</span>
-                                <span className="break-all">{formattedValue(parameters.get(key), after)}</span>
-                              </div>
+                </div>
+                {unmappedFields.length ? <div className="border-b border-border px-4 py-3 text-sm sm:px-5">
+                  <p className="font-medium">Fields outside the active schema</p>
+                  <p className="mt-1 text-muted-foreground">These imported fields are preserved in XML exports. Applying the draft requires a schema that defines them.</p>
+                  <dl className="mt-2 space-y-1">
+                    {unmappedFields.map(([key, value]) => <div key={key} className="flex flex-wrap gap-x-3 break-all text-xs">
+                      <dt className="font-medium">{key}</dt>
+                      <dd className="whitespace-pre-wrap text-muted-foreground">{value || "Empty"}</dd>
+                    </div>)}
+                  </dl>
+                </div> : null}
+                {!changeCount ? <p className="px-4 py-5 text-sm text-muted-foreground sm:px-5">No parameter changes.</p> : (
+                  <ul>
+                    {workspace.changes.map(({ key, before, after }) => {
+                      const checks = kind === "custom" ? undefined : parameterGuidance(key)?.checks;
+                      return (
+                        <li key={key} className="space-y-2 border-b border-border px-4 py-3 text-sm last:border-0 sm:px-5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-medium">{parameters.get(key)?.label ?? key}</span>
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <span className="sr-only">Starting value</span>
+                              <span className="break-all text-muted-foreground">{formattedValue(parameters.get(key), before)}</span>
+                              <ArrowRight size={15} aria-hidden="true" />
+                              <span className="sr-only">Draft value</span>
+                              <span className="break-all">{formattedValue(parameters.get(key), after)}</span>
                             </div>
-                            <ParameterDescription help={help.get(key)} compact
-                              selected={after?.type === "choice" ? parameters.get(key)?.options[after.value] : undefined} />
-                            {checks ? <div className="studio-option-note"><p className="font-semibold">Before changing</p><p className="studio-prose">{checks}</p></div> : null}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              ) : matched ? (
-                <section className="rounded-xl border border-border bg-card" aria-label="Search results">
-                  <h2 className="border-b border-border px-4 py-3 text-sm font-semibold sm:px-5">Search results</h2>
-                  {matched.length ? fields(matched.map(({ key }) => ({ type: "parameter", value: key }))) : null}
-                  {relatedMatches.length ? <ul>
-                    {relatedMatches.map(({ key, label, help }) => <li key={key} className="border-b border-border px-4 py-3 last:border-0 sm:px-5">
-                      <DescribedButton description={helpExcerpt(help) || missingParameterDescription} className="h-auto min-h-8 whitespace-normal text-left" variant="ghost" size="sm" disabled={busy}
-                        onClick={() => void openCatalog(version, relatedKind, key)}>
-                        <span className="text-muted-foreground">{relatedLabel}</span> {label} <ArrowRight aria-hidden="true" />
-                      </DescribedButton>
-                    </li>)}
-                  </ul> : null}
-                  {!matched.length && !relatedMatches.length ? <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
-                    {relatedPath && relatedIndex === undefined ? "Searching both schemas…" : "No parameters match your search."}
-                  </p> : null}
-                  {relatedIndex === null ? <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">{relatedLabel} schema is unavailable.</p> : null}
-                </section>
-              ) : (
-                <div key={currentGroup?.name} className="space-y-3">
-                  {currentGroup?.subgroups.map((subgroup, index) => (
-                    <Accordion key={index} title={subgroup.name || currentGroup.name} open={index === 0}
-                      detail={subgroup.items.filter(item => item.type === "parameter").length + " settings"}
-                      className="rounded-xl border border-border bg-card">
-                      <div className="border-t border-border">{fields(subgroup.items)}</div>
-                    </Accordion>
+                          </div>
+                          <ParameterDescription help={help.get(key)} compact
+                            selected={after?.type === "choice" ? parameters.get(key)?.options[after.value] : undefined} />
+                          {checks ? <div className="studio-option-note"><p className="font-semibold">Before changing</p><p className="studio-prose">{checks}</p></div> : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            ) : matched ? (
+              <section className="rounded-lg border border-border bg-card" aria-label="Search results">
+                <h2 className="border-b border-border px-4 py-3 text-sm font-semibold sm:px-5">Search results</h2>
+                {matched.length ? fields(matched.map(({ key }) => ({ type: "parameter", value: key }))) : null}
+                {relatedMatches.length ? <ul>
+                  {relatedMatches.map(({ key, label, help }) => <li key={key} className="border-b border-border px-4 py-3 last:border-0 sm:px-5">
+                    <DescribedButton description={helpExcerpt(help) || missingParameterDescription} className="h-auto min-h-8 whitespace-normal text-left" variant="ghost" size="sm" disabled={busy}
+                      onClick={() => void openCatalog(version, relatedKind, key)}>
+                      <span className="text-muted-foreground">{relatedLabel}</span> {label} <ArrowRight aria-hidden="true" />
+                    </DescribedButton>
+                  </li>)}
+                </ul> : null}
+                {!matched.length && !relatedMatches.length ? <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
+                  {relatedPath && relatedIndex === undefined ? "Searching both schemas…" : "No parameters match your search."}
+                </p> : null}
+                {relatedIndex === null ? <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">{relatedLabel} schema is unavailable.</p> : null}
+              </section>
+            ) : (
+              <div key={currentGroup?.name} className="space-y-3">
+                {currentGroup && currentGroup.subgroups.length > 1 ? <nav aria-label={currentGroup.name + " parameter sections"}
+                  className="flex flex-wrap items-center gap-1.5">
+                  {currentGroup.subgroups.map((subgroup, index) => (
+                    <Button key={index} type="button" size="sm" variant="outline" aria-controls={"configuration-section-" + index}
+                      onClick={() => jumpToParameterSection(index)}>{subgroup.name || currentGroup.name}</Button>
                   ))}
-                </div>
-              )}
-            </section>
-
-          </div>
+                </nav> : null}
+                {currentGroup?.subgroups.map((subgroup, index) => (
+                  <Accordion key={index} id={"configuration-section-" + index} title={subgroup.name || currentGroup.name} open={index === 0}
+                    detail={subgroup.items.filter(item => item.type === "parameter").length + " settings"}
+                    className="rounded-lg border border-border bg-card">
+                    <div className="border-t border-border">{fields(subgroup.items)}</div>
+                  </Accordion>
+                ))}
+              </div>
+            )}
+          </section>
         ) : busy ? <p role="status" className="p-5 text-sm text-muted-foreground">Loading configuration workspace…</p> : null}
         </>}
         {confirmation ? <Modal title={confirmation.title} description={confirmation.description} compact onClose={() => answerConfirmation(false)}>

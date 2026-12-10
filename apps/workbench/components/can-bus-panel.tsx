@@ -41,7 +41,7 @@ export function CanBusPanel({ source, activeNode, busy, onScan, onSelect }: {
     </dl>
     {scanning ? <p role="status" className="text-sm text-muted-foreground">Waiting for the CAN scan to finish…</p> : null}
     {error ? <p role="alert" className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-destructive">{error}</p> : null}
-    {nodes?.length ? <ul className="rounded-xl border border-border bg-card">
+    {nodes?.length ? <ul className="rounded-lg border border-border bg-card">
       {nodes.map(node => <li key={node} className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4 last:border-b-0">
         <p className="font-medium">CAN node {node}</p>
         <DescribedButton variant="outline" size="sm" description="Read this node’s identity and compatible configuration over CAN."

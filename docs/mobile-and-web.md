@@ -1,0 +1,58 @@
+# Mobile and website builds
+
+Controller Studio shares the static Next.js workbench, bundled schemas, and Rust protocol and configuration core across the website and Tauri apps. The website first loads over HTTPS in production and caches its application files for offline use. The Tauri apps package those files with the app.
+
+## Connection paths
+
+| Surface | Connection path | Still to qualify |
+| --- | --- | --- |
+| Website | Simulator, offline configuration and file tools. The Connect panel offers Web Serial and Web Bluetooth when the browser exposes the corresponding secure-context API. | Actual browser and controller combinations. Safari on iPhone can use the offline tools. A future paired local gateway can provide device communication on browsers without the hardware APIs. |
+| Android app | Bundled simulator and the shared read-only TCP/UDP command path. The app identifies the host before listing transports. | Physical LAN reads, Android 17 local network permission requests, native BLE, USB host and supported serial chipsets, and disconnect and resume behavior. |
+| iPhone app | Bundled simulator and the shared read-only TCP/UDP command path with an iOS Local Network usage description. | Physical LAN reads, permission denial and retry, native BLE, persistence and lifecycle on devices. Qualify specific USB or accessory combinations before offering them. |
+
+Browser permission availability comes from [Web Serial](https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API) and [Web Bluetooth](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API). Native integration targets [Android USB host](https://developer.android.com/develop/connectivity/usb/host), [Android local network permissions](https://developer.android.com/privacy-and-security/local-network-permission), [Apple Local Network privacy](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy), and [Core Bluetooth](https://developer.apple.com/documentation/corebluetooth).
+
+The browser and supported native webviews run the WASM session in a module worker. The iPhone app uses the same serialized session within the WebView, with assets loaded from the app bundle. This covers WebKit's limitation on workers loaded from a custom URL scheme. Long session operations such as parsing large logs need device performance measurements on this path. [WebKit custom-scheme worker issue](https://bugs.webkit.org/show_bug.cgi?id=206741).
+
+Keep native BLE and Android USB adapters behind the existing framed device-link interface. Use the same Rust decoder and read-command allowlist on every transport. Check real-device reads first, with route-specific tests for permission prompts, unplugging, reconnect, sleep and resume, and multiple CAN targets. Configuration and firmware mutations stay available in the simulator while physical routes are qualified.
+
+## Website
+
+Build from the repository root with the usual Rust and web prerequisites.
+
+```sh
+npm --prefix apps/workbench ci
+npm --prefix apps/workbench run build
+```
+
+Serve `apps/workbench/out` at the root of an HTTPS origin. Serve `.wasm` as `application/wasm` and `.webmanifest` as `application/manifest+json`. Keep `offline-worker.js` revalidatable so clients see new releases. No server API is needed. Use the browser's Install or Add to Home Screen action where available. [Web app installation requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
+
+## Android development preview
+
+Follow the [Tauri mobile prerequisites](https://v2.tauri.app/start/prerequisites/#android). The preview workflow uses JDK 21, Android SDK 37, and NDK 29.0.13846066 with Tauri 2.13. Set `JAVA_HOME`, `ANDROID_HOME`, and `NDK_HOME` to those installations.
+
+```sh
+rustup target add aarch64-linux-android x86_64-linux-android
+cd apps/workbench
+npm ci
+npm run tauri -- android init --ci --skip-targets-install
+npm run tauri -- android build --ci --debug --apk --target aarch64 x86_64 -- --locked
+```
+
+The debug APK is intended for sideloading to ARM64 Android phones or an x86-64 emulator. A Play Store build needs release signing and an Android App Bundle. [Tauri Google Play packaging](https://v2.tauri.app/distribute/google-play/).
+
+## iPhone development preview
+
+Use macOS with Xcode and the [Tauri iOS prerequisites](https://v2.tauri.app/start/prerequisites/#ios). From the repository root:
+
+```sh
+rustup target add aarch64-apple-ios
+cd apps/workbench
+npm ci
+npm run tauri -- ios init --ci --skip-targets-install
+npm run tauri -- ios build --ci --no-sign --archive-only -- --locked
+```
+
+This produces an unsigned Xcode archive for build verification. Installing on an iPhone or distributing through TestFlight requires a signed build with an appropriate Apple team and provisioning. [Tauri App Store packaging](https://v2.tauri.app/distribute/app-store/).
+
+The [native mobile preview workflow](../.github/workflows/mobile-preview.yml) runs manually and keeps these artifacts separate from the desktop and web release. Real Android and iPhone lifecycle and hardware checks remain on the [roadmap](../ROADMAP.md).

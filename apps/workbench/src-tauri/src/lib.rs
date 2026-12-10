@@ -6,6 +6,11 @@ use controller_core::read_command::ReadCommand;
 mod serial;
 
 #[tauri::command]
+fn controller_platform() -> &'static str {
+    std::env::consts::OS
+}
+
+#[tauri::command]
 async fn controller_read(
     address: String,
     command: ReadCommand,
@@ -34,6 +39,7 @@ pub fn run() {
     let builder = builder
         .manage(serial::SerialState::default())
         .invoke_handler(tauri::generate_handler![
+            controller_platform,
             controller_read,
             serial::serial_ports,
             serial::serial_open,
@@ -41,7 +47,10 @@ pub fn run() {
             serial::serial_close
         ]);
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
-    let builder = builder.invoke_handler(tauri::generate_handler![controller_read]);
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        controller_platform,
+        controller_read
+    ]);
     builder
         .run(tauri::generate_context!())
         .expect("controller workbench failed to start");

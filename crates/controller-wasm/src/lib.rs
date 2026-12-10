@@ -5,7 +5,7 @@
 use controller_core::config::{
     Change, ConfigKind, ConfigWritePlan, Configuration, Schema, Value, WritePlanError,
 };
-use controller_core::device_files::{DirectoryListing, FileDownload};
+use controller_core::device_files::{DirectoryListing, FileDownload, FileMutation};
 use controller_core::diagnostics::DiagnosticSnapshot;
 use controller_core::frame::{encode, Decoder};
 use controller_core::input_mapping::InputMapping;
@@ -212,6 +212,29 @@ impl Simulator {
         self.query(&command, can_id)
     }
 
+    pub fn write_file_chunk(
+        &mut self,
+        path: &str,
+        offset: u32,
+        total: u32,
+        data: &[u8],
+    ) -> Result<(), String> {
+        self.mutate_files(FileMutation::Write {
+            path,
+            offset,
+            total,
+            data,
+        })
+    }
+
+    pub fn create_directory(&mut self, path: &str) -> Result<(), String> {
+        self.mutate_files(FileMutation::CreateDirectory(path))
+    }
+
+    pub fn remove_path(&mut self, path: &str) -> Result<(), String> {
+        self.mutate_files(FileMutation::Remove(path))
+    }
+
     pub fn motor_measurements(&self, can_id: Option<u8>) -> Result<String, String> {
         json(
             &self
@@ -230,6 +253,14 @@ impl Simulator {
 }
 
 impl Simulator {
+    fn mutate_files(&mut self, mutation: FileMutation<'_>) -> Result<(), String> {
+        let request = mutation.request().map_err(message)?;
+        let reply = self
+            .exchange(&request, |payload| payload.first() == Some(&mutation.id()))
+            .ok_or("virtual controller did not reply")?;
+        mutation.accept(&reply).map_err(message)
+    }
+
     fn query(&mut self, command: &ReadCommand, can_id: Option<u8>) -> Result<Vec<u8>, String> {
         if !command.is_valid() {
             return Err("device query parameters exceed protocol bounds".into());
@@ -412,6 +443,10 @@ impl LogFile {
         let points = self.0.series(key, points).map_err(message)?;
         let latest = self.0.last_value(key).map_err(message)?;
         json(&serde_json::json!({ "points": points, "latest": latest }))
+    }
+
+    pub fn sample_json(&self, key: &str, position: f64) -> Result<String, String> {
+        json(&self.0.sample_at(key, position).map_err(message)?)
     }
 }
 

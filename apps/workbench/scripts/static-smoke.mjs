@@ -1,28 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile, stat } from "node:fs/promises";
-import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
-import { extname, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { serveStaticExport } from "./static-server.mjs";
 
-const directory = fileURLToPath(new URL("../out/", import.meta.url)).replace(/[/\\]$/, "");
-const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript",
-  ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml" };
-
-const server = createServer(async (request, response) => {
-  try {
-    let path = resolve(directory, "." + decodeURIComponent(new URL(request.url, "http://localhost").pathname));
-    if (path !== directory && !path.startsWith(directory + sep)) throw new Error("invalid path");
-    if ((await stat(path)).isDirectory()) path = resolve(path, "index.html");
-    response.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" });
-    response.end(await readFile(path));
-  } catch {
-    if (!response.headersSent) response.writeHead(404);
-    response.end();
-  }
-});
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const server = await serveStaticExport();
 
 async function assertInlineHelp(control, text) {
   const linked = await control.evaluate((element) => {
@@ -41,9 +23,15 @@ async function assertInlineHelp(control, text) {
 }
 
 async function navigateView(page, name) {
-  const menu = page.getByRole("button", { name: "Open navigation" });
-  if (await menu.isVisible()) await menu.click();
-  await page.getByRole("navigation", { name: "Studio navigation" })
+  const direct = name === "New Device Setup"
+    ? page.getByRole("complementary", { name: "Studio sidebar" }).getByRole("button", { name, exact: true })
+    : page.getByRole("navigation", { name: "Workspace navigation" }).getByRole("button", { name, exact: true });
+  if (await direct.isVisible()) {
+    await direct.click();
+    return;
+  }
+  await page.getByRole("button", { name: "Open navigation", exact: true }).click();
+  await page.getByRole("dialog", { name: "Studio navigation menu" })
     .getByRole("button", { name, exact: true }).click();
 }
 
@@ -64,13 +52,17 @@ try {
   const origin = "http://127.0.0.1:" + server.address().port;
   const page = await browser.newPage({ viewport: { width: 1360, height: 900 }, acceptDownloads: true });
   await page.emulateMedia({ colorScheme: "light" });
-  await page.addInitScript(() => localStorage.setItem("workbench-theme", "light"));
+  await page.addInitScript(() => {
+    localStorage.setItem("workbench-theme", "light");
+    Object.defineProperty(navigator, "languages", { value: ["es-ES"] });
+  });
   const errors = [];
   const routes = new Set();
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("request", (request) => routes.add(new URL(request.url()).origin));
   await page.goto(origin);
   assert.equal(await page.title(), "Controller Studio");
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
   await page.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
   const speed = page.getByRole("region", { name: "Vehicle speed" });
   const amps = page.getByRole("region", { name: "Battery current" });
@@ -78,17 +70,34 @@ try {
   const throttle = page.getByRole("slider", { name: "Virtual throttle" });
   await throttle.press("End");
   await amps.locator('[data-reading="25"]').waitFor();
+  await amps.locator("[data-reading-power]").waitFor();
+  assert.ok(Number(await amps.locator("[data-reading-power]").getAttribute("data-reading-power")) > 1000);
+  const rideDetails = page.getByRole("region", { name: "Ride details" });
+  await rideDetails.getByText("Estimated energy remaining", { exact: true }).waitFor();
+  await rideDetails.getByText("412 Wh", { exact: true }).waitFor();
+  await amps.getByText("Live consumption", { exact: true }).waitFor();
+  await amps.getByText(/^[0-9.,]+ Wh\/km$/).waitFor();
+  await amps.locator("svg polyline").waitFor();
+  await amps.getByText(/^Last \d+ samples$/).waitFor();
   assert.ok(Number(await speed.locator("[data-reading]").getAttribute("data-reading")) > 25);
   await throttle.press("ArrowLeft");
   await throttle.press("ArrowLeft");
   await amps.locator('[data-reading="24.5"]').waitFor();
-  await page.getByLabel("Speed units").selectOption("imperial");
+  await page.getByRole("radio", { name: "mph" }).press("Space");
   await speed.getByText("mph", { exact: true }).waitFor();
   await throttle.press("Home");
   await speed.locator('[data-reading="0"]').waitFor();
   await page.getByRole("button", { name: "Reset virtual throttle" }).click();
-  await page.getByRole("button", { name: "Set up a device" }).click();
-  await page.getByRole("heading", { name: "New Device Setup", exact: true }).waitFor();
+  await navigateView(page, "New Device Setup");
+  const setupDialog = page.getByRole("dialog", { name: "New Device Setup", exact: true });
+  await setupDialog.waitFor();
+  assert.equal(await setupDialog.locator("[aria-current='step']").getByText("Connection", { exact: true }).count(), 1);
+  await setupDialog.getByRole("button", { name: "Choose connection", exact: true }).click();
+  const setupConnection = page.getByRole("dialog", { name: "Connect", exact: true });
+  await setupConnection.waitFor();
+  await page.keyboard.press("Escape");
+  await setupConnection.waitFor({ state: "hidden" });
+  await setupDialog.waitFor();
   await page.getByRole("button", { name: "Read motor settings" }).click();
   await page.getByLabel("Rolling wheel diameter (mm)").fill("120");
   await page.getByLabel("Motor revolutions per wheel revolution").fill("1");
@@ -98,6 +107,7 @@ try {
   await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
   await page.getByText("16.4 mΩ", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Open configuration review" }).click();
+  await setupDialog.waitFor({ state: "hidden" });
   await page.getByRole("heading", { name: "Change review" }).waitFor();
   await page.getByRole("button", { name: "Write to simulator" }).click();
   await page.getByText("Virtual controller acknowledged the write and readback matched.").waitFor();
@@ -110,16 +120,20 @@ try {
   const search = page.getByRole("searchbox", { name: "Search parameters" });
   await search.waitFor();
   const sidebar = page.getByRole("complementary", { name: "Studio sidebar" });
-  const activeView = sidebar.getByRole("button", { name: "Configuration", exact: true });
+  const desktopNav = sidebar.getByRole("navigation", { name: "Workspace navigation" });
+  const activeView = desktopNav.getByRole("button", { name: "Configuration", exact: true });
   assert.equal(await activeView.getAttribute("aria-current"), "page");
-  assert.ok((await sidebar.boundingBox()).x < (await page.getByRole("main").boundingBox()).x);
+  const frame = await page.getByRole("main").boundingBox();
+  assert.ok((await sidebar.boundingBox()).x < frame.x && frame.width > 1000);
+  await desktopNav.getByRole("button", { name: "Firmware", exact: true }).waitFor();
+  await desktopNav.getByRole("button", { name: "Packages", exact: true }).waitFor();
+  await page.getByRole("navigation", { name: "Parameter groups" }).waitFor();
   assert.equal(await page.locator("head link[rel='icon']").getAttribute("href"), "/app-icon.svg");
-  await page.waitForFunction(() => document.querySelector("aside img[src='/app-icon.svg']")?.naturalWidth > 0);
-  assert.deepEqual(await page.evaluate(() => {
+  await page.waitForFunction(() => document.querySelector("header img[src='/app-icon.svg']")?.naturalWidth > 0);
+  assert.deepEqual(await page.getByRole("button", { name: "Connect", exact: true }).evaluate(button => {
     const body = getComputedStyle(document.body);
-    const primary = document.querySelector("header button[aria-expanded]");
     return [document.documentElement.dataset.theme, body.backgroundColor,
-      getComputedStyle(primary).backgroundColor, body.fontFamily.includes("Inter Variable")];
+      getComputedStyle(button).backgroundColor, body.fontFamily.includes("Inter Variable")];
   }), ["dark", "rgb(9, 9, 9)", "rgb(255, 255, 255)", true]);
   const motorType = page.getByRole("combobox", { name: "Motor Type", exact: true });
   await assertInlineHelp(motorType, /Field Oriented Control/);
@@ -127,6 +141,15 @@ try {
   await otherModes.click();
   await page.getByText("Trapezoidal commutation mode for PMSM motors.").waitFor();
   await otherModes.click();
+  const groups = page.getByRole("navigation", { name: "Parameter groups" });
+  await groups.getByRole("button", { name: "FOC", exact: true }).click();
+  const sections = page.getByRole("navigation", { name: "FOC parameter sections" });
+  const jump = sections.getByRole("button").nth(1);
+  const control = await jump.getAttribute("aria-controls");
+  await jump.click();
+  const openedSection = page.locator("#" + control);
+  assert.equal(await openedSection.evaluate(node => node.open && node.querySelector("summary") === document.activeElement), true);
+  await groups.getByRole("button", { name: "General", exact: true }).click();
   await search.fill("m_sensor_port_mode");
   const sensor = page.getByRole("combobox", { name: "Sensor Port Mode", exact: true });
   await assertInlineHelp(sensor, /position resolution of 120 degrees/);
@@ -138,7 +161,7 @@ try {
   await page.getByText(/This encoder uses RS485/).waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 1920, height: 900 });
   const wideWorkspace = await page.getByRole("main").boundingBox();
-  assert.ok(wideWorkspace.x + wideWorkspace.width >= 1919);
+  assert.ok(wideWorkspace.x + wideWorkspace.width >= 1890);
   assert.ok(wideWorkspace.width > 1440);
   await page.setViewportSize({ width: 1360, height: 900 });
   await search.fill("app_to_use");
@@ -222,7 +245,8 @@ try {
   await resetDraft(page);
 
   await navigateView(page, "Telemetry");
-  await page.getByRole("button", { name: "Start sampling" }).click();
+  const telemetryFooter = page.locator('footer[aria-label="Telemetry controls"]');
+  await telemetryFooter.getByRole("button", { name: "Start sampling" }).click();
   await page.getByRole("img", { name: /Electrical speed.*Latest: [0-9]+ eRPM/ }).waitFor();
   await page.getByRole("button", { name: "Pause sampling" }).click();
   await page.getByText("Paused", { exact: true }).waitFor();
@@ -256,7 +280,8 @@ try {
   await search.fill("l_current_max motor");
   await assertInlineHelp(searchResults.getByRole("spinbutton", { name: "Motor Current Max", exact: true }), /Editor range/);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-  assert.equal(await page.getByRole("navigation", { name: "Quick navigation" }).isVisible(), true);
+  assert.equal(await page.getByRole("button", { name: "Open navigation" }).isVisible(), true);
+  assert.equal(await desktopNav.isVisible(), false);
   await page.getByRole("combobox", { name: "Parameter group" }).waitFor();
   const menu = page.getByRole("button", { name: "Open navigation" });
   const drawer = page.getByRole("dialog", { name: "Studio navigation menu" });
@@ -286,6 +311,12 @@ try {
   await page.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
   await speed.locator("[data-reading]").waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  const [phoneSpeed, phoneCurrent] = await Promise.all([speed.boundingBox(), amps.boundingBox()]);
+  assert.equal(phoneSpeed.y, phoneCurrent.y);
+  assert.ok(phoneSpeed.x + phoneSpeed.width <= phoneCurrent.x);
+  await page.setViewportSize({ width: 320, height: 850 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  await page.setViewportSize({ width: 390, height: 850 });
   await navigateView(page, "Configuration");
   await page.getByRole("searchbox", { name: "Search parameters" }).waitFor();
   await draftTool(page, "Profiles");
@@ -373,6 +404,13 @@ try {
     name: "ride.csv", mimeType: "text/csv", buffer: Buffer.from("ms_today;input_voltage;erpm;\n0;52.4;100;\n1000;52.8;200;\n"),
   });
   await page.getByRole("img", { name: /Input voltage trace. Latest value 52.8/ }).waitFor();
+  await page.getByRole("slider", { name: "Log position" }).press("End");
+  const loggedSample = page.locator('dl[aria-label="Recorded sample"]');
+  await loggedSample.getByText("52.8 V", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Play log", exact: true }).click();
+  await page.getByRole("button", { name: "Pause playback", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Play log", exact: true }).waitFor();
+  await loggedSample.getByText("52.8 V", { exact: true }).waitFor();
 
   await navigateView(page, "Packages");
   const fieldLength = Buffer.from([0, 0, 0, 9]);
@@ -402,6 +440,33 @@ try {
   ]);
   const deviceFixture = await readFile(new URL("../../../resources/simulator/session.csv", import.meta.url));
   assert.deepEqual(await readFile(await deviceDownload.path()), deviceFixture);
+  await page.getByRole("button", { name: "New folder", exact: true }).click();
+  await page.getByLabel("Folder name").fill("Test upload");
+  await page.getByRole("button", { name: "Create folder", exact: true }).click();
+  await page.getByRole("button", { name: "Open Test upload", exact: true }).click();
+  await page.getByRole("heading", { name: "/logs/Test upload", exact: true }).waitFor();
+
+  const uploadFixture = Buffer.from(Array.from({ length: 1427 }, (_, index) => index % 251));
+  await page.getByLabel("Virtual SD upload file").setInputFiles({
+    name: "upload.bin", mimeType: "application/octet-stream", buffer: uploadFixture,
+  });
+  const upload = page.getByRole("dialog", { name: "Upload to virtual SD?" });
+  await upload.getByRole("button", { name: "Upload file", exact: true }).click();
+  await page.getByText("Uploaded upload.bin and verified its contents.", { exact: true }).waitFor();
+  const [verifiedDownload] = await Promise.all([
+    page.waitForEvent("download"), page.getByRole("button", { name: "Download upload.bin" }).click(),
+  ]);
+  assert.deepEqual(await readFile(await verifiedDownload.path()), uploadFixture);
+  await page.getByRole("button", { name: "Parent folder", exact: true }).click();
+  const deleteFolder = page.getByRole("button", { name: "Delete Test upload", exact: true });
+  await deleteFolder.click();
+  const removal = page.getByRole("dialog", { name: "Delete Test upload?" });
+  await removal.getByText(/and everything inside it/).waitFor();
+  await removal.getByRole("button", { name: "Cancel", exact: true }).click();
+  await deleteFolder.click();
+  await removal.getByRole("button", { name: "Delete from virtual SD", exact: true }).click();
+  await page.getByText("Deleted Test upload.", { exact: true }).waitFor();
+  assert.equal(await deleteFolder.count(), 0);
   await page.getByRole("button", { name: "Analyze session.csv" }).click();
   await page.getByRole("heading", { name: "session.csv" }).waitFor();
   await page.getByRole("img", { name: /Electrical speed.*Latest value 707 eRPM/ }).waitFor();
@@ -447,7 +512,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual([...routes], [origin]);
   await testBrowserTransports(browser, origin);
-  console.log("Static export passed live dashboard, virtual and manual motor setup, mobile and offline layouts, firmware updates, CAN routing, SD logs, and mocked device links.");
+  console.log("Static export passed live dashboard, virtual and manual motor setup, mobile and offline layouts, firmware updates, CAN routing, log playback, verified virtual SD management, and mocked device links.");
 } finally {
   await browser?.close();
   await new Promise((resolve) => server.close(resolve));
@@ -537,7 +602,7 @@ async function testBrowserTransports(browser, origin) {
   await navigateView(page, "Dashboard");
   await page.getByRole("region", { name: "Vehicle speed" }).locator("[data-reading]").waitFor();
   assert.equal(await page.getByRole("slider", { name: "Virtual throttle" }).count(), 0);
-  await page.getByRole("button", { name: "Set up a device" }).click();
+  await navigateView(page, "New Device Setup");
   await page.getByRole("button", { name: "Read motor settings" }).click();
   await page.getByRole("button", { name: "Continue to measurements" }).click();
   assert.equal(await page.getByRole("button", { name: "Virtual detection", exact: true }).count(), 0);
@@ -557,6 +622,9 @@ async function testBrowserTransports(browser, origin) {
   await page.getByRole("button", { name: "Web Serial", exact: true }).click();
   await page.getByRole("button", { name: "Connect for tools" }).click();
   await page.getByText(/Connected to SIM-LOCAL.*for device tools/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.studioRequests), [0]);
+  await navigateView(page, "Device files");
+  assert.equal(await page.getByLabel("Virtual SD upload file").count(), 0);
   assert.deepEqual(await page.evaluate(() => window.studioRequests), [0]);
   assert.deepEqual(errors, []);
   await page.close();

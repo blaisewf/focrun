@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { WorkspaceHeading } from "@/components/workspace-heading";
 import type { SetupCalculation, SetupInput, WorkspaceWorker } from "@/lib/workspace";
 
-const selectClass = "h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm";
+const selectClass = "h-9 w-full rounded-lg border border-input bg-card px-2.5 text-sm";
 
 function NumberField({ name, label, description, min, max, step = "any" }: {
   name: string;
@@ -160,7 +160,7 @@ function CalculationCard({ kind, title, description, children, worker, stageMess
     } finally { setPending(false); }
   }
 
-  return <section aria-labelledby={kind + "-calculation"} className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+  return <section aria-labelledby={kind + "-calculation"} className="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5">
     <div className="space-y-1">
       <h2 id={kind + "-calculation"} className="font-semibold">{title}</h2>
       <p className="text-sm text-muted-foreground">{description}</p>

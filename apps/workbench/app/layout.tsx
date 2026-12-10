@@ -5,7 +5,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Controller Studio",
   description: "Local motor controller configuration and simulation.",
-  icons: { icon: { url: "/app-icon.svg", type: "image/svg+xml" } },
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: { url: "/app-icon.svg", type: "image/svg+xml" },
+    apple: { url: "/install-icons/studio-180.png", type: "image/png", sizes: "180x180" },
+  },
 };
 
 export const viewport: Viewport = {

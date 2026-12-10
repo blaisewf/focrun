@@ -62,26 +62,26 @@ export function ParameterField({ parameter, value, changed, help, catalog, disab
 
   return (
     <div className="studio-parameter border-b border-border last:border-0">
-      <div className="min-w-0">
-        <div className="flex items-start gap-2">
+      <div className="studio-parameter-label min-w-0">
+        <div className="flex items-baseline gap-2">
           {editor.type === "help" || (editor.type === "bits" && parameter.options.length > 0) ? (
-            <p className="text-sm font-semibold">{parameter.label}</p>
-          ) : <label className="text-sm font-medium" htmlFor={id}>{parameter.label}</label>}
+            <p className="text-base font-semibold">{parameter.label}</p>
+          ) : <label className="text-base font-semibold" htmlFor={id}>{parameter.label}</label>}
           {changed ? <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-accent-foreground">Edited</span> : null}
         </div>
-        <div className="mt-1 wrap-anywhere font-mono text-xs text-muted-foreground">{parameter.key}</div>
+        <div className="mt-1 wrap-anywhere text-xs text-muted-foreground">{parameter.key}</div>
       </div>
       {editor.type === "help" ? null : (
-        <div className="min-w-0">
+        <div className="studio-parameter-control min-w-0">
           {editor.type === "boolean" ? (
-            <div className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground">
-              <input id={id} type="checkbox" className="size-4 accent-primary"
+            <div className="inline-flex min-h-11 items-center gap-2.5 text-sm font-medium text-foreground">
+              <input id={id} type="checkbox" role="switch" className="studio-switch"
                 disabled={disabled} aria-describedby={describedBy} aria-invalid={Boolean(error)}
                 checked={value?.type === "boolean" && value.value} onChange={(event) => void commit(String(event.currentTarget.checked))} />
               <span aria-hidden="true">{value?.value ? "On" : "Off"}</span>
             </div>
           ) : editor.type === "choice" ? (
-            <select id={id} className="h-11 w-full rounded-md border border-input px-2.5 text-base md:h-9 md:text-sm" value={realValue}
+            <select id={id} className="h-11 w-full rounded-lg border border-input px-3 text-base" value={realValue}
               disabled={disabled} aria-describedby={describedBy} aria-invalid={Boolean(error)}
               onChange={(event) => void commit(event.currentTarget.value)}>
               {value?.type === "choice" && parameter.options[value.value] === undefined
@@ -103,14 +103,14 @@ export function ParameterField({ parameter, value, changed, help, catalog, disab
           ) : (
             <div className="relative">
               <Input key={realValue} id={id} type={editor.type === "text" ? "text" : "number"}
-                className={display?.unit ? "pr-14 tabular-nums" : "tabular-nums"}
+                className={display?.unit ? "h-11 pr-14 text-base tabular-nums md:h-11 md:text-base" : "h-11 text-base tabular-nums md:h-11 md:text-base"}
                 maxLength={editor.type === "text" ? editor.max_length || undefined : undefined}
                 min={editor.type === "bits" ? 0 : display?.min} max={editor.type === "bits" ? 255 : display?.max}
                 step={display?.step ?? (editor.type === "bits" ? 1 : undefined)}
                 defaultValue={realValue} disabled={disabled} aria-invalid={Boolean(error)} aria-describedby={describedBy}
                 onBlur={(event) => void commit(event.currentTarget.value)}
                 onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
-              {display?.unit ? <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex max-w-10 items-center overflow-hidden text-xs text-muted-foreground">{display.unit}</span> : null}
+              {display?.unit ? <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex max-w-10 items-center overflow-hidden text-xs font-medium text-muted-foreground">{display.unit}</span> : null}
             </div>
           )}
           {error ? <div id={id + "-error"} role="alert" className="mt-1 text-xs text-destructive">{error}</div> : null}

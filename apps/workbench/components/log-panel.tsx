@@ -4,7 +4,7 @@ import { WorkspaceHeading } from "@/components/workspace-heading";
 import { ArrowDownToLine, ChartNoAxesCombined, FolderOpen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { SeriesChart } from "@/components/series-chart";
+import { LogPlayback } from "@/components/log-playback";
 import { ControlHelp, DescribedButton } from "@/components/control-help";
 import { readRecording, savedRecordings, type LogRecording } from "@/lib/recordings";
 import type { LogPoint, LogSummary, WorkspaceWorker } from "@/lib/workspace";
@@ -16,7 +16,7 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
 }) {
   const picker = useRef<HTMLInputElement>(null);
   const loadGeneration = useRef(0);
-  const [file, setFile] = useState<{ name: string; summary: LogSummary } | null>(null);
+  const [file, setFile] = useState<{ name: string; generation: number; summary: LogSummary } | null>(null);
   const [field, setField] = useState("");
   const [{ points: series, latest }, setSeries] = useState<{ points: LogPoint[]; latest: number | null }>({ points: [], latest: null });
   const [busy, setBusy] = useState(false);
@@ -54,7 +54,7 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
       const key = column?.key ?? "";
       const series = key ? await worker.call("logSeries", { key, points: 2400 }) : { points: [], latest: null };
       if (loadGeneration.current !== generation) return;
-      setFile({ name: input.name, summary });
+      setFile({ name: input.name, generation, summary });
       setField(key);
       setSeries(series);
     } catch (error) {
@@ -106,8 +106,6 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
   }
 
   const column = file?.summary.columns.find(({ key }) => key === field);
-  const duration = file?.summary.duration_seconds;
-  const end = duration ?? Math.max(0, (file?.summary.samples ?? 0) - 1);
   return (
     <section aria-labelledby="logs-title" className="space-y-4">
       <WorkspaceHeading id="logs-title" title="Log analysis" description="Inspect recorded signals and compare changes over time.">
@@ -123,7 +121,7 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
       {error ? <div role="alert" className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-destructive">{error}</div> : null}
       {busy ? <p role="status" className="text-sm text-muted-foreground">Reading log data…</p> : null}
       {file ? (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-lg border border-border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
             <div className="min-w-0">
               <h2 className="break-all font-semibold">{file.name}</h2>
@@ -133,7 +131,7 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
             </div>
             <div className="space-y-1.5">
               <label className="flex items-center gap-2 text-sm text-muted-foreground">Signal
-                <select aria-describedby="log-signal-help" value={field} disabled={busy || !column} className="h-9 max-w-48 rounded-md border border-border px-2 text-foreground"
+                <select aria-describedby="log-signal-help" value={field} disabled={busy || !column} className="h-9 max-w-48 rounded-lg border border-border px-2 text-foreground"
                 onChange={(event) => void choose(event.currentTarget.value)}>
                 {file.summary.columns.filter(({ timestamp }) => !timestamp).map(({ key, name, unit }) =>
                   <option value={key} key={key}>{name}{unit ? " (" + unit + ")" : ""}</option>)}
@@ -143,19 +141,15 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
             </div>
           </div>
           <div className="p-3 sm:p-4">
-            {column && series.length ? (
-              <>
-                <SeriesChart points={series} start={0} end={end} leftLabel={duration == null ? "Sample 1" : "0 s"}
-                  rightLabel={duration == null ? "Sample " + file.summary.samples : end.toLocaleString(undefined, { maximumFractionDigits: 2 }) + " s"}
-                  label={column.name + " trace. Latest value " + String(latest) + " " + column.unit} />
-                <p className="mt-2 text-xs text-muted-foreground">{column.name} · Last value {latest?.toLocaleString()} {column.unit}</p>
-              </>
+            {worker && column && series.length ? (
+              <LogPlayback key={file.generation} worker={worker} column={column} points={series} latest={latest}
+                samples={file.summary.samples} duration={file.summary.duration_seconds} busy={busy} />
             ) : <p className="p-3 text-sm text-muted-foreground">No numeric values in this series.</p>}
           </div>
         </div>
       ) : null}
       {recordings.length ? (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-lg border border-border bg-card">
           <div className="border-b border-border p-4">
             <h2 className="font-semibold">Saved telemetry</h2>
             <p className="mt-1 text-sm text-muted-foreground">Recordings stored on this device. Download a CSV to keep a separate copy.</p>

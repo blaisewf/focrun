@@ -19,6 +19,8 @@ pub enum LogError {
     TooManyCells,
     #[error("unknown log field {0:?}")]
     Field(String),
+    #[error("the log position must be finite")]
+    InvalidPosition,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -42,6 +44,13 @@ pub struct LogColumn {
 pub struct LogPoint {
     pub elapsed: f64,
     pub value: f64,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct LogCursor {
+    pub index: usize,
+    pub elapsed: f64,
+    pub value: Option<f64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -215,6 +224,36 @@ impl Log {
             }
         }
         Ok(result)
+    }
+
+    /// Match the Tool's playback cursor by choosing the first row at or after
+    /// the requested time. Untimed logs use zero-based row indices.
+    pub fn sample_at(&self, key: &str, position: f64) -> Result<Option<LogCursor>, LogError> {
+        if !position.is_finite() {
+            return Err(LogError::InvalidPosition);
+        }
+        let column = self.column_index(key)?;
+        let values = &self.values[column];
+        if values.is_empty() {
+            return Ok(None);
+        }
+        let index = self
+            .elapsed
+            .as_ref()
+            .map_or_else(
+                || position.ceil() as usize,
+                |times| times.partition_point(|time| *time < position),
+            )
+            .min(values.len() - 1);
+        let value = values[index] - self.series_reference(column);
+        Ok(Some(LogCursor {
+            index,
+            elapsed: self
+                .elapsed
+                .as_ref()
+                .map_or(index as f64, |times| times[index]),
+            value: value.is_finite().then_some(value),
+        }))
     }
 
     pub fn last_value(&self, key: &str) -> Result<Option<f64>, LogError> {

@@ -85,14 +85,14 @@ export function FirmwarePanel({ worker }: { worker: WorkspaceWorker | null }) {
       {error ? <div role="alert" className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-destructive">{error}</div> : null}
       {busy ? <p role="status" className="text-sm text-muted-foreground">Processing firmware image…</p> : null}
       {selection ? (
-        <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
               <h2 className="break-all font-semibold">{selection.file.name}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{selection.file.size.toLocaleString()} file bytes</p>
             </div>
             <label className="flex items-center gap-2 text-sm text-muted-foreground">Image format
-              <select value={selection.format} aria-describedby="firmware-format-help" className="h-9 max-w-full rounded-md border border-border px-2 text-foreground" disabled={busy}
+              <select value={selection.format} aria-describedby="firmware-format-help" className="h-9 max-w-full rounded-lg border border-border px-2 text-foreground" disabled={busy}
                 onChange={(event) => void inspect(selection.file, event.currentTarget.value as FirmwareFormat)}>
                 {formats.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
               </select>
@@ -107,11 +107,11 @@ export function FirmwarePanel({ worker }: { worker: WorkspaceWorker | null }) {
           {summary?.image_bytes ? (
             <dl className="my-4 grid grid-cols-2 gap-3 rounded-lg bg-muted p-3 text-sm md:grid-cols-4">
               <div><dt className="text-xs text-muted-foreground">Application size</dt><dd className="mt-1 tabular-nums">{summary.image_bytes.toLocaleString()} bytes</dd></div>
-              {summary.base_address !== null ? <div><dt className="text-xs text-muted-foreground">Base address</dt><dd className="mt-1 font-mono">{hex(summary.base_address)}</dd></div> : null}
+              {summary.base_address !== null ? <div><dt className="text-xs text-muted-foreground">Base address</dt><dd className="mt-1">{hex(summary.base_address)}</dd></div> : null}
               {summary.segment_count !== null ? <div><dt className="text-xs text-muted-foreground">Segments</dt><dd className="mt-1">{summary.segment_count}</dd></div> : null}
-              {summary.entry_address !== null ? <div><dt className="text-xs text-muted-foreground">Entry address</dt><dd className="mt-1 font-mono">{hex(summary.entry_address)}</dd></div> : null}
+              {summary.entry_address !== null ? <div><dt className="text-xs text-muted-foreground">Entry address</dt><dd className="mt-1">{hex(summary.entry_address)}</dd></div> : null}
               {summary.staged_encoding ? <div><dt className="text-xs text-muted-foreground">Staging encoding</dt><dd className="mt-1">{summary.staged_encoding === "heatshrink" ? "Heatshrink" : "Raw"}</dd></div> : null}
-              {summary.staged_crc !== null ? <div><dt className="text-xs text-muted-foreground">Verified CRC</dt><dd className="mt-1 font-mono">{hex(summary.staged_crc, 4)}</dd></div> : null}
+              {summary.staged_crc !== null ? <div><dt className="text-xs text-muted-foreground">Verified CRC</dt><dd className="mt-1">{hex(summary.staged_crc, 4)}</dd></div> : null}
             </dl>
           ) : null}
           <div className="mt-4 grid gap-3 sm:grid-cols-2">

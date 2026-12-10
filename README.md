@@ -12,11 +12,11 @@ A local-first workstation for VESC®-compatible motor controllers. Watch live sp
 
 | Workflow | Available in Studio |
 | --- | --- |
-| Dashboard | Live speed and current gauges, voltage, battery estimate, temperatures and faults. The simulator has its own virtual throttle. |
+| Dashboard | Live speed and current gauges, battery power, temperatures, faults, trip energy, range estimate and controller details. The simulator has its own virtual throttle. |
 | New Device Setup | Read controller identity and motor configuration, enter drivetrain details, use simulated FOC detection or known measurements, and review the resulting draft. |
 | Configuration | Search firmware-specific parameters, read inline documentation, import and export XML, manage backups and vehicle profiles, and compare a draft with its starting settings. |
 | Diagnostics and CAN | Read BMS, IMU, ride statistics, GNSS and input signals. Capture PPM and ADC ranges, discover forwarded CAN nodes, and select the active read target. |
-| Logs and device files | Record motor telemetry locally, analyze CSV logs, and browse and download files from a controller’s SD card. |
+| Logs and device files | Record motor telemetry locally, play or scrub CSV logs, and browse and download files from a controller’s SD card. The simulator also supports uploads with readback, folder creation and deletion. |
 | Firmware and packages | Inspect BIN, Intel HEX, staged images and VESC package files. Exercise application updates in a virtual bootloader. |
 
 Use the [platform status matrix](docs/platform-status.md) for verified hardware and platform coverage. The [upstream inventory](docs/upstream-inventory.md) records the VESC Tool behaviors and formats that the rewrite tracks.
@@ -33,11 +33,15 @@ npm ci
 npm run build
 ```
 
-The static export is in `apps/workbench/out`. From `apps/workbench`, run `python -m http.server 3000 --bind 127.0.0.1 --directory out` and open [the local app](http://127.0.0.1:3000). The Dashboard starts with a virtual controller. Open **New Device Setup** to try motor setup end to end. Use **Ctrl+K** or **⌘K** to jump to parameter search.
+The static export is in `apps/workbench/out`. From `apps/workbench`, run `python -m http.server 3000 --bind 127.0.0.1 --directory out` and open [the local app](http://127.0.0.1:3000). The Dashboard starts with a virtual controller and displays speed, signed battery current, and recent current samples. Use the sidebar to switch workspaces. On a phone, the menu button opens the same groups. Select **New Device Setup** in the sidebar to start the four-step wizard. Use **Ctrl+K** or **⌘K** to jump to parameter search.
 
 For a native development window, run `npm run tauri -- dev` from `apps/workbench`. To build the local native executable without an installer, run `npm run tauri -- build --no-bundle -- --locked`.
 
-The web app caches its code and schema catalog after the first successful load. It keeps drafts, profiles, backups and recordings on your device. Browser transport availability depends on the browser and OS.
+The web app caches its code and schema catalog after the first successful load. It keeps drafts, profiles, backups and recordings on your device. Browser transport availability depends on the browser and OS. The shell and Dashboard follow the host language preferences through the [message catalog](apps/workbench/locales/en.json). English is the available translation and fallback.
+
+## Website and phones
+
+The website can be installed from supported browsers and used offline after its first successful load. Android and iPhone use the same workbench in Tauri. See the [mobile and website build guide](docs/mobile-and-web.md) for SDK requirements, build commands, and connection support.
 
 ## Command line
 
@@ -105,7 +109,7 @@ npm run build
 npm run test:static
 ```
 
-The Rust suite covers malformed frames, historical firmware replies, schema round trips, exact preservation of unedited config bytes, stale writes, CAN, firmware staging and simulated recovery. CLI integration tests exercise loopback transports, outputs, error reporting and preservation of existing files. Chromium drives the static export at phone and desktop widths, including offline reload, motor setup, telemetry recording and mocked device transports.
+The Rust suite covers malformed frames, historical firmware replies, schema round trips, exact preservation of unedited config bytes, stale writes, CAN, firmware staging and simulated recovery. CLI integration tests exercise loopback transports, outputs, error reporting and preservation of existing files. Chromium drives the static export at phone and desktop widths, including offline reload, motor setup, telemetry recording, log playback, verified virtual SD uploads and mocked device transports.
 
 [Compatibility CI](.github/workflows/compatibility.yml) runs Rust checks on Linux, macOS and Windows. It also compares Rust output against pinned upstream Qt and firmware code and exercises the production web export. The [compatibility tools](tools/compat) can run those comparisons locally with Python 3, C and C++ compilers, Git, and Qt 6 development libraries.
 
@@ -120,7 +124,7 @@ The [release workflow](.github/workflows/release.yml) builds these artifacts.
 | macOS Intel and Apple silicon | DMG and CLI ZIP for each architecture |
 | Web | Static ZIP with the WebAssembly build and schema catalog |
 
-A manual run produces private workflow artifacts. A matching version tag such as `v0.1.0` produces a **draft** GitHub release with SHA-256 checksums after all builds and tests pass. Desktop installers are unsigned development previews. Android and iOS distribution remains on the [roadmap](ROADMAP.md).
+A manual run produces private workflow artifacts. A matching version tag such as `v0.1.0` produces a **draft** GitHub release with SHA-256 checksums after all builds and tests pass. Desktop installers are unsigned development previews. Native mobile preview builds use a [separate workflow](.github/workflows/mobile-preview.yml). Store distribution and physical-device qualification remain on the [roadmap](ROADMAP.md).
 
 ## License and attribution
 
