@@ -2,12 +2,21 @@ name: Native mobile previews
 
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Preview to build
+        type: choice
+        default: all
+        options:
+          - all
+          - android
+          - ios
 
 permissions:
   contents: read
 
 concurrency:
-  group: mobile-preview-${{ github.ref }}
+  group: mobile-preview-${{ github.ref }}-${{ inputs.platform }}
   cancel-in-progress: false
 
 env:
@@ -17,6 +26,7 @@ env:
 jobs:
   android:
     name: Android debug APK
+    if: inputs.platform != 'ios'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -29,8 +39,13 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
           export JAVA_HOME="$JAVA_HOME_21_X64"
-          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' 'ndk;29.0.13846066'
-          echo "NDK_HOME=$ANDROID_HOME/ndk/29.0.13846066" >> "$GITHUB_ENV"
+          ndk_version=29.0.14206865
+          if [[ ! -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" || ! -d "$ANDROID_HOME/ndk/$ndk_version" ]]; then
+            sdk_manager=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' -print -quit)
+            test -n "$sdk_manager"
+            "$sdk_manager" --install 'build-tools;37.0.0' "ndk;$ndk_version"
+          fi
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$ndk_version" >> "$GITHUB_ENV"
           rustup target add aarch64-linux-android x86_64-linux-android
       - name: Build ARM64 and emulator APK
         working-directory: apps/workbench
@@ -55,6 +70,7 @@ jobs:
 
   ios:
     name: iPhone unsigned archive
+    if: inputs.platform != 'android'
     runs-on: macos-15
     timeout-minutes: 45
     steps:

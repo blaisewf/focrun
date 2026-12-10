@@ -29,7 +29,7 @@ Serve `apps/workbench/out` at the root of an HTTPS origin. Serve `.wasm` as `app
 
 ## Android development preview
 
-Follow the [Tauri mobile prerequisites](https://v2.tauri.app/start/prerequisites/#android). The preview workflow uses JDK 21, Android SDK 37, and NDK 29.0.13846066 with Tauri 2.13. Set `JAVA_HOME`, `ANDROID_HOME`, and `NDK_HOME` to those installations.
+Follow the [Tauri mobile prerequisites](https://v2.tauri.app/start/prerequisites/#android). The preview workflow uses JDK 21, Android SDK 37, and NDK 29.0.14206865 with Tauri 2.13. Set `JAVA_HOME`, `ANDROID_HOME`, and `NDK_HOME` to those installations.
 
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android
