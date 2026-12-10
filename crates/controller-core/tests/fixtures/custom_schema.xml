@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ConfigParams>
+  <Params>
+    <notes><type>0</type><transmittable>0</transmittable><description>Editor instructions</description></notes>
+    <threshold><type>1</type><vTx>8</vTx><vTxDoubleScale>100</vTxDoubleScale><minDouble>-10</minDouble><valDouble>-1.375</valDouble><suffix>A</suffix><editorScale>2</editorScale><description>&lt;p&gt;Current threshold&lt;/p&gt;</description></threshold>
+    <calibration><type>1</type><vTx>7</vTx><vTxDoubleScale>100</vTxDoubleScale><valDouble>1.375</valDouble></calibration>
+    <gain><type>1</type><vTx>9</vTx><valDouble>0.1</valDouble></gain>
+    <label><type>3</type><valString>Motor µ &amp; speed</valString><maxLen>32</maxLen></label>
+    <mode><type>4</type><valInt>1</valInt><enumNames>Low</enumNames><enumNames>Normal</enumNames><enumNames>High</enumNames></mode>
+    <flag><type>5</type><valInt>1</valInt></flag>
+    <inputs><type>6</type><valInt>129</valInt><enumNames>One</enumNames><enumNames>Two</enumNames></inputs>
+    <offset><type>2</type><vTx>6</vTx><minInt>-20</minInt><valInt>-4</valInt></offset>
+    <counter><type>2</type><vTx>5</vTx><maxInt>4294967295</maxInt><valInt>-1</valInt></counter>
+  </Params>
+  <SerOrder>
+    <ser>inputs</ser><ser>mode</ser><ser>label</ser><ser>threshold</ser><ser>flag</ser><ser>gain</ser><ser>offset</ser><ser>counter</ser><ser>calibration</ser>
+  </SerOrder>
+  <Grouping>
+    <group><groupName>Device</groupName><subgroup><subgroupName>Setup</subgroupName><subgroupParams><param>notes</param><param>::sep::General</param><param>label</param><param>threshold</param><param>mode</param></subgroupParams></subgroup></group>
+  </Grouping>
+</ConfigParams>

@@ -1,0 +1,98 @@
+{
+  "platform": "Linux-7.3.7-arch1-1-x86_64-with-glibc2.44",
+  "upstream_revision": "6ef2e7a325dc322f9c39d25938be318b775e2861",
+  "screen": "X11 under Xvfb with software rendering",
+  "samples": 5,
+  "idle_seconds": 2,
+  "settle_seconds": 8,
+  "window_poll_seconds": 0.01,
+  "warm_file_cache": true,
+  "fresh_xdg_app_profile_per_launch": true,
+  "upstream_profile_has_completed_onboarding": true,
+  "results": {
+    "upstream": {
+      "sha256": "4e98c8b6c00772b80722ad76bffcab5a867448c6e56f4a34c9d15f33cc7b40b3",
+      "stripped_executable_bytes": 25068536,
+      "samples": [
+        {
+          "window_mapped_ms": 1753.643847998319,
+          "idle_pss_kib": 472544,
+          "idle_cpu_percent_one_core": 8.93249260228554,
+          "processes": 1
+        },
+        {
+          "window_mapped_ms": 1732.300692001445,
+          "idle_pss_kib": 496596,
+          "idle_cpu_percent_one_core": 9.43934721957047,
+          "processes": 1
+        },
+        {
+          "window_mapped_ms": 1754.6688669972355,
+          "idle_pss_kib": 499049,
+          "idle_cpu_percent_one_core": 8.443086697657566,
+          "processes": 1
+        },
+        {
+          "window_mapped_ms": 1769.4321380004112,
+          "idle_pss_kib": 501413,
+          "idle_cpu_percent_one_core": 9.43773596677822,
+          "processes": 1
+        },
+        {
+          "window_mapped_ms": 1763.5276339970005,
+          "idle_pss_kib": 499368,
+          "idle_cpu_percent_one_core": 8.939272948826378,
+          "processes": 1
+        }
+      ],
+      "median": {
+        "window_mapped_ms": 1754.6688669972355,
+        "idle_pss_kib": 499049,
+        "idle_cpu_percent_one_core": 8.939272948826378,
+        "processes": 1
+      }
+    },
+    "studio": {
+      "sha256": "2d4cf2b18970e4bc8edc07de496a7b75eb093c04515a83b68a6f21e60db309a5",
+      "stripped_executable_bytes": 10076488,
+      "samples": [
+        {
+          "window_mapped_ms": 70.96871500107227,
+          "idle_pss_kib": 538742,
+          "idle_cpu_percent_one_core": 0.0,
+          "processes": 3
+        },
+        {
+          "window_mapped_ms": 69.62552400000277,
+          "idle_pss_kib": 541792,
+          "idle_cpu_percent_one_core": 0.0,
+          "processes": 3
+        },
+        {
+          "window_mapped_ms": 69.65040000068257,
+          "idle_pss_kib": 560302,
+          "idle_cpu_percent_one_core": 0.0,
+          "processes": 3
+        },
+        {
+          "window_mapped_ms": 68.30359300147393,
+          "idle_pss_kib": 556640,
+          "idle_cpu_percent_one_core": 0.0,
+          "processes": 3
+        },
+        {
+          "window_mapped_ms": 71.81401600246318,
+          "idle_pss_kib": 536939,
+          "idle_cpu_percent_one_core": 0.0,
+          "processes": 3
+        }
+      ],
+      "median": {
+        "window_mapped_ms": 69.65040000068257,
+        "idle_pss_kib": 541792,
+        "idle_cpu_percent_one_core": 0.0,
+        "processes": 3
+      }
+    }
+  }
+}

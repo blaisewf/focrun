@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+if (( $# < 1 || $# > 2 )); then
+  echo 'Usage: tools/qml-host/evaluate DESCRIPTOR [FIRMWARE_JSON]' >&2
+  exit 2
+fi
+root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
+host=$(printenv QML_DESCRIPTOR_HOST || true)
+if [[ -z "$host" ]]; then host="$root/target/qml-host/controller-qml-descriptor"; fi
+host=$(realpath -- "$host")
+descriptor=$(realpath -- "$1")
+if [[ ! -x "$host" || ! -f "$descriptor" ]]; then
+  echo 'Build the Qt descriptor host and select an existing QML descriptor.' >&2
+  exit 2
+fi
+
+identity='{}'
+if (( $# == 2 )); then identity=$2; fi
+
+# Only the selected descriptor and Qt system files are mounted. The child\n# has no home directory, host service sockets, or network access.
+ulimit -f 65536
+ulimit -v 2097152
+exec timeout --kill-after=1s 5s bwrap \
+  --unshare-all --die-with-parent --new-session --clearenv \
+  --ro-bind /usr /usr --ro-bind-try /lib /lib --ro-bind-try /lib64 /lib64 \
+  --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache --ro-bind-try /etc/fonts /etc/fonts \
+  --proc /proc --dev /dev --size 16777216 --tmpfs /tmp \
+  --ro-bind "$host" /descriptor-host --ro-bind "$descriptor" /descriptor.qml \
+  --setenv XDG_CACHE_HOME /tmp/cache --setenv QT_QPA_PLATFORM offscreen --setenv QV4_FORCE_INTERPRETER 1 \
+  --chdir /tmp /descriptor-host /descriptor.qml "$identity"

@@ -1,0 +1,12 @@
+fn main() {
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "controller_read",
+            "serial_ports",
+            "serial_open",
+            "serial_read",
+            "serial_close",
+        ]),
+    ))
+    .expect("Tauri build setup failed");
+}

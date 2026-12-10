@@ -1,0 +1,127 @@
+# Controller Studio
+
+A local-first workstation for VESC®-compatible motor controllers. Watch live speed and current, prepare a motor setup, compare firmware-specific settings, and inspect logs from one workspace. The desktop app, static web app, and CLI share one Rust core.
+
+![Controller Studio Dashboard showing the simulated vehicle’s speed, battery current, voltage, temperatures, and faults in the dark interface](docs/images/dashboard.png)
+
+[Quick start](#quick-start) · [CLI](#command-line) · [Tests](#tests-and-compatibility) · [Releases](#releases) · [Roadmap](ROADMAP.md)
+
+**Development preview.** The simulator exercises automatic motor setup, configuration writes and firmware updates. Physical controller reads have limited qualification. Automatic detection and writes to physical hardware require additional validation.
+
+## What you can do
+
+| Workflow | Available in Studio |
+| --- | --- |
+| Dashboard | Live speed and current gauges, voltage, battery estimate, temperatures and faults. The simulator has its own virtual throttle. |
+| New Device Setup | Read controller identity and motor configuration, enter drivetrain details, use simulated FOC detection or known measurements, and review the resulting draft. |
+| Configuration | Search firmware-specific parameters, read inline documentation, import and export XML, manage backups and vehicle profiles, and compare a draft with its starting settings. |
+| Diagnostics and CAN | Read BMS, IMU, ride statistics, GNSS and input signals. Capture PPM and ADC ranges, discover forwarded CAN nodes, and select the active read target. |
+| Logs and device files | Record motor telemetry locally, analyze CSV logs, and browse and download files from a controller’s SD card. |
+| Firmware and packages | Inspect BIN, Intel HEX, staged images and VESC package files. Exercise application updates in a virtual bootloader. |
+
+Use the [platform status matrix](docs/platform-status.md) for verified hardware and platform coverage. The [upstream inventory](docs/upstream-inventory.md) records the VESC Tool behaviors and formats that the rewrite tracks.
+
+## Quick start
+
+Install [stable Rust](https://rustup.rs/) and [Node.js 24](https://nodejs.org/). Native development also needs the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+cd apps/workbench
+npm ci
+npm run build
+```
+
+The static export is in `apps/workbench/out`. From `apps/workbench`, run `python -m http.server 3000 --bind 127.0.0.1 --directory out` and open [the local app](http://127.0.0.1:3000). The Dashboard starts with a virtual controller. Open **New Device Setup** to try motor setup end to end. Use **Ctrl+K** or **⌘K** to jump to parameter search.
+
+For a native development window, run `npm run tauri -- dev` from `apps/workbench`. To build the local native executable without an installer, run `npm run tauri -- build --no-bundle -- --locked`.
+
+The web app caches its code and schema catalog after the first successful load. It keeps drafts, profiles, backups and recordings on your device. Browser transport availability depends on the browser and OS.
+
+## Command line
+
+From the repository root, start the simulator. It listens on local IPv4 loopback and includes a forwarded controller at CAN node 7.
+
+```sh
+cargo run --locked -p controller-cli -- simulate
+```
+
+In another terminal, try a firmware read, a diagnostic snapshot, or a file download.
+
+```sh
+cargo run --locked -p controller-cli -- firmware-version 127.0.0.1:65102
+cargo run --locked -p controller-cli -- can-scan 127.0.0.1:65102
+cargo run --locked -p controller-cli -- telemetry 127.0.0.1:65102 --can 7
+cargo run --locked -p controller-cli -- diagnostics 127.0.0.1:65102 adc --can 7
+cargo run --locked -p controller-cli -- sd-list 127.0.0.1:65102 /logs
+cargo run --locked -p controller-cli -- sd-download 127.0.0.1:65102 /logs/session.csv session.csv
+```
+
+The CLI also supports XML configuration export and comparison, offline battery and drivetrain calculators, staged firmware packing, simulated updates, and LispBM and QML package tools. Run `cargo run --locked -p controller-cli -- --help` for the full command list.
+
+```sh
+cargo run --locked -p controller-cli -- battery-cutoff 12
+cargo run --locked -p controller-cli -- drivetrain 14 120 21000 15 45
+```
+
+The drivetrain example uses 14 motor poles, a 120 mm wheel, 21,000 eRPM, and 15 and 45 teeth at the motor and wheel.
+
+### QML package descriptors
+
+The optional Linux evaluator requires CMake, Qt 6 Quick development and runtime modules, and Bubblewrap. It evaluates a selected package descriptor in an isolated process. QML application rendering and device-hosted scripts are tracked separately in the [roadmap](ROADMAP.md).
+
+```sh
+cmake -S tools/qml-host -B target/qml-host -DCMAKE_BUILD_TYPE=Release
+cmake --build target/qml-host
+cargo run --locked -p controller-cli -- build-package /path/to/pkgdesc.qml /path/to/output.vescpkg
+```
+
+Set `QML_DESCRIPTOR_EVALUATOR` to an installed evaluator path when running outside this repository. For descriptors with a compatibility predicate, the standalone evaluator accepts a JSON firmware identity as its second argument. See the [package and QML inventory](docs/upstream-inventory.md).
+
+## Repository layout
+
+| Path | Responsibility |
+| --- | --- |
+| [controller-core](crates/controller-core) | Framing, commands, schemas, configuration codecs, telemetry, setup and firmware formats |
+| [controller-host](crates/controller-host) | Native serial, TCP, UDP and Linux SocketCAN |
+| [virtual-controller](crates/virtual-controller) | Repeatable motor telemetry, simulated CAN targets and a virtual bootloader |
+| [controller-cli](crates/controller-cli) | Headless device and file workflows |
+| [controller-wasm](crates/controller-wasm) | WebAssembly bindings to the shared core and simulator |
+| [workbench](apps/workbench) | Next.js static UI, Tauri host, and browser adapters |
+| [resources](resources) and [compatibility tools](tools/compat) | Firmware schema catalog, simulator fixtures, and pinned upstream comparisons |
+
+See the [architecture](docs/architecture.md) for the platform boundaries and the [benchmark results](docs/linux-release-benchmark.md) for measured Linux startup, idle resources and executable size.
+
+## Tests and compatibility
+
+```sh
+cargo test --locked --workspace
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo check --locked --target wasm32-unknown-unknown -p controller-wasm
+cd apps/workbench
+npx playwright install chromium
+npm run build
+npm run test:static
+```
+
+The Rust suite covers malformed frames, historical firmware replies, schema round trips, exact preservation of unedited config bytes, stale writes, CAN, firmware staging and simulated recovery. CLI integration tests exercise loopback transports, outputs, error reporting and preservation of existing files. Chromium drives the static export at phone and desktop widths, including offline reload, motor setup, telemetry recording and mocked device transports.
+
+[Compatibility CI](.github/workflows/compatibility.yml) runs Rust checks on Linux, macOS and Windows. It also compares Rust output against pinned upstream Qt and firmware code and exercises the production web export. The [compatibility tools](tools/compat) can run those comparisons locally with Python 3, C and C++ compilers, Git, and Qt 6 development libraries.
+
+## Releases
+
+The [release workflow](.github/workflows/release.yml) builds these artifacts.
+
+| Target | Downloads |
+| --- | --- |
+| Linux x64 | Debian package, AppImage and CLI ZIP |
+| Windows x64 | NSIS installer and CLI ZIP |
+| macOS Intel and Apple silicon | DMG and CLI ZIP for each architecture |
+| Web | Static ZIP with the WebAssembly build and schema catalog |
+
+A manual run produces private workflow artifacts. A matching version tag such as `v0.1.0` produces a **draft** GitHub release with SHA-256 checksums after all builds and tests pass. Desktop installers are unsigned development previews. Android and iOS distribution remains on the [roadmap](ROADMAP.md).
+
+## License and attribution
+
+Controller Studio is licensed under the [GPL-3.0-or-later](LICENSE). It uses the official configuration schema assets and implements formats from VESC® Tool and VESC firmware, copyright Benjamin Vedder and contributors. See the [pinned upstream revisions and notices](docs/upstream-inventory.md). VESC® is a registered trademark of Benjamin Vedder.

@@ -1,0 +1,315 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+const CLI: &str = env!("CARGO_BIN_EXE_controller-cli");
+
+struct Simulator(Child);
+
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "controller-cli-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.0.join(name)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+impl Drop for Simulator {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[test]
+fn runs_headless_simulation_and_firmware_queries() {
+    let mut simulator = Simulator(
+        Command::new(CLI)
+            .args(["simulate", "0"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut ready = String::new();
+    BufReader::new(simulator.0.stdout.take().unwrap())
+        .read_line(&mut ready)
+        .unwrap();
+    let address = ready.split_whitespace().last().unwrap();
+
+    for (flags, version) in [
+        (&[][..], "Firmware 8.00"),
+        (&["--can", "7"][..], "Firmware 3.55"),
+    ] {
+        let output = Command::new(CLI)
+            .args(["firmware-version", address])
+            .args(flags)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .any(|line| line == version));
+    }
+
+    let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/schemas");
+    let scan = Command::new(CLI)
+        .args(["can-scan", address])
+        .output()
+        .unwrap();
+    assert!(scan.status.success());
+    assert_eq!(
+        serde_json::from_slice::<Vec<u8>>(&scan.stdout).unwrap(),
+        [7]
+    );
+    let custom = Command::new(CLI)
+        .args(["read-custom-config", address, "0"])
+        .output()
+        .unwrap();
+    assert!(
+        custom.status.success(),
+        "{}",
+        String::from_utf8_lossy(&custom.stderr)
+    );
+    let xml = String::from_utf8(custom.stdout).unwrap();
+    assert!(xml.contains("<CustomConfiguration>"));
+    assert!(xml.contains("<threshold>-1.38</threshold>"));
+
+    let output = Command::new(CLI)
+        .args(["sd-list", address, "/logs"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let entries: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(entries[0]["name"], "empty.csv");
+    assert_eq!(entries[1]["name"], "session.csv");
+    let session_log = include_bytes!("../../../resources/simulator/session.csv");
+    assert_eq!(entries[1]["size"], session_log.len());
+
+    let output_dir = Scratch::new();
+    let file = output_dir.file("session.csv");
+    let result = Command::new(CLI)
+        .args(["sd-download", address, "/logs/session.csv"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(std::fs::read(&file).unwrap(), session_log);
+    let overwrite = Command::new(CLI)
+        .args(["sd-download", address, "/logs/empty.csv"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_eq!(overwrite.status.code(), Some(1));
+    assert!(overwrite.stdout.is_empty());
+    assert_eq!(std::fs::read(&file).unwrap(), session_log);
+
+    let schema = catalog.join("3.55/parameters_mcconf.xml.qz");
+    let output = Command::new(CLI)
+        .args(["read-config", address, "motor"])
+        .arg(&schema)
+        .args(["--can", "7"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let xml = String::from_utf8(output.stdout).unwrap();
+    assert!(xml.contains("<MCConfiguration>"));
+    assert!(xml.contains("<foc_hall_table__0>255</foc_hall_table__0>"));
+
+    let output = Command::new(CLI)
+        .args(["read-config", address, "motor"])
+        .arg(&schema)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8(output.stderr)
+        .unwrap()
+        .contains("schema signature"));
+}
+
+#[test]
+fn calculator_commands_emit_json_and_reject_invalid_geometry_or_cutoffs() {
+    let cutoff = run_json(&["battery-cutoff", "12"]);
+    assert_eq!(
+        cutoff,
+        serde_json::json!({
+            "kind": "battery", "cutoff_start_v": 40.8, "cutoff_end_v": 37.2
+        })
+    );
+    let drive = run_json(&["drivetrain", "16", "120", "-24000", "15", "45"]);
+    assert_eq!(drive["gear_ratio"], 3.0);
+    assert_eq!(drive["shaft_rpm"], -3000.0);
+    assert_eq!(drive["wheel_rpm"], -1000.0);
+    assert!((drive["speed_m_s"].as_f64().unwrap() + 2.0 * std::f64::consts::PI).abs() < 1e-12);
+
+    for (arguments, message) in [
+        (
+            &["drivetrain", "13", "120", "20000"][..],
+            "even number of motor poles",
+        ),
+        (
+            &["battery-cutoff", "12", "3.0", "3.1"][..],
+            "start at or above the end",
+        ),
+    ] {
+        let failed = Command::new(CLI).args(arguments).output().unwrap();
+        assert_eq!(failed.status.code(), Some(1));
+        assert!(failed.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&failed.stderr).contains(message));
+    }
+}
+
+#[test]
+fn configuration_diff_reports_typed_edits_and_unmapped_xml() {
+    let scratch = Scratch::new();
+    let before = scratch.file("before.xml");
+    let after = scratch.file("after.xml");
+    std::fs::write(&before, "<MCConfiguration><l_current_max>37</l_current_max><vendor>before</vendor></MCConfiguration>").unwrap();
+    std::fs::write(&after, "<MCConfiguration><l_current_max>39</l_current_max><vendor>after</vendor></MCConfiguration>").unwrap();
+    let schema = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../resources/schemas/8.00/parameters_mcconf.xml.qz");
+    let diff = run_json(&[
+        "config-diff",
+        "motor",
+        schema.to_str().unwrap(),
+        before.to_str().unwrap(),
+        after.to_str().unwrap(),
+    ]);
+    assert_eq!(diff["changes"].as_array().unwrap().len(), 1);
+    assert_eq!(diff["changes"][0]["key"], "l_current_max");
+    assert_eq!(diff["changes"][0]["before"]["value"], 37.0);
+    assert_eq!(diff["changes"][0]["after"]["value"], 39.0);
+    assert_eq!(
+        diff["unknown_xml_changes"],
+        serde_json::json!([
+            { "key": "vendor", "before": "before", "after": "after" }
+        ])
+    );
+}
+
+#[test]
+fn firmware_round_trip_checks_the_staged_image_before_simulation() {
+    let scratch = Scratch::new();
+    let hex = scratch.file("sample.hex");
+    let staged = scratch.file("sample.staged.bin");
+    std::fs::write(&hex, ":020010001122BB\n:00000001FF\n").unwrap();
+    let packed = Command::new(CLI)
+        .arg("pack-firmware")
+        .arg(&hex)
+        .arg(&staged)
+        .output()
+        .unwrap();
+    assert!(
+        packed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&packed.stderr)
+    );
+    let simulate = |path: &Path| {
+        Command::new(CLI)
+            .arg("simulate-update")
+            .arg(path)
+            .args(["--can", "7"])
+            .output()
+            .unwrap()
+    };
+    let verified = simulate(&staged);
+    assert!(
+        verified.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verified.stderr)
+    );
+    assert!(String::from_utf8(verified.stdout)
+        .unwrap()
+        .contains("Verified 2 image bytes"));
+
+    let mut broken = std::fs::read(&staged).unwrap();
+    *broken.last_mut().unwrap() ^= 1;
+    std::fs::write(&staged, broken).unwrap();
+    let rejected = simulate(&staged);
+    assert_eq!(rejected.status.code(), Some(1));
+    assert!(rejected.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("staged firmware CRC"));
+}
+
+fn run_json(arguments: &[&str]) -> serde_json::Value {
+    let output = Command::new(CLI).args(arguments).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{arguments:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.stderr.is_empty());
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[test]
+fn invalid_can_target_returns_a_usage_error() {
+    let output = Command::new(CLI)
+        .args(["firmware-version", "127.0.0.1:1", "--can", "255"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8(output.stderr)
+        .unwrap()
+        .contains("CAN NODE"));
+}
+
+#[test]
+fn firmware_query_works_over_udp_loopback() {
+    let mut simulator = Simulator(
+        Command::new(CLI)
+            .args(["simulate-udp", "0"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut ready = String::new();
+    BufReader::new(simulator.0.stdout.take().unwrap())
+        .read_line(&mut ready)
+        .unwrap();
+    let address = ready.split_whitespace().last().unwrap();
+    let output = Command::new(CLI)
+        .args(["firmware-version-udp", address, "--can", "7"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8(output.stdout)
+        .unwrap()
+        .contains("Firmware 3.55"));
+}

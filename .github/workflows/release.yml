@@ -1,0 +1,144 @@
+name: Release builds
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUSTUP_TOOLCHAIN: stable
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Verify the release version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python tools/release/package.py version
+
+  desktop:
+    name: Desktop and CLI · ${{ matrix.platform }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bundles: deb,appimage
+          - platform: windows-x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+          - platform: macos-x64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            bundles: dmg
+          - platform: macos-arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            bundles: dmg
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      BUILD_TARGET: ${{ matrix.target }}
+      BUNDLE_TYPES: ${{ matrix.bundles }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - name: Install Linux bundler dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2t64
+      - run: rustup target add "$BUILD_TARGET"
+      - run: cargo test --locked --workspace
+      - name: Build the release CLI
+        run: cargo build --locked --release --target "$BUILD_TARGET" -p controller-cli
+      - name: Build desktop installers
+        working-directory: apps/workbench
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: npm run tauri -- build --ci --no-sign --target "$BUILD_TARGET" --bundles "$BUNDLE_TYPES" -- --locked
+      - run: python tools/release/package.py desktop "$BUILD_TARGET" dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ matrix.platform }}
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+
+  web:
+    name: Static web release
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - run: npm run build
+        working-directory: apps/workbench
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/workbench
+      - run: npm run test:static
+        working-directory: apps/workbench
+      - run: python tools/release/package.py web dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-web
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+
+  draft:
+    name: Create the draft GitHub release
+    if: github.ref_type == 'tag'
+    needs: [desktop, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Checksum and attach the release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        working-directory: dist
+        run: |
+          LC_ALL=C sha256sum -- controller-* > SHA256SUMS.txt
+          if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$draft" != true ]]; then
+              printf '%s\n' 'Refusing to overwrite an existing published release.' >&2
+              exit 1
+            fi
+            gh release upload "$RELEASE_TAG" --clobber -- controller-* SHA256SUMS.txt
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Controller Studio $RELEASE_TAG" \
+              --notes 'Development preview. Desktop installers are unsigned. Controller writes and automatic motor detection are simulator-only. See the roadmap for platform and firmware coverage.' \
+              -- controller-* SHA256SUMS.txt
+          fi

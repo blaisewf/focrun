@@ -1,0 +1,486 @@
+kind	name	detail	upstream_path
+command	COMM_FW_VERSION	0	datatypes.h
+command	COMM_JUMP_TO_BOOTLOADER	1	datatypes.h
+command	COMM_ERASE_NEW_APP	2	datatypes.h
+command	COMM_WRITE_NEW_APP_DATA	3	datatypes.h
+command	COMM_GET_VALUES	4	datatypes.h
+command	COMM_SET_DUTY	5	datatypes.h
+command	COMM_SET_CURRENT	6	datatypes.h
+command	COMM_SET_CURRENT_BRAKE	7	datatypes.h
+command	COMM_SET_RPM	8	datatypes.h
+command	COMM_SET_POS	9	datatypes.h
+command	COMM_SET_HANDBRAKE	10	datatypes.h
+command	COMM_SET_DETECT	11	datatypes.h
+command	COMM_SET_SERVO_POS	12	datatypes.h
+command	COMM_SET_MCCONF	13	datatypes.h
+command	COMM_GET_MCCONF	14	datatypes.h
+command	COMM_GET_MCCONF_DEFAULT	15	datatypes.h
+command	COMM_SET_APPCONF	16	datatypes.h
+command	COMM_GET_APPCONF	17	datatypes.h
+command	COMM_GET_APPCONF_DEFAULT	18	datatypes.h
+command	COMM_SAMPLE_PRINT	19	datatypes.h
+command	COMM_TERMINAL_CMD	20	datatypes.h
+command	COMM_PRINT	21	datatypes.h
+command	COMM_ROTOR_POSITION	22	datatypes.h
+command	COMM_EXPERIMENT_SAMPLE	23	datatypes.h
+command	COMM_DETECT_MOTOR_PARAM	24	datatypes.h
+command	COMM_DETECT_MOTOR_R_L	25	datatypes.h
+command	COMM_DETECT_MOTOR_FLUX_LINKAGE	26	datatypes.h
+command	COMM_DETECT_ENCODER	27	datatypes.h
+command	COMM_DETECT_HALL_FOC	28	datatypes.h
+command	COMM_REBOOT	29	datatypes.h
+command	COMM_ALIVE	30	datatypes.h
+command	COMM_GET_DECODED_PPM	31	datatypes.h
+command	COMM_GET_DECODED_ADC	32	datatypes.h
+command	COMM_GET_DECODED_CHUK	33	datatypes.h
+command	COMM_FORWARD_CAN	34	datatypes.h
+command	COMM_SET_CHUCK_DATA	35	datatypes.h
+command	COMM_CUSTOM_APP_DATA	36	datatypes.h
+command	COMM_NRF_START_PAIRING	37	datatypes.h
+command	COMM_GPD_SET_FSW	38	datatypes.h
+command	COMM_GPD_BUFFER_NOTIFY	39	datatypes.h
+command	COMM_GPD_BUFFER_SIZE_LEFT	40	datatypes.h
+command	COMM_GPD_FILL_BUFFER	41	datatypes.h
+command	COMM_GPD_OUTPUT_SAMPLE	42	datatypes.h
+command	COMM_GPD_SET_MODE	43	datatypes.h
+command	COMM_GPD_FILL_BUFFER_INT8	44	datatypes.h
+command	COMM_GPD_FILL_BUFFER_INT16	45	datatypes.h
+command	COMM_GPD_SET_BUFFER_INT_SCALE	46	datatypes.h
+command	COMM_GET_VALUES_SETUP	47	datatypes.h
+command	COMM_SET_MCCONF_TEMP	48	datatypes.h
+command	COMM_SET_MCCONF_TEMP_SETUP	49	datatypes.h
+command	COMM_GET_VALUES_SELECTIVE	50	datatypes.h
+command	COMM_GET_VALUES_SETUP_SELECTIVE	51	datatypes.h
+command	COMM_EXT_NRF_PRESENT	52	datatypes.h
+command	COMM_EXT_NRF_ESB_SET_CH_ADDR	53	datatypes.h
+command	COMM_EXT_NRF_ESB_SEND_DATA	54	datatypes.h
+command	COMM_EXT_NRF_ESB_RX_DATA	55	datatypes.h
+command	COMM_EXT_NRF_SET_ENABLED	56	datatypes.h
+command	COMM_DETECT_MOTOR_FLUX_LINKAGE_OPENLOOP	57	datatypes.h
+command	COMM_DETECT_APPLY_ALL_FOC	58	datatypes.h
+command	COMM_JUMP_TO_BOOTLOADER_ALL_CAN	59	datatypes.h
+command	COMM_ERASE_NEW_APP_ALL_CAN	60	datatypes.h
+command	COMM_WRITE_NEW_APP_DATA_ALL_CAN	61	datatypes.h
+command	COMM_PING_CAN	62	datatypes.h
+command	COMM_APP_DISABLE_OUTPUT	63	datatypes.h
+command	COMM_TERMINAL_CMD_SYNC	64	datatypes.h
+command	COMM_GET_IMU_DATA	65	datatypes.h
+command	COMM_BM_CONNECT	66	datatypes.h
+command	COMM_BM_ERASE_FLASH_ALL	67	datatypes.h
+command	COMM_BM_WRITE_FLASH	68	datatypes.h
+command	COMM_BM_REBOOT	69	datatypes.h
+command	COMM_BM_DISCONNECT	70	datatypes.h
+command	COMM_BM_MAP_PINS_DEFAULT	71	datatypes.h
+command	COMM_BM_MAP_PINS_NRF5X	72	datatypes.h
+command	COMM_ERASE_BOOTLOADER	73	datatypes.h
+command	COMM_ERASE_BOOTLOADER_ALL_CAN	74	datatypes.h
+command	COMM_PLOT_INIT	75	datatypes.h
+command	COMM_PLOT_DATA	76	datatypes.h
+command	COMM_PLOT_ADD_GRAPH	77	datatypes.h
+command	COMM_PLOT_SET_GRAPH	78	datatypes.h
+command	COMM_GET_DECODED_BALANCE	79	datatypes.h
+command	COMM_BM_MEM_READ	80	datatypes.h
+command	COMM_WRITE_NEW_APP_DATA_LZO	81	datatypes.h
+command	COMM_WRITE_NEW_APP_DATA_ALL_CAN_LZO	82	datatypes.h
+command	COMM_BM_WRITE_FLASH_LZO	83	datatypes.h
+command	COMM_SET_CURRENT_REL	84	datatypes.h
+command	COMM_CAN_FWD_FRAME	85	datatypes.h
+command	COMM_SET_BATTERY_CUT	86	datatypes.h
+command	COMM_SET_BLE_NAME	87	datatypes.h
+command	COMM_SET_BLE_PIN	88	datatypes.h
+command	COMM_SET_CAN_MODE	89	datatypes.h
+command	COMM_GET_IMU_CALIBRATION	90	datatypes.h
+command	COMM_GET_MCCONF_TEMP	91	datatypes.h
+command	COMM_GET_CUSTOM_CONFIG_XML	92	datatypes.h
+command	COMM_GET_CUSTOM_CONFIG	93	datatypes.h
+command	COMM_GET_CUSTOM_CONFIG_DEFAULT	94	datatypes.h
+command	COMM_SET_CUSTOM_CONFIG	95	datatypes.h
+command	COMM_BMS_GET_VALUES	96	datatypes.h
+command	COMM_BMS_SET_CHARGE_ALLOWED	97	datatypes.h
+command	COMM_BMS_SET_BALANCE_OVERRIDE	98	datatypes.h
+command	COMM_BMS_RESET_COUNTERS	99	datatypes.h
+command	COMM_BMS_FORCE_BALANCE	100	datatypes.h
+command	COMM_BMS_ZERO_CURRENT_OFFSET	101	datatypes.h
+command	COMM_JUMP_TO_BOOTLOADER_HW	102	datatypes.h
+command	COMM_ERASE_NEW_APP_HW	103	datatypes.h
+command	COMM_WRITE_NEW_APP_DATA_HW	104	datatypes.h
+command	COMM_ERASE_BOOTLOADER_HW	105	datatypes.h
+command	COMM_JUMP_TO_BOOTLOADER_ALL_CAN_HW	106	datatypes.h
+command	COMM_ERASE_NEW_APP_ALL_CAN_HW	107	datatypes.h
+command	COMM_WRITE_NEW_APP_DATA_ALL_CAN_HW	108	datatypes.h
+command	COMM_ERASE_BOOTLOADER_ALL_CAN_HW	109	datatypes.h
+command	COMM_SET_ODOMETER	110	datatypes.h
+command	COMM_PSW_GET_STATUS	111	datatypes.h
+command	COMM_PSW_SWITCH	112	datatypes.h
+command	COMM_BMS_FWD_CAN_RX	113	datatypes.h
+command	COMM_BMS_HW_DATA	114	datatypes.h
+command	COMM_GET_BATTERY_CUT	115	datatypes.h
+command	COMM_BM_HALT_REQ	116	datatypes.h
+command	COMM_GET_QML_UI_HW	117	datatypes.h
+command	COMM_GET_QML_UI_APP	118	datatypes.h
+command	COMM_CUSTOM_HW_DATA	119	datatypes.h
+command	COMM_QMLUI_ERASE	120	datatypes.h
+command	COMM_QMLUI_WRITE	121	datatypes.h
+command	COMM_IO_BOARD_GET_ALL	122	datatypes.h
+command	COMM_IO_BOARD_SET_PWM	123	datatypes.h
+command	COMM_IO_BOARD_SET_DIGITAL	124	datatypes.h
+command	COMM_BM_MEM_WRITE	125	datatypes.h
+command	COMM_BMS_BLNC_SELFTEST	126	datatypes.h
+command	COMM_GET_EXT_HUM_TMP	127	datatypes.h
+command	COMM_GET_STATS	128	datatypes.h
+command	COMM_RESET_STATS	129	datatypes.h
+command	COMM_LISP_READ_CODE	130	datatypes.h
+command	COMM_LISP_WRITE_CODE	131	datatypes.h
+command	COMM_LISP_ERASE_CODE	132	datatypes.h
+command	COMM_LISP_SET_RUNNING	133	datatypes.h
+command	COMM_LISP_GET_STATS	134	datatypes.h
+command	COMM_LISP_PRINT	135	datatypes.h
+command	COMM_BMS_SET_BATT_TYPE	136	datatypes.h
+command	COMM_BMS_GET_BATT_TYPE	137	datatypes.h
+command	COMM_LISP_REPL_CMD	138	datatypes.h
+command	COMM_LISP_STREAM_CODE	139	datatypes.h
+command	COMM_FILE_LIST	140	datatypes.h
+command	COMM_FILE_READ	141	datatypes.h
+command	COMM_FILE_WRITE	142	datatypes.h
+command	COMM_FILE_MKDIR	143	datatypes.h
+command	COMM_FILE_REMOVE	144	datatypes.h
+command	COMM_LOG_START	145	datatypes.h
+command	COMM_LOG_STOP	146	datatypes.h
+command	COMM_LOG_CONFIG_FIELD	147	datatypes.h
+command	COMM_LOG_DATA_F32	148	datatypes.h
+command	COMM_SET_APPCONF_NO_STORE	149	datatypes.h
+command	COMM_GET_GNSS	150	datatypes.h
+command	COMM_LOG_DATA_F64	151	datatypes.h
+command	COMM_LISP_RMSG	152	datatypes.h
+command	COMM_PINLOCK1	153	datatypes.h
+command	COMM_PINLOCK2	154	datatypes.h
+command	COMM_PINLOCK3	155	datatypes.h
+command	COMM_SHUTDOWN	156	datatypes.h
+command	COMM_FW_INFO	157	datatypes.h
+command	COMM_CAN_UPDATE_BAUD_ALL	158	datatypes.h
+command	COMM_MOTOR_ESTOP	159	datatypes.h
+can-id	CAN_PACKET_SET_DUTY	0	datatypes.h
+can-id	CAN_PACKET_SET_CURRENT	1	datatypes.h
+can-id	CAN_PACKET_SET_CURRENT_BRAKE	2	datatypes.h
+can-id	CAN_PACKET_SET_RPM	3	datatypes.h
+can-id	CAN_PACKET_SET_POS	4	datatypes.h
+can-id	CAN_PACKET_FILL_RX_BUFFER	5	datatypes.h
+can-id	CAN_PACKET_FILL_RX_BUFFER_LONG	6	datatypes.h
+can-id	CAN_PACKET_PROCESS_RX_BUFFER	7	datatypes.h
+can-id	CAN_PACKET_PROCESS_SHORT_BUFFER	8	datatypes.h
+can-id	CAN_PACKET_STATUS	9	datatypes.h
+can-id	CAN_PACKET_SET_CURRENT_REL	10	datatypes.h
+can-id	CAN_PACKET_SET_CURRENT_BRAKE_REL	11	datatypes.h
+can-id	CAN_PACKET_SET_CURRENT_HANDBRAKE	12	datatypes.h
+can-id	CAN_PACKET_SET_CURRENT_HANDBRAKE_REL	13	datatypes.h
+can-id	CAN_PACKET_STATUS_2	14	datatypes.h
+can-id	CAN_PACKET_STATUS_3	15	datatypes.h
+can-id	CAN_PACKET_STATUS_4	16	datatypes.h
+can-id	CAN_PACKET_PING	17	datatypes.h
+can-id	CAN_PACKET_PONG	18	datatypes.h
+can-id	CAN_PACKET_DETECT_APPLY_ALL_FOC	19	datatypes.h
+can-id	CAN_PACKET_DETECT_APPLY_ALL_FOC_RES	20	datatypes.h
+can-id	CAN_PACKET_CONF_CURRENT_LIMITS	21	datatypes.h
+can-id	CAN_PACKET_CONF_STORE_CURRENT_LIMITS	22	datatypes.h
+can-id	CAN_PACKET_CONF_CURRENT_LIMITS_IN	23	datatypes.h
+can-id	CAN_PACKET_CONF_STORE_CURRENT_LIMITS_IN	24	datatypes.h
+can-id	CAN_PACKET_CONF_FOC_ERPMS	25	datatypes.h
+can-id	CAN_PACKET_CONF_STORE_FOC_ERPMS	26	datatypes.h
+can-id	CAN_PACKET_STATUS_5	27	datatypes.h
+can-id	CAN_PACKET_POLL_TS5700N8501_STATUS	28	datatypes.h
+can-id	CAN_PACKET_CONF_BATTERY_CUT	29	datatypes.h
+can-id	CAN_PACKET_CONF_STORE_BATTERY_CUT	30	datatypes.h
+can-id	CAN_PACKET_SHUTDOWN	31	datatypes.h
+can-id	CAN_PACKET_IO_BOARD_ADC_1_TO_4	32	datatypes.h
+can-id	CAN_PACKET_IO_BOARD_ADC_5_TO_8	33	datatypes.h
+can-id	CAN_PACKET_IO_BOARD_ADC_9_TO_12	34	datatypes.h
+can-id	CAN_PACKET_IO_BOARD_DIGITAL_IN	35	datatypes.h
+can-id	CAN_PACKET_IO_BOARD_SET_OUTPUT_DIGITAL	36	datatypes.h
+can-id	CAN_PACKET_IO_BOARD_SET_OUTPUT_PWM	37	datatypes.h
+can-id	CAN_PACKET_BMS_V_TOT	38	datatypes.h
+can-id	CAN_PACKET_BMS_I	39	datatypes.h
+can-id	CAN_PACKET_BMS_AH_WH	40	datatypes.h
+can-id	CAN_PACKET_BMS_V_CELL	41	datatypes.h
+can-id	CAN_PACKET_BMS_BAL	42	datatypes.h
+can-id	CAN_PACKET_BMS_TEMPS	43	datatypes.h
+can-id	CAN_PACKET_BMS_HUM	44	datatypes.h
+can-id	CAN_PACKET_BMS_SOC_SOH_TEMP_STAT	45	datatypes.h
+can-id	CAN_PACKET_PSW_STAT	46	datatypes.h
+can-id	CAN_PACKET_PSW_SWITCH	47	datatypes.h
+can-id	CAN_PACKET_BMS_HW_DATA_1	48	datatypes.h
+can-id	CAN_PACKET_BMS_HW_DATA_2	49	datatypes.h
+can-id	CAN_PACKET_BMS_HW_DATA_3	50	datatypes.h
+can-id	CAN_PACKET_BMS_HW_DATA_4	51	datatypes.h
+can-id	CAN_PACKET_BMS_HW_DATA_5	52	datatypes.h
+can-id	CAN_PACKET_BMS_AH_WH_CHG_TOTAL	53	datatypes.h
+can-id	CAN_PACKET_BMS_AH_WH_DIS_TOTAL	54	datatypes.h
+can-id	CAN_PACKET_UPDATE_PID_POS_OFFSET	55	datatypes.h
+can-id	CAN_PACKET_POLL_ROTOR_POS	56	datatypes.h
+can-id	CAN_PACKET_NOTIFY_BOOT	57	datatypes.h
+can-id	CAN_PACKET_STATUS_6	58	datatypes.h
+can-id	CAN_PACKET_GNSS_TIME	59	datatypes.h
+can-id	CAN_PACKET_GNSS_LAT	60	datatypes.h
+can-id	CAN_PACKET_GNSS_LON	61	datatypes.h
+can-id	CAN_PACKET_GNSS_ALT_SPEED_HDOP	62	datatypes.h
+can-id	CAN_PACKET_UPDATE_BAUD	63	datatypes.h
+can-id	CAN_PACKET_MAKE_ENUM_32_BITS	0	datatypes.h
+cli	--about		main.cpp
+cli	--bridgeAppData		main.cpp
+cli	--buildPkg		main.cpp
+cli	--buildPkgFromDesc		main.cpp
+cli	--canFwd		main.cpp
+cli	--debugOutFile		main.cpp
+cli	--downloadPackageArchive		main.cpp
+cli	--eraseLisp		main.cpp
+cli	--getAppConf		main.cpp
+cli	--getCustomConf		main.cpp
+cli	--getMcConf		main.cpp
+cli	--help		main.cpp
+cli	--loadQml		main.cpp
+cli	--loadQmlVesc		main.cpp
+cli	--offscreen		main.cpp
+cli	--packFirmware		main.cpp
+cli	--packLisp		main.cpp
+cli	--qmlAutoConn		main.cpp
+cli	--qmlFullscreen		main.cpp
+cli	--qmlOtherScreen		main.cpp
+cli	--qmlRotation		main.cpp
+cli	--qmlWindowSize		main.cpp
+cli	--queryDeviceFwParams		main.cpp
+cli	--reduceLisp		main.cpp
+cli	--retryConn		main.cpp
+cli	--setAppConf		main.cpp
+cli	--setCustomConf		main.cpp
+cli	--setMcConf		main.cpp
+cli	--tcpHub		main.cpp
+cli	--tcpServer		main.cpp
+cli	--testPkgDesc		main.cpp
+cli	--uploadBootloaderBuiltin		main.cpp
+cli	--uploadFirmware		main.cpp
+cli	--uploadLisp		main.cpp
+cli	--useBoardSetupWindow		main.cpp
+cli	--useMobileUi		main.cpp
+cli	--version		main.cpp
+cli	--vescPort		main.cpp
+cli	--writeFileToSdCard		main.cpp
+cli	--xmlConfToCode		main.cpp
+qml-type	Vedder.vesc.bleuart.BleUart		main.cpp
+qml-type	Vedder.vesc.bleuart.BleUart		main.cpp
+qml-type	Vedder.vesc.commands.Commands		main.cpp
+qml-type	Vedder.vesc.configparams.ConfigParams		main.cpp
+qml-type	Vedder.vesc.fwhelper.FwHelper		main.cpp
+qml-type	Vedder.vesc.esp32flash.Esp32Flash		main.cpp
+qml-type	Vedder.vesc.tcpserversimple.TcpServerSimple		main.cpp
+qml-type	Vedder.vesc.udpserversimple.UdpServerSimple		main.cpp
+qml-type	Vedder.vesc.vesc3ditem.Vesc3dItem		main.cpp
+qml-type	Vedder.vesc.logwriter.LogWriter		main.cpp
+qml-type	Vedder.vesc.logreader.LogReader		main.cpp
+qml-type	Vedder.vesc.tcphub.TcpHub		main.cpp
+qml-type	Vedder.vesc.codeloader.CodeLoader		main.cpp
+qml-type	Vedder.vesc.qminimp3.QMiniMp3		main.cpp
+qml-type	Vedder.vesc.virtualdisplay.VirtualDisplay		main.cpp
+qml-type	Vedder.vesc.syscmd.SysCmd		main.cpp
+qml-type	Vedder.vesc.vescinterface.VescIf2		main.cpp
+qml-type	Vedder.vesc.utility.Utility2		main.cpp
+desktop-page	pageappadc		pages/pageappadc.cpp
+desktop-page	pageappgeneral		pages/pageappgeneral.cpp
+desktop-page	pageappimu		pages/pageappimu.cpp
+desktop-page	pageappnrf		pages/pageappnrf.cpp
+desktop-page	pageappnunchuk		pages/pageappnunchuk.cpp
+desktop-page	pageapppas		pages/pageapppas.cpp
+desktop-page	pageappppm		pages/pageappppm.cpp
+desktop-page	pageappsettings		pages/pageappsettings.cpp
+desktop-page	pageappuart		pages/pageappuart.cpp
+desktop-page	pagebldc		pages/pagebldc.cpp
+desktop-page	pagebms		pages/pagebms.cpp
+desktop-page	pagecananalyzer		pages/pagecananalyzer.cpp
+desktop-page	pageconnection		pages/pageconnection.cpp
+desktop-page	pagecontrollers		pages/pagecontrollers.cpp
+desktop-page	pagecustomconfig		pages/pagecustomconfig.cpp
+desktop-page	pagedataanalysis		pages/pagedataanalysis.cpp
+desktop-page	pagedc		pages/pagedc.cpp
+desktop-page	pagedebugprint		pages/pagedebugprint.cpp
+desktop-page	pagedisplaytool		pages/pagedisplaytool.cpp
+desktop-page	pageespprog		pages/pageespprog.cpp
+desktop-page	pageexperiments		pages/pageexperiments.cpp
+desktop-page	pagefirmware		pages/pagefirmware.cpp
+desktop-page	pagefoc		pages/pagefoc.cpp
+desktop-page	pagegpd		pages/pagegpd.cpp
+desktop-page	pageimu		pages/pageimu.cpp
+desktop-page	pagelisp		pages/pagelisp.cpp
+desktop-page	pageloganalysis		pages/pageloganalysis.cpp
+desktop-page	pagemotor		pages/pagemotor.cpp
+desktop-page	pagemotorcomparison		pages/pagemotorcomparison.cpp
+desktop-page	pagemotorinfo		pages/pagemotorinfo.cpp
+desktop-page	pagemotorsettings		pages/pagemotorsettings.cpp
+desktop-page	pagertdata		pages/pagertdata.cpp
+desktop-page	pagesampleddata		pages/pagesampleddata.cpp
+desktop-page	pagescripting		pages/pagescripting.cpp
+desktop-page	pagesetupcalculators		pages/pagesetupcalculators.cpp
+desktop-page	pageterminal		pages/pageterminal.cpp
+desktop-page	pagevescpackage		pages/pagevescpackage.cpp
+desktop-page	pagewelcome		pages/pagewelcome.cpp
+mobile-qml	AccelLevel		mobile/AccelLevel.qml
+mobile-qml	AdcMap		mobile/AdcMap.qml
+mobile-qml	BMS		mobile/BMS.qml
+mobile-qml	BatteryGauge		mobile/BatteryGauge.qml
+mobile-qml	BleSetupDialog		mobile/BleSetupDialog.qml
+mobile-qml	BottomMenu		mobile/BottomMenu.qml
+mobile-qml	BusyDialog		mobile/BusyDialog.qml
+mobile-qml	CanScreen		mobile/CanScreen.qml
+mobile-qml	Chip		mobile/Chip.qml
+mobile-qml	ConfigPageApp		mobile/ConfigPageApp.qml
+mobile-qml	ConfigPageCustom		mobile/ConfigPageCustom.qml
+mobile-qml	ConfigPageMotor		mobile/ConfigPageMotor.qml
+mobile-qml	ConnectScreen		mobile/ConnectScreen.qml
+mobile-qml	Controls		mobile/Controls.qml
+mobile-qml	CustomGauge		mobile/CustomGauge.qml
+mobile-qml	CustomGaugeV2		mobile/CustomGaugeV2.qml
+mobile-qml	DetectBldc		mobile/DetectBldc.qml
+mobile-qml	DetectFocEncoder		mobile/DetectFocEncoder.qml
+mobile-qml	DetectFocHall		mobile/DetectFocHall.qml
+mobile-qml	DetectFocParam		mobile/DetectFocParam.qml
+mobile-qml	DeviceCard		mobile/DeviceCard.qml
+mobile-qml	DirectionSetup		mobile/DirectionSetup.qml
+mobile-qml	DoubleSpinBox		mobile/DoubleSpinBox.qml
+mobile-qml	FwUpdate		mobile/FwUpdate.qml
+mobile-qml	GyroDriftPlot		mobile/GyroDriftPlot.qml
+mobile-qml	HallPlot		mobile/HallPlot.qml
+mobile-qml	HistoryInputField		mobile/HistoryInputField.qml
+mobile-qml	ImageButton		mobile/ImageButton.qml
+mobile-qml	InputBackground		mobile/InputBackground.qml
+mobile-qml	InputField		mobile/InputField.qml
+mobile-qml	LabeledSpinBox		mobile/LabeledSpinBox.qml
+mobile-qml	LevelExamples		mobile/LevelExamples.qml
+mobile-qml	LevelTrace		mobile/LevelTrace.qml
+mobile-qml	Lisp		mobile/Lisp.qml
+mobile-qml	LogAnalysis		mobile/LogAnalysis.qml
+mobile-qml	LogBox		mobile/LogBox.qml
+mobile-qml	MenuEntry		mobile/MenuEntry.qml
+mobile-qml	MultiSettings		mobile/MultiSettings.qml
+mobile-qml	NrfPair		mobile/NrfPair.qml
+mobile-qml	Packages		mobile/Packages.qml
+mobile-qml	PageHeader		mobile/PageHeader.qml
+mobile-qml	PairingDialog		mobile/PairingDialog.qml
+mobile-qml	ParamEditBitfield		mobile/ParamEditBitfield.qml
+mobile-qml	ParamEditBool		mobile/ParamEditBool.qml
+mobile-qml	ParamEditDouble		mobile/ParamEditDouble.qml
+mobile-qml	ParamEditEnum		mobile/ParamEditEnum.qml
+mobile-qml	ParamEditFrame		mobile/ParamEditFrame.qml
+mobile-qml	ParamEditInt		mobile/ParamEditInt.qml
+mobile-qml	ParamEditSeparator		mobile/ParamEditSeparator.qml
+mobile-qml	ParamEditString		mobile/ParamEditString.qml
+mobile-qml	ParamEditors		mobile/ParamEditors.qml
+mobile-qml	ParamGroupList		mobile/ParamGroupList.qml
+mobile-qml	ParamList		mobile/ParamList.qml
+mobile-qml	ParamListScroll		mobile/ParamListScroll.qml
+mobile-qml	ParamSearch		mobile/ParamSearch.qml
+mobile-qml	PopupMenu		mobile/PopupMenu.qml
+mobile-qml	PpmMap		mobile/PpmMap.qml
+mobile-qml	ProfileDisplay		mobile/ProfileDisplay.qml
+mobile-qml	ProfileEditor		mobile/ProfileEditor.qml
+mobile-qml	Profiles		mobile/Profiles.qml
+mobile-qml	RtData		mobile/RtData.qml
+mobile-qml	RtDataIMU		mobile/RtDataIMU.qml
+mobile-qml	RtDataModern		mobile/RtDataModern.qml
+mobile-qml	RtDataSettings		mobile/RtDataSettings.qml
+mobile-qml	RtDataSetup		mobile/RtDataSetup.qml
+mobile-qml	SectionHeader		mobile/SectionHeader.qml
+mobile-qml	SegmentedBar		mobile/SegmentedBar.qml
+mobile-qml	Settings		mobile/Settings.qml
+mobile-qml	SetupWizardFoc		mobile/SetupWizardFoc.qml
+mobile-qml	SetupWizardIMU		mobile/SetupWizardIMU.qml
+mobile-qml	SetupWizardInput		mobile/SetupWizardInput.qml
+mobile-qml	SetupWizardIntro		mobile/SetupWizardIntro.qml
+mobile-qml	SheetDialog		mobile/SheetDialog.qml
+mobile-qml	StartPage		mobile/StartPage.qml
+mobile-qml	StatPage		mobile/StatPage.qml
+mobile-qml	StepHint		mobile/StepHint.qml
+mobile-qml	SubgroupBar		mobile/SubgroupBar.qml
+mobile-qml	TcpBox		mobile/TcpBox.qml
+mobile-qml	TcpHubBox		mobile/TcpHubBox.qml
+mobile-qml	Terminal		mobile/Terminal.qml
+mobile-qml	ValueTile		mobile/ValueTile.qml
+mobile-qml	Vesc3DView		mobile/Vesc3DView.qml
+mobile-qml	WarningBanner		mobile/WarningBanner.qml
+mobile-qml	WheelPager		mobile/WheelPager.qml
+mobile-qml	WizardHeader		mobile/WizardHeader.qml
+mobile-qml	WriteButton		mobile/WriteButton.qml
+mobile-qml	YawLiftView		mobile/YawLiftView.qml
+mobile-qml	main		mobile/main.qml
+schema	fw.xml	4 params, 0 wire entries	res/config/fw.xml
+schema	3.63/info.xml	21 params, 0 wire entries	res/config/3.63/info.xml
+schema	3.63/parameters_appconf.xml	116 params, 116 wire entries	res/config/3.63/parameters_appconf.xml
+schema	3.63/parameters_mcconf.xml	138 params, 127 wire entries	res/config/3.63/parameters_mcconf.xml
+schema	3.64/info.xml	21 params, 0 wire entries	res/config/3.64/info.xml
+schema	3.64/parameters_appconf.xml	116 params, 116 wire entries	res/config/3.64/parameters_appconf.xml
+schema	3.64/parameters_mcconf.xml	138 params, 127 wire entries	res/config/3.64/parameters_mcconf.xml
+schema	3.61/info.xml	21 params, 0 wire entries	res/config/3.61/info.xml
+schema	3.61/parameters_appconf.xml	98 params, 98 wire entries	res/config/3.61/parameters_appconf.xml
+schema	3.61/parameters_mcconf.xml	138 params, 127 wire entries	res/config/3.61/parameters_mcconf.xml
+schema	3.62/info.xml	21 params, 0 wire entries	res/config/3.62/info.xml
+schema	3.62/parameters_appconf.xml	116 params, 116 wire entries	res/config/3.62/parameters_appconf.xml
+schema	3.62/parameters_mcconf.xml	138 params, 127 wire entries	res/config/3.62/parameters_mcconf.xml
+schema	3.60/info.xml	21 params, 0 wire entries	res/config/3.60/info.xml
+schema	3.60/parameters_appconf.xml	96 params, 96 wire entries	res/config/3.60/parameters_appconf.xml
+schema	3.60/parameters_mcconf.xml	138 params, 127 wire entries	res/config/3.60/parameters_mcconf.xml
+schema	3.65/info.xml	21 params, 0 wire entries	res/config/3.65/info.xml
+schema	3.65/parameters_appconf.xml	116 params, 116 wire entries	res/config/3.65/parameters_appconf.xml
+schema	3.65/parameters_mcconf.xml	140 params, 129 wire entries	res/config/3.65/parameters_mcconf.xml
+schema	3.66/info.xml	21 params, 0 wire entries	res/config/3.66/info.xml
+schema	3.66/parameters_appconf.xml	116 params, 116 wire entries	res/config/3.66/parameters_appconf.xml
+schema	3.66/parameters_mcconf.xml	142 params, 131 wire entries	res/config/3.66/parameters_mcconf.xml
+schema	4.00/info.xml	21 params, 0 wire entries	res/config/4.00/info.xml
+schema	4.00/parameters_appconf.xml	116 params, 116 wire entries	res/config/4.00/parameters_appconf.xml
+schema	4.00/parameters_mcconf.xml	149 params, 138 wire entries	res/config/4.00/parameters_mcconf.xml
+schema	3.59/info.xml	21 params, 0 wire entries	res/config/3.59/info.xml
+schema	3.59/parameters_appconf.xml	93 params, 93 wire entries	res/config/3.59/parameters_appconf.xml
+schema	3.59/parameters_mcconf.xml	138 params, 127 wire entries	res/config/3.59/parameters_mcconf.xml
+schema	3.58/info.xml	21 params, 0 wire entries	res/config/3.58/info.xml
+schema	3.58/parameters_appconf.xml	72 params, 72 wire entries	res/config/3.58/parameters_appconf.xml
+schema	3.58/parameters_mcconf.xml	138 params, 127 wire entries	res/config/3.58/parameters_mcconf.xml
+schema	3.57/info.xml	20 params, 0 wire entries	res/config/3.57/info.xml
+schema	3.57/parameters_appconf.xml	71 params, 71 wire entries	res/config/3.57/parameters_appconf.xml
+schema	3.57/parameters_mcconf.xml	138 params, 127 wire entries	res/config/3.57/parameters_mcconf.xml
+schema	3.56/info.xml	20 params, 0 wire entries	res/config/3.56/info.xml
+schema	3.56/parameters_appconf.xml	71 params, 71 wire entries	res/config/3.56/parameters_appconf.xml
+schema	3.56/parameters_mcconf.xml	138 params, 127 wire entries	res/config/3.56/parameters_mcconf.xml
+schema	3.55/info.xml	20 params, 0 wire entries	res/config/3.55/info.xml
+schema	3.55/parameters_appconf.xml	71 params, 71 wire entries	res/config/3.55/parameters_appconf.xml
+schema	3.55/parameters_mcconf.xml	138 params, 127 wire entries	res/config/3.55/parameters_mcconf.xml
+schema	4.01/info.xml	21 params, 0 wire entries	res/config/4.01/info.xml
+schema	4.01/parameters_appconf.xml	116 params, 116 wire entries	res/config/4.01/parameters_appconf.xml
+schema	4.01/parameters_mcconf.xml	149 params, 138 wire entries	res/config/4.01/parameters_mcconf.xml
+schema	4.02/info.xml	21 params, 0 wire entries	res/config/4.02/info.xml
+schema	4.02/parameters_appconf.xml	126 params, 126 wire entries	res/config/4.02/parameters_appconf.xml
+schema	4.02/parameters_mcconf.xml	149 params, 138 wire entries	res/config/4.02/parameters_mcconf.xml
+schema	5.00/info.xml	22 params, 0 wire entries	res/config/5.00/info.xml
+schema	5.00/parameters_appconf.xml	132 params, 132 wire entries	res/config/5.00/parameters_appconf.xml
+schema	5.00/parameters_mcconf.xml	150 params, 139 wire entries	res/config/5.00/parameters_mcconf.xml
+schema	5.01/info.xml	22 params, 0 wire entries	res/config/5.01/info.xml
+schema	5.01/parameters_appconf.xml	132 params, 132 wire entries	res/config/5.01/parameters_appconf.xml
+schema	5.01/parameters_mcconf.xml	150 params, 139 wire entries	res/config/5.01/parameters_mcconf.xml
+schema	5.02/info.xml	22 params, 0 wire entries	res/config/5.02/info.xml
+schema	5.02/parameters_appconf.xml	149 params, 149 wire entries	res/config/5.02/parameters_appconf.xml
+schema	5.02/parameters_mcconf.xml	162 params, 151 wire entries	res/config/5.02/parameters_mcconf.xml
+schema	5.03/info.xml	23 params, 0 wire entries	res/config/5.03/info.xml
+schema	5.03/parameters_appconf.xml	173 params, 173 wire entries	res/config/5.03/parameters_appconf.xml
+schema	5.03/parameters_mcconf.xml	184 params, 175 wire entries	res/config/5.03/parameters_mcconf.xml
+schema	6.00/info.xml	22 params, 0 wire entries	res/config/6.00/info.xml
+schema	6.00/parameters_appconf.xml	187 params, 187 wire entries	res/config/6.00/parameters_appconf.xml
+schema	6.00/parameters_mcconf.xml	198 params, 189 wire entries	res/config/6.00/parameters_mcconf.xml
+schema	6.02/info.xml	22 params, 0 wire entries	res/config/6.02/info.xml
+schema	6.02/parameters_appconf.xml	187 params, 187 wire entries	res/config/6.02/parameters_appconf.xml
+schema	6.02/parameters_mcconf.xml	198 params, 189 wire entries	res/config/6.02/parameters_mcconf.xml
+schema	6.05/info.xml	23 params, 0 wire entries	res/config/6.05/info.xml
+schema	6.05/parameters_mcconf.xml	205 params, 196 wire entries	res/config/6.05/parameters_mcconf.xml
+schema	6.05/parameters_appconf.xml	119 params, 119 wire entries	res/config/6.05/parameters_appconf.xml
+schema	6.06/info.xml	23 params, 0 wire entries	res/config/6.06/info.xml
+schema	6.06/parameters_appconf.xml	119 params, 119 wire entries	res/config/6.06/parameters_appconf.xml
+schema	6.06/parameters_mcconf.xml	209 params, 200 wire entries	res/config/6.06/parameters_mcconf.xml
+schema	7.00/info.xml	25 params, 0 wire entries	res/config/7.00/info.xml
+schema	7.00/parameters_appconf.xml	122 params, 121 wire entries	res/config/7.00/parameters_appconf.xml
+schema	7.00/parameters_mcconf.xml	211 params, 202 wire entries	res/config/7.00/parameters_mcconf.xml
+schema	8.00/info.xml	25 params, 0 wire entries	res/config/8.00/info.xml
+schema	8.00/parameters_appconf.xml	125 params, 124 wire entries	res/config/8.00/parameters_appconf.xml
+schema	8.00/parameters_mcconf.xml	214 params, 205 wire entries	res/config/8.00/parameters_mcconf.xml

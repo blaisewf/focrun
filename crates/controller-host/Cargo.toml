@@ -1,0 +1,18 @@
+[package]
+name = "controller-host"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+controller-core = { path = "../controller-core" }
+
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dependencies]
+serialport = { version = "4.10", default-features = false }
+
+[dev-dependencies]
+virtual-controller = { path = "../virtual-controller" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+socketcan = { version = "4", default-features = false }

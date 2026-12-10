@@ -1,0 +1,563 @@
+import assert from "node:assert/strict";
+import { readFile, stat } from "node:fs/promises";
+import { createServer } from "node:http";
+import { deflateSync } from "node:zlib";
+import { extname, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const directory = fileURLToPath(new URL("../out/", import.meta.url)).replace(/[/\\]$/, "");
+const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript",
+  ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml" };
+
+const server = createServer(async (request, response) => {
+  try {
+    let path = resolve(directory, "." + decodeURIComponent(new URL(request.url, "http://localhost").pathname));
+    if (path !== directory && !path.startsWith(directory + sep)) throw new Error("invalid path");
+    if ((await stat(path)).isDirectory()) path = resolve(path, "index.html");
+    response.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" });
+    response.end(await readFile(path));
+  } catch {
+    if (!response.headersSent) response.writeHead(404);
+    response.end();
+  }
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+
+async function assertInlineHelp(control, text) {
+  const linked = await control.evaluate((element) => {
+    const control = element.getBoundingClientRect();
+    const help = (element.getAttribute("aria-describedby")?.split(" ") ?? [])
+      .map(id => document.getElementById(id)).filter(Boolean);
+    if (!help.length) return null;
+    return {
+      text: help.map(part => part.textContent).join(" "),
+      visible: help.every(part => part.getBoundingClientRect().height > 0 && getComputedStyle(part).visibility === "visible"),
+      below: help.every(part => part.getBoundingClientRect().top + 1 >= control.bottom),
+    };
+  });
+  assert.ok(linked?.visible && linked.below, JSON.stringify(linked));
+  assert.match(linked.text, text);
+}
+
+async function navigateView(page, name) {
+  const menu = page.getByRole("button", { name: "Open navigation" });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole("navigation", { name: "Studio navigation" })
+    .getByRole("button", { name, exact: true }).click();
+}
+
+async function draftTool(page, name) {
+  await page.getByRole("button", { name: "Draft tools", exact: true }).click();
+  await page.getByRole("region", { name: "Draft tools", exact: true }).getByRole("button", { name, exact: true }).click();
+}
+
+async function resetDraft(page) {
+  await page.getByRole("button", { name: "Reset draft", exact: true }).click();
+  await page.getByRole("dialog", { name: "Reset this draft?" })
+    .getByRole("button", { name: "Discard edits", exact: true }).click();
+}
+
+let browser;
+try {
+  browser = await chromium.launch();
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const page = await browser.newPage({ viewport: { width: 1360, height: 900 }, acceptDownloads: true });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.addInitScript(() => localStorage.setItem("workbench-theme", "light"));
+  const errors = [];
+  const routes = new Set();
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("request", (request) => routes.add(new URL(request.url()).origin));
+  await page.goto(origin);
+  assert.equal(await page.title(), "Controller Studio");
+  await page.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
+  const speed = page.getByRole("region", { name: "Vehicle speed" });
+  const amps = page.getByRole("region", { name: "Battery current" });
+  await speed.locator("[data-reading]").waitFor();
+  const throttle = page.getByRole("slider", { name: "Virtual throttle" });
+  await throttle.press("End");
+  await amps.locator('[data-reading="25"]').waitFor();
+  assert.ok(Number(await speed.locator("[data-reading]").getAttribute("data-reading")) > 25);
+  await throttle.press("ArrowLeft");
+  await throttle.press("ArrowLeft");
+  await amps.locator('[data-reading="24.5"]').waitFor();
+  await page.getByLabel("Speed units").selectOption("imperial");
+  await speed.getByText("mph", { exact: true }).waitFor();
+  await throttle.press("Home");
+  await speed.locator('[data-reading="0"]').waitFor();
+  await page.getByRole("button", { name: "Reset virtual throttle" }).click();
+  await page.getByRole("button", { name: "Set up a device" }).click();
+  await page.getByRole("heading", { name: "New Device Setup", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Read motor settings" }).click();
+  await page.getByLabel("Rolling wheel diameter (mm)").fill("120");
+  await page.getByLabel("Motor revolutions per wheel revolution").fill("1");
+  await page.getByLabel("Battery cells in series").fill("12");
+  await page.getByRole("button", { name: "Continue to measurements" }).click();
+  await page.getByRole("button", { name: "Run virtual detection" }).click();
+  await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
+  await page.getByText("16.4 mΩ", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Open configuration review" }).click();
+  await page.getByRole("heading", { name: "Change review" }).waitFor();
+  await page.getByRole("button", { name: "Write to simulator" }).click();
+  await page.getByText("Virtual controller acknowledged the write and readback matched.").waitFor();
+  await page.getByText("No parameter changes.").waitFor();
+  await navigateView(page, "Dashboard");
+  await page.getByRole("button", { name: "Pause dashboard" }).click();
+  await page.getByRole("status").filter({ hasText: "Paused" }).waitFor();
+  await navigateView(page, "Configuration");
+  await page.getByRole("button", { name: "Review changes 0" }).click();
+  const search = page.getByRole("searchbox", { name: "Search parameters" });
+  await search.waitFor();
+  const sidebar = page.getByRole("complementary", { name: "Studio sidebar" });
+  const activeView = sidebar.getByRole("button", { name: "Configuration", exact: true });
+  assert.equal(await activeView.getAttribute("aria-current"), "page");
+  assert.ok((await sidebar.boundingBox()).x < (await page.getByRole("main").boundingBox()).x);
+  assert.equal(await page.locator("head link[rel='icon']").getAttribute("href"), "/app-icon.svg");
+  await page.waitForFunction(() => document.querySelector("aside img[src='/app-icon.svg']")?.naturalWidth > 0);
+  assert.deepEqual(await page.evaluate(() => {
+    const body = getComputedStyle(document.body);
+    const primary = document.querySelector("header button[aria-expanded]");
+    return [document.documentElement.dataset.theme, body.backgroundColor,
+      getComputedStyle(primary).backgroundColor, body.fontFamily.includes("Inter Variable")];
+  }), ["dark", "rgb(9, 9, 9)", "rgb(255, 255, 255)", true]);
+  const motorType = page.getByRole("combobox", { name: "Motor Type", exact: true });
+  await assertInlineHelp(motorType, /Field Oriented Control/);
+  const otherModes = page.locator("summary").filter({ hasText: "Other option descriptions" }).first();
+  await otherModes.click();
+  await page.getByText("Trapezoidal commutation mode for PMSM motors.").waitFor();
+  await otherModes.click();
+  await search.fill("m_sensor_port_mode");
+  const sensor = page.getByRole("combobox", { name: "Sensor Port Mode", exact: true });
+  await assertInlineHelp(sensor, /position resolution of 120 degrees/);
+  const sensorHelp = page.getByRole("region", { name: "Search results" }).locator("summary")
+    .filter({ hasText: "Other option descriptions" });
+  await sensorHelp.click();
+  await page.getByText("AS5X47U Encoder", { exact: true }).last().waitFor();
+  await sensorHelp.click();
+  await page.getByText(/This encoder uses RS485/).waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 1920, height: 900 });
+  const wideWorkspace = await page.getByRole("main").boundingBox();
+  assert.ok(wideWorkspace.x + wideWorkspace.width >= 1919);
+  assert.ok(wideWorkspace.width > 1440);
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await search.fill("app_to_use");
+  await page.getByRole("button", { name: "Application APP to Use" }).click();
+  await assertInlineHelp(page.getByLabel("APP to Use", { exact: true }), /With multiple ESC connected over CAN/);
+  await page.locator("summary").filter({ hasText: "Compare available values" }).click();
+  await page.getByText("Use a pedal-assist sensor as the input.").waitFor();
+  await page.getByRole("button", { name: "Motor", exact: true }).click();
+  await search.fill("l_current_max");
+  const field = page.getByRole("spinbutton", { name: "Motor Current Max", exact: true });
+  const searchResults = page.getByRole("region", { name: "Search results" });
+  await assertInlineHelp(searchResults.getByRole("spinbutton", { name: "Motor Current Max", exact: true }),
+    /Battery Current Max limits current drawn from the pack separately/);
+  await field.fill("37");
+  await field.press("Enter");
+  await page.getByRole("button", { name: "Review changes 1" }).click();
+  await page.getByRole("heading", { name: "Change review" }).waitFor();
+  await page.getByText("37 A", { exact: true }).waitFor();
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"), draftTool(page, "Export XML"),
+  ]);
+  assert.match(await readFile(await download.path(), "utf8"), /<l_current_max>37<\/l_current_max>/);
+
+  const exportedToast = page.getByRole("status").filter({ hasText: "Configuration XML exported." });
+  await exportedToast.waitFor();
+  await page.getByRole("button", { name: "Dismiss notification" }).click();
+  await exportedToast.waitFor({ state: "hidden" });
+  await draftTool(page, "Profiles");
+  await page.getByRole("dialog", { name: "Vehicle profiles" }).waitFor();
+  await page.getByLabel("New profile name").fill("Bench vehicle");
+  await page.getByRole("button", { name: "Save motor draft as profile" }).click();
+  await page.getByRole("heading", { name: "Bench vehicle" }).waitFor();
+  await page.getByRole("button", { name: "Close profiles" }).click();
+  await page.getByRole("button", { name: "Application", exact: true }).click();
+  await draftTool(page, "Profiles");
+  await page.getByRole("button", { name: "Add application settings" }).click();
+  await page.getByRole("button", { name: "Review application settings" }).waitFor();
+  await page.getByRole("button", { name: "Review motor settings" }).click();
+  await page.getByText("Vehicle profile loaded for review.").waitFor();
+  await page.getByText("37 A", { exact: true }).waitFor();
+
+  await page.reload();
+  await navigateView(page, "Configuration");
+  await page.getByRole("button", { name: "Review changes 1" }).click();
+  await page.getByText("37 A", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Reset draft", exact: true }).click();
+  await page.getByRole("dialog", { name: "Reset this draft?" }).getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByText("37 A", { exact: true }).waitFor();
+  await resetDraft(page);
+  await page.getByText("No parameter changes.").waitFor();
+
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await assertInlineHelp(page.getByRole("button", { name: "Read configuration", exact: true }), /only reads from the device/);
+  await page.getByRole("checkbox", { name: "Forward to virtual CAN node 7" }).check();
+  await page.getByRole("button", { name: "Read configuration" }).click();
+  await page.getByText("Virtual controller", { exact: true }).waitFor();
+  assert.equal(await page.getByLabel("Firmware schema").inputValue(), "3.55");
+  await search.fill("l_current_max");
+  const original = await field.inputValue();
+  const edited = original === "37" ? "38" : "37";
+  await field.fill(edited);
+  await field.press("Enter");
+  await page.getByRole("button", { name: "Review changes 1" }).click();
+  await page.getByRole("button", { name: "Write to simulator" }).click();
+  await page.getByText("Virtual controller acknowledged the write and readback matched.").waitFor();
+  await page.getByText("No parameter changes.").waitFor();
+  await draftTool(page, "Backups");
+  await page.getByRole("dialog", { name: "Local backups" }).waitFor();
+  await page.getByRole("dialog", { name: "Local backups" }).getByRole("listitem").filter({ hasText: "Motor · 3.55" })
+    .getByRole("button", { name: "Restore as draft" }).click();
+  await page.getByText("Backup restored as a draft.").waitFor();
+  await page.getByRole("button", { name: "Review changes 1" }).waitFor();
+  await resetDraft(page);
+  await page.getByLabel("Import XML file").setInputFiles({
+    name: "extra.xml", mimeType: "application/xml",
+    buffer: Buffer.from("<MCConfiguration><retained_vendor_field>value to preserve</retained_vendor_field></MCConfiguration>"),
+  });
+  await page.getByText("value to preserve", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Write to simulator" }).isDisabled(), true);
+  await resetDraft(page);
+
+  await navigateView(page, "Telemetry");
+  await page.getByRole("button", { name: "Start sampling" }).click();
+  await page.getByRole("img", { name: /Electrical speed.*Latest: [0-9]+ eRPM/ }).waitFor();
+  await page.getByRole("button", { name: "Pause sampling" }).click();
+  await page.getByText("Paused", { exact: true }).waitFor();
+  await page.keyboard.press("Control+k");
+  await search.waitFor();
+  assert.equal(await search.evaluate(element => element === document.activeElement), true);
+  await navigateView(page, "Diagnostics");
+  for (const [kind, field, value] of [
+    ["bms", "Cell 1", /4\.012 V.*Balancing/],
+    ["imu", "Roll", /-0\.02 rad/],
+    ["stats", "Peak speed", /8\.25 m\/s/],
+    ["gnss", "Longitude", /-122\.4194 °/],
+    ["ppm", "Last pulse width", /1\.475 ms/],
+    ["nunchuk", "Decoded joystick level", /-31\.25 %/],
+  ]) {
+    await page.getByLabel("Diagnostic data").selectOption(kind);
+    await page.getByRole("button", { name: "Read snapshot" }).click();
+    await page.getByRole("status").filter({ hasText: "Snapshot received" }).waitFor();
+    await page.locator("dl > div").filter({ has: page.getByText(field, { exact: true }) }).getByText(value).waitFor();
+  }
+  await page.getByLabel("Diagnostic data").selectOption("adc");
+  await page.getByRole("button", { name: "Monitor input" }).click();
+  await page.getByText("Monitoring input", { exact: true }).waitFor();
+  await page.getByText("1.895 V", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Stop monitoring" }).click();
+  await page.locator("dl > div").filter({ has: page.getByText("ADC 2 voltage", { exact: true }) }).getByText(/\d V/).waitFor();
+  await navigateView(page, "Configuration");
+  await page.getByRole("heading", { name: "Configuration", exact: true }).waitFor();
+
+  await page.setViewportSize({ width: 320, height: 850 });
+  await search.fill("l_current_max motor");
+  await assertInlineHelp(searchResults.getByRole("spinbutton", { name: "Motor Current Max", exact: true }), /Editor range/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  assert.equal(await page.getByRole("navigation", { name: "Quick navigation" }).isVisible(), true);
+  await page.getByRole("combobox", { name: "Parameter group" }).waitFor();
+  const menu = page.getByRole("button", { name: "Open navigation" });
+  const drawer = page.getByRole("dialog", { name: "Studio navigation menu" });
+  await menu.click();
+  await drawer.waitFor();
+  assert.equal(await drawer.getByRole("button", { name: "Configuration" }).getAttribute("aria-current"), "page");
+  await page.keyboard.press("Escape");
+  await drawer.waitFor({ state: "hidden" });
+  assert.equal(await menu.evaluate(element => element === document.activeElement), true);
+  await page.setViewportSize({ width: 390, height: 850 });
+  await menu.click();
+  assert.equal(await drawer.getByRole("button", { name: /theme/i }).count(), 0);
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await drawer.getByRole("button", { name: "Close navigation" }).click();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  const connectDialog = page.getByRole("dialog", { name: "Connect", exact: true });
+  const phoneDialog = await connectDialog.boundingBox();
+  assert.equal(phoneDialog.width, 390);
+  assert.ok(phoneDialog.y + phoneDialog.height <= 851);
+  await page.keyboard.press("Escape");
+  await connectDialog.waitFor({ state: "hidden" });
+  assert.equal(await page.getByRole("button", { name: "Connect", exact: true })
+    .evaluate(element => element === document.activeElement), true);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
+  await speed.locator("[data-reading]").waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await navigateView(page, "Configuration");
+  await page.getByRole("searchbox", { name: "Search parameters" }).waitFor();
+  await draftTool(page, "Profiles");
+  await page.getByRole("heading", { name: "Bench vehicle" }).waitFor();
+  await page.getByRole("button", { name: "Review application settings" }).waitFor();
+  await page.getByRole("button", { name: "Review motor settings" }).waitFor();
+  await page.getByRole("button", { name: "Close profiles" }).click();
+  await navigateView(page, "Setup calculators");
+  await assertInlineHelp(page.getByLabel("Cells in series"), /For a 12S4P pack, enter 12/);
+  await page.getByLabel("Cells in series").fill("12");
+  await page.getByRole("button", { name: "Calculate cutoff" }).click();
+  await page.getByText("40.8 V", { exact: true }).waitFor();
+  await page.getByText("37.2 V", { exact: true }).waitFor();
+  await page.getByLabel("Per-cell voltages").selectOption("custom");
+  await page.getByLabel("Start voltage per cell (V)").fill("3.4");
+  await page.getByLabel("End voltage per cell (V)").fill("3.09");
+  await page.getByRole("button", { name: "Calculate cutoff" }).click();
+  await page.getByText("37.08 V", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Review cutoff changes" }).click();
+  await page.getByRole("heading", { name: "Change review" }).waitFor();
+  await page.getByText("37.1 V", { exact: true }).waitFor();
+  await resetDraft(page);
+  await page.getByText("No parameter changes.").waitFor();
+  await navigateView(page, "Setup calculators");
+  await page.getByLabel("Motor poles").fill("16");
+  await page.getByLabel("Rolling wheel diameter (mm)").fill("120");
+  await page.getByLabel("Electrical speed (eRPM)").fill("-24000");
+  await page.getByLabel("Drive type").selectOption("teeth");
+  await page.getByLabel("Motor pulley or sprocket teeth").fill("15");
+  await page.getByLabel("Wheel pulley or sprocket teeth").fill("45");
+  await page.getByRole("button", { name: "Calculate drivetrain" }).click();
+  await page.getByText(/^-22\.619 km\/h/).waitFor();
+  await page.getByRole("button", { name: "Review drivetrain changes" }).click();
+  await page.getByRole("heading", { name: "Change review" }).waitFor();
+  await page.getByText("120 mm", { exact: true }).waitFor();
+  await resetDraft(page);
+  await page.getByText("No parameter changes.").waitFor();
+  await page.getByRole("button", { name: "Application", exact: true }).click();
+  await navigateView(page, "Diagnostics");
+  await page.getByLabel("Diagnostic data").selectOption("ppm");
+  await page.getByRole("button", { name: "Start range capture" }).click();
+  const capture = page.getByRole("region", { name: "Input mapping" });
+  await capture.getByText("1.05 ms", { exact: true }).waitFor();
+  await capture.getByText("1.95 ms", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Stop monitoring" }).click();
+  await page.getByRole("button", { name: "Use midpoint" }).click();
+  await page.getByRole("button", { name: "Review input mapping" }).click();
+  await page.getByRole("heading", { name: "Change review" }).waitFor();
+  await page.getByText("Pulselength Start", { exact: true }).first().waitFor();
+  await resetDraft(page);
+  await page.getByText("No parameter changes.").waitFor();
+  await navigateView(page, "Diagnostics");
+  await page.getByLabel("Diagnostic data").selectOption("adc");
+  await page.getByRole("button", { name: "Start range capture" }).click();
+  await capture.getByText("0.85 V", { exact: true }).waitFor();
+  await capture.getByText("2.5 V", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Stop monitoring" }).click();
+  await page.getByRole("button", { name: "Use midpoint" }).click();
+  await page.getByLabel("Include ADC 2 endpoints").check();
+  await page.getByRole("button", { name: "Review input mapping" }).click();
+  await page.getByRole("heading", { name: "Change review" }).waitFor();
+  await page.getByText("ADC2 Start Voltage", { exact: true }).first().waitFor();
+  await resetDraft(page);
+  await page.getByText("No parameter changes.").waitFor();
+  await page.getByRole("button", { name: "Motor", exact: true }).click();
+  await page.getByLabel("Firmware schema").selectOption("6.06");
+  await page.waitForFunction(() => document.querySelector("#firmware-schema")?.value === "6.06");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByRole("button", { name: "Read configuration" }).click();
+  await page.getByLabel("Custom device configuration").selectOption("0");
+  await page.getByText("Custom configuration 1", { exact: true }).waitFor();
+  await page.getByText("Setup", { exact: true }).waitFor();
+
+  await navigateView(page, "Firmware");
+  await page.getByLabel("Firmware image file").setInputFiles({
+    name: "sample.hex", mimeType: "text/plain", buffer: Buffer.from(":020010001122BB\n:00000001FF\n"),
+  });
+  await page.getByText("0x00000010", { exact: true }).waitFor();
+  await assertInlineHelp(page.getByRole("button", { name: "Simulate update" }), /against the virtual bootloader/);
+  await page.getByRole("button", { name: "Simulate update" }).click();
+  await page.getByText("Virtual bootloader verified 2 application bytes after 1 write requests.").waitFor();
+
+  await navigateView(page, "Logs");
+  await page.getByLabel("CSV log file").setInputFiles({
+    name: "ride.csv", mimeType: "text/csv", buffer: Buffer.from("ms_today;input_voltage;erpm;\n0;52.4;100;\n1000;52.8;200;\n"),
+  });
+  await page.getByRole("img", { name: /Input voltage trace. Latest value 52.8/ }).waitFor();
+
+  await navigateView(page, "Packages");
+  const fieldLength = Buffer.from([0, 0, 0, 9]);
+  const rawPackage = Buffer.concat([Buffer.from("VESC Packet\0name\0"), fieldLength, Buffer.from("Local App")]);
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(rawPackage.length);
+  await page.getByLabel("Package file").setInputFiles({
+    name: "local.vescpkg", mimeType: "application/octet-stream", buffer: Buffer.concat([size, deflateSync(rawPackage)]),
+  });
+  await page.getByRole("heading", { name: "Local App" }).waitFor();
+
+  await navigateView(page, "Device files");
+  await page.getByRole("button", { name: "Read SD card" }).click();
+  await page.getByRole("button", { name: "Open logs", exact: true }).click();
+  await page.getByText("empty.csv", { exact: true }).waitFor();
+  const emptyAnalysis = page.getByRole("button", { name: "Analyze empty.csv" });
+  assert.equal(await emptyAnalysis.isDisabled(), true);
+  await assertInlineHelp(emptyAnalysis, /This CSV is empty/);
+  const [emptyDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download empty.csv" }).click(),
+  ]);
+  assert.equal((await readFile(await emptyDownload.path())).length, 0);
+  const [deviceDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download session.csv" }).click(),
+  ]);
+  const deviceFixture = await readFile(new URL("../../../resources/simulator/session.csv", import.meta.url));
+  assert.deepEqual(await readFile(await deviceDownload.path()), deviceFixture);
+  await page.getByRole("button", { name: "Analyze session.csv" }).click();
+  await page.getByRole("heading", { name: "session.csv" }).waitFor();
+  await page.getByRole("img", { name: /Electrical speed.*Latest value 707 eRPM/ }).waitFor();
+  await navigateView(page, "CAN bus");
+  await page.getByRole("button", { name: "Scan CAN bus" }).click();
+  await page.getByRole("button", { name: "Read CAN node 7" }).click();
+  await page.getByText("SIM-CAN", { exact: true }).waitFor();
+  assert.equal(await page.getByLabel("Firmware schema").inputValue(), "3.55");
+  await navigateView(page, "CAN bus");
+  await page.getByText(/Virtual controller.*SIM-CAN.*CAN node 7/).waitFor();
+  await page.getByRole("button", { name: "Read direct controller" }).click();
+  await page.getByText("SIM-LOCAL", { exact: true }).waitFor();
+  assert.equal(await page.getByLabel("Firmware schema").inputValue(), "8.00");
+  await navigateView(page, "Telemetry");
+  await page.getByRole("button", { name: "Record telemetry" }).click();
+  await page.getByRole("img", { name: /Electrical speed.*Latest: [0-9]+ eRPM/ }).waitFor();
+  await page.getByRole("button", { name: "Stop recording" }).click();
+  await page.getByText("Recording saved in Logs.").waitFor();
+  await page.reload();
+  await navigateView(page, "Logs");
+  await page.getByRole("button", { name: /^Analyze saved recording telemetry-/ }).click();
+  await page.getByRole("heading", { name: /^telemetry-.*\.csv$/ }).waitFor();
+  await page.getByRole("img", { name: /Input voltage.*Latest value [\d.]+ V/ }).waitFor();
+  const [recordingDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: /^Download saved recording telemetry-/ }).click(),
+  ]);
+  const [header, sample] = (await readFile(await recordingDownload.path(), "utf8")).split("\n");
+  const columns = header.split(";");
+  assert.equal(columns.length, 24);
+  assert.equal(columns[8], "current_in");
+  assert.equal(columns[11], "erpm");
+  assert.equal(columns[20], "fault_code");
+  assert.equal(columns[21], "vesc_id");
+  const measurements = sample.split(";");
+  assert.equal(measurements.length, columns.length);
+  assert.ok(Number(measurements[1]) > 0);
+  await navigateView(page, "Telemetry");
+  await page.getByRole("button", { name: "Record telemetry" }).click();
+  await page.getByRole("img", { name: /Electrical speed.*Latest: [0-9]+ eRPM/ }).waitFor();
+  await navigateView(page, "Logs");
+  await page.getByRole("button", { name: /^Analyze saved recording telemetry-/ }).nth(1).waitFor();
+  assert.deepEqual(errors, []);
+  assert.deepEqual([...routes], [origin]);
+  await testBrowserTransports(browser, origin);
+  console.log("Static export passed live dashboard, virtual and manual motor setup, mobile and offline layouts, firmware updates, CAN routing, SD logs, and mocked device links.");
+} finally {
+  await browser?.close();
+  await new Promise((resolve) => server.close(resolve));
+}
+
+async function testBrowserTransports(browser, origin) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    let simulator;
+    window.studioRequests = [];
+    async function reply(request) {
+      if (!simulator) {
+        const { default: init, Simulator } = await import("/wasm/controller_wasm.js");
+        await init();
+        simulator = new Simulator();
+      }
+      const forwarded = request[2] === 34;
+      const id = request[forwarded ? 4 : 2];
+      window.studioRequests.push(id);
+      const command = { 0: "firmware_version", 4: "motor_telemetry", 14: "motor_config", 47: "setup_telemetry" }[id];
+      const payload = simulator.request(JSON.stringify(command), forwarded ? request[3] : undefined);
+      let crc = 0;
+      for (const byte of payload) {
+        crc ^= byte << 8;
+        for (let bit = 0; bit < 8; bit++) crc = ((crc << 1) ^ (crc & 0x8000 ? 0x1021 : 0)) & 0xffff;
+      }
+      const header = payload.length <= 255 ? [2, payload.length] : [3, payload.length >> 8, payload.length & 255];
+      return new Uint8Array([...header, ...payload, crc >> 8, crc & 255, 3]);
+    }
+
+    Object.defineProperty(navigator, "serial", { value: { async requestPort() {
+      let receive;
+      return {
+        readable: new ReadableStream({ start(controller) { receive = controller; } }),
+        writable: new WritableStream({
+          async write(request) {
+            const frame = await reply(request);
+            for (let offset = 0; offset < frame.length; offset += 11) receive.enqueue(frame.slice(offset, offset + 11));
+          },
+        }),
+        async open() {},
+        async close() {},
+      };
+    } } });
+
+    Object.defineProperty(navigator, "bluetooth", { value: { async requestDevice() {
+      const device = new EventTarget();
+      const tx = new EventTarget();
+      tx.startNotifications = async () => tx;
+      const rx = {
+        properties: { writeWithoutResponse: true },
+        async writeValueWithoutResponse(request) {
+          const frame = await reply(request);
+          for (let offset = 0; offset < frame.length; offset += 17) {
+            tx.value = new DataView(frame.slice(offset, offset + 17).buffer);
+            tx.dispatchEvent(new Event("characteristicvaluechanged"));
+          }
+        },
+      };
+      device.gatt = {
+        connected: false,
+        async connect() { this.connected = true; return this; },
+        disconnect() { this.connected = false; },
+        async getPrimaryService() { return { async getCharacteristic(id) { return id.startsWith("6e400002") ? rx : tx; } }; },
+      };
+      return device;
+    } } });
+  });
+
+  await page.goto(origin);
+  await navigateView(page, "Configuration");
+  await page.getByRole("searchbox", { name: "Search parameters" }).waitFor();
+  for (const [mode, source] of [["Web Serial", "Web Serial controller"], ["Bluetooth", "Bluetooth controller"]]) {
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    await page.getByRole("button", { name: "Choose device and read" }).click();
+    await page.getByText("SIM-LOCAL", { exact: true }).first().waitFor();
+    await page.getByRole("button", { name: "Telemetry", exact: true }).click();
+    await page.getByText(source + " · SIM-LOCAL · firmware 8.00", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Start sampling" }).click();
+    await page.getByRole("img", { name: /Electrical speed.*Latest: [0-9]+ eRPM/ }).waitFor();
+    await page.getByRole("button", { name: "Pause sampling" }).click();
+    await page.getByRole("button", { name: "Configuration", exact: true }).click();
+  }
+  await navigateView(page, "Dashboard");
+  await page.getByRole("region", { name: "Vehicle speed" }).locator("[data-reading]").waitFor();
+  assert.equal(await page.getByRole("slider", { name: "Virtual throttle" }).count(), 0);
+  await page.getByRole("button", { name: "Set up a device" }).click();
+  await page.getByRole("button", { name: "Read motor settings" }).click();
+  await page.getByRole("button", { name: "Continue to measurements" }).click();
+  assert.equal(await page.getByRole("button", { name: "Virtual detection", exact: true }).count(), 0);
+  await page.getByLabel("Motor resistance (mΩ)").fill("21");
+  await page.getByLabel("Motor inductance (µH)").fill("29");
+  await page.getByLabel("Flux linkage (mWb)").fill("5.7");
+  await page.getByRole("button", { name: "Preview motor setup" }).click();
+  await page.getByText("21 mΩ", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Open configuration review" }).click();
+  await page.getByRole("heading", { name: "Change review" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Write to simulator" }).count(), 0);
+  assert.ok((await page.evaluate(() => window.studioRequests)).every(command => [0, 4, 14, 47].includes(command)));
+  await resetDraft(page);
+  await page.getByText("No parameter changes.").waitFor();
+  await page.evaluate(() => { window.studioRequests.length = 0; });
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByRole("button", { name: "Web Serial", exact: true }).click();
+  await page.getByRole("button", { name: "Connect for tools" }).click();
+  await page.getByText(/Connected to SIM-LOCAL.*for device tools/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.studioRequests), [0]);
+  assert.deepEqual(errors, []);
+  await page.close();
+}

@@ -1,0 +1,9 @@
+[workspace]
+members = ["crates/controller-cli", "crates/controller-core", "crates/controller-host", "crates/controller-wasm", "crates/virtual-controller"]
+resolver = "2"
+exclude = ["apps/workbench/src-tauri"]
+
+[workspace.package]
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false

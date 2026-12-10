@@ -1,0 +1,82 @@
+name: Compatibility
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compatibility-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUSTUP_TOOLCHAIN: stable
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust suite · ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - run: cargo fmt --all -- --check
+        if: runner.os == 'Linux'
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+
+  oracles:
+    name: Upstream protocol and format oracles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Rust and Qt test dependencies
+        run: |
+          rustup toolchain install stable --profile minimal
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qmake6 pkg-config
+      - name: Fetch pinned references
+        run: |
+          git init target/upstream-tool
+          git -C target/upstream-tool fetch --depth 1 https://github.com/vedderb/vesc_tool.git 6ef2e7a325dc322f9c39d25938be318b775e2861
+          git -C target/upstream-tool checkout --detach FETCH_HEAD
+          git init target/upstream-firmware
+          git -C target/upstream-firmware fetch --depth 1 https://github.com/vedderb/bldc.git 4f42b961f5394781e1c2f188c684c4102e1a27b9
+      - name: Verify the source inventory and codecs
+        run: |
+          python3 tools/compat/census.py target/upstream-tool > target/upstream-surface.tsv
+          diff -u docs/upstream-surface.tsv target/upstream-surface.tsv
+          python3 tools/compat/check.py target/upstream-tool --firmware target/upstream-firmware
+          python3 tools/compat/check_config.py target/upstream-tool
+          python3 tools/compat/check_firmware.py target/upstream-tool
+          python3 tools/compat/check_diagnostics.py target/upstream-firmware
+
+  workbench:
+    name: Static export and offline desktop and phone browser flows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - run: cargo check --locked --target wasm32-unknown-unknown -p controller-wasm
+      - run: npm run build
+        working-directory: apps/workbench
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/workbench
+      - run: npm run test:static
+        working-directory: apps/workbench

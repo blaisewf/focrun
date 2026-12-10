@@ -1,0 +1,387 @@
+{
+  "upstream": "https://github.com/vedderb/vesc_tool",
+  "revision": "6ef2e7a325dc322f9c39d25938be318b775e2861",
+  "license": "GPL-3.0-or-later",
+  "schemas": [
+    {
+      "path": "3.55/info.xml.qz",
+      "xml_bytes": 190326,
+      "xml_sha256": "295eccbf09ea654b305df4580d372a1dc612e3b03d2f69975864bc69bab6308d"
+    },
+    {
+      "path": "3.55/parameters_appconf.xml.qz",
+      "xml_bytes": 145354,
+      "xml_sha256": "d6706cb2838fb9662b623799deb9969ce0d2b76341beb0ef5da71d59540e5c96"
+    },
+    {
+      "path": "3.55/parameters_mcconf.xml.qz",
+      "xml_bytes": 222804,
+      "xml_sha256": "76881a972cc38f96bc918f3e9c74f69bea87ec1b6d241f2226f7129fb4942046"
+    },
+    {
+      "path": "3.56/info.xml.qz",
+      "xml_bytes": 190366,
+      "xml_sha256": "a589f6d62a298737e6c95c5d6094ce24468073abfc11e43641190454ea7c0331"
+    },
+    {
+      "path": "3.56/parameters_appconf.xml.qz",
+      "xml_bytes": 145354,
+      "xml_sha256": "d6706cb2838fb9662b623799deb9969ce0d2b76341beb0ef5da71d59540e5c96"
+    },
+    {
+      "path": "3.56/parameters_mcconf.xml.qz",
+      "xml_bytes": 222804,
+      "xml_sha256": "76881a972cc38f96bc918f3e9c74f69bea87ec1b6d241f2226f7129fb4942046"
+    },
+    {
+      "path": "3.57/info.xml.qz",
+      "xml_bytes": 190326,
+      "xml_sha256": "d77e97af758686d3505d45520022052ce48fc918c3a1c9782ff775837f7fe730"
+    },
+    {
+      "path": "3.57/parameters_appconf.xml.qz",
+      "xml_bytes": 145410,
+      "xml_sha256": "b71b80f42bbfc256034b9409f6cf2714f9b472cebfc4cf0777366202a40848b3"
+    },
+    {
+      "path": "3.57/parameters_mcconf.xml.qz",
+      "xml_bytes": 222804,
+      "xml_sha256": "76881a972cc38f96bc918f3e9c74f69bea87ec1b6d241f2226f7129fb4942046"
+    },
+    {
+      "path": "3.58/info.xml.qz",
+      "xml_bytes": 207445,
+      "xml_sha256": "1b6c4034bf96153c263f5b313c45609da92681f434deb78ebbb3d1373794545d"
+    },
+    {
+      "path": "3.58/parameters_appconf.xml.qz",
+      "xml_bytes": 147947,
+      "xml_sha256": "25e5f1b0ef75276f6d61ced0c2fe682b7ed74e1ba89eadcbf3e54ef458d2fb6c"
+    },
+    {
+      "path": "3.58/parameters_mcconf.xml.qz",
+      "xml_bytes": 222804,
+      "xml_sha256": "76881a972cc38f96bc918f3e9c74f69bea87ec1b6d241f2226f7129fb4942046"
+    },
+    {
+      "path": "3.59/info.xml.qz",
+      "xml_bytes": 207445,
+      "xml_sha256": "c61104b2332480280075ee25030ff666e993930cfed5776e0dc9467cd2e12056"
+    },
+    {
+      "path": "3.59/parameters_appconf.xml.qz",
+      "xml_bytes": 183515,
+      "xml_sha256": "ef6d534adf28d665bcfa047d357bad19c1328b71bb0f6b0d67c931553a8ece10"
+    },
+    {
+      "path": "3.59/parameters_mcconf.xml.qz",
+      "xml_bytes": 222804,
+      "xml_sha256": "76881a972cc38f96bc918f3e9c74f69bea87ec1b6d241f2226f7129fb4942046"
+    },
+    {
+      "path": "3.60/info.xml.qz",
+      "xml_bytes": 207445,
+      "xml_sha256": "31ecb8697b9654bc3dcd25c9863ff991bc9b75d9f84b3cf19025ac0bfd84d75d"
+    },
+    {
+      "path": "3.60/parameters_appconf.xml.qz",
+      "xml_bytes": 188587,
+      "xml_sha256": "0f1cb365416da0865decd93d834ae40fa524ef236215920e83229d5409aea73e"
+    },
+    {
+      "path": "3.60/parameters_mcconf.xml.qz",
+      "xml_bytes": 222806,
+      "xml_sha256": "0ee027273dc7d5b13cde52069db44a50cb17968c97dfd686504d6ea78daacb45"
+    },
+    {
+      "path": "3.61/info.xml.qz",
+      "xml_bytes": 207445,
+      "xml_sha256": "84c8133c4536578950c35cbdbfba4da25a2744ce3d8375e1a3800a2a00a49bfd"
+    },
+    {
+      "path": "3.61/parameters_appconf.xml.qz",
+      "xml_bytes": 194304,
+      "xml_sha256": "41ffb26447f6f12571954fe474697bd92ae42b8fa01a7ee6eb355ad15fe0bbf1"
+    },
+    {
+      "path": "3.61/parameters_mcconf.xml.qz",
+      "xml_bytes": 222806,
+      "xml_sha256": "0ee027273dc7d5b13cde52069db44a50cb17968c97dfd686504d6ea78daacb45"
+    },
+    {
+      "path": "3.62/info.xml.qz",
+      "xml_bytes": 207445,
+      "xml_sha256": "5bf9ba5e28b04ec4362fd77b66cc49844a416aac53a26c07103d02c0de7a266b"
+    },
+    {
+      "path": "3.62/parameters_appconf.xml.qz",
+      "xml_bytes": 222066,
+      "xml_sha256": "1c86c67ed5c6f09ac8f6b51922f6f440cd00c1196af2969b93e2505f6b314664"
+    },
+    {
+      "path": "3.62/parameters_mcconf.xml.qz",
+      "xml_bytes": 222806,
+      "xml_sha256": "0ee027273dc7d5b13cde52069db44a50cb17968c97dfd686504d6ea78daacb45"
+    },
+    {
+      "path": "3.63/info.xml.qz",
+      "xml_bytes": 207445,
+      "xml_sha256": "965865cb1fecf6f63c16e2697b73af096f1954c73790925218620eccfa33d2a5"
+    },
+    {
+      "path": "3.63/parameters_appconf.xml.qz",
+      "xml_bytes": 222066,
+      "xml_sha256": "1c86c67ed5c6f09ac8f6b51922f6f440cd00c1196af2969b93e2505f6b314664"
+    },
+    {
+      "path": "3.63/parameters_mcconf.xml.qz",
+      "xml_bytes": 224176,
+      "xml_sha256": "3c7f6d8cedc43b33b7e794d8eb3686669b2af0e7c207c8b4d445f7e7abdb4f3e"
+    },
+    {
+      "path": "3.64/info.xml.qz",
+      "xml_bytes": 207445,
+      "xml_sha256": "afe32d323a8ae382e9f686c408dd32bbf091e45b97bbacccaf3b334663bb5f45"
+    },
+    {
+      "path": "3.64/parameters_appconf.xml.qz",
+      "xml_bytes": 222066,
+      "xml_sha256": "1c86c67ed5c6f09ac8f6b51922f6f440cd00c1196af2969b93e2505f6b314664"
+    },
+    {
+      "path": "3.64/parameters_mcconf.xml.qz",
+      "xml_bytes": 224218,
+      "xml_sha256": "0a1d7f2c82100626b1c701dc9ecfa2ff0bdbec21d8114a57c87ce5000fbc42de"
+    },
+    {
+      "path": "3.65/info.xml.qz",
+      "xml_bytes": 207445,
+      "xml_sha256": "75546e44fe3f050881cdf97837b0f98bd287356e121f12fdd423a3328d6897a9"
+    },
+    {
+      "path": "3.65/parameters_appconf.xml.qz",
+      "xml_bytes": 222066,
+      "xml_sha256": "1c86c67ed5c6f09ac8f6b51922f6f440cd00c1196af2969b93e2505f6b314664"
+    },
+    {
+      "path": "3.65/parameters_mcconf.xml.qz",
+      "xml_bytes": 227019,
+      "xml_sha256": "6eac4e90bdd08c9dda5e0805fe5db203ef9ae0b30a572f7089c5ba64396f4ae4"
+    },
+    {
+      "path": "3.66/info.xml.qz",
+      "xml_bytes": 207445,
+      "xml_sha256": "986596cd03b691c8875ea67b1f3629157bfc350379ec7cd8581235a883c56efa"
+    },
+    {
+      "path": "3.66/parameters_appconf.xml.qz",
+      "xml_bytes": 222066,
+      "xml_sha256": "1c86c67ed5c6f09ac8f6b51922f6f440cd00c1196af2969b93e2505f6b314664"
+    },
+    {
+      "path": "3.66/parameters_mcconf.xml.qz",
+      "xml_bytes": 234010,
+      "xml_sha256": "aa40dd483fcf57ed4e6e61b920a032a077baed74b4f86937e728d2f4e8d7a023"
+    },
+    {
+      "path": "4.00/info.xml.qz",
+      "xml_bytes": 207445,
+      "xml_sha256": "10e6788f2b0441a62d684c0b553028c7c14c1b1b8cde618d117aecce0e9fbfd8"
+    },
+    {
+      "path": "4.00/parameters_appconf.xml.qz",
+      "xml_bytes": 224398,
+      "xml_sha256": "d5c57d74d084641547a2e89584ebc1303eda42ec39ff632d0227603f4b798035"
+    },
+    {
+      "path": "4.00/parameters_mcconf.xml.qz",
+      "xml_bytes": 247283,
+      "xml_sha256": "281e2dd749d6f45515d4999582bb55ac83c6310cb15fd16f1c4ee4982c89766b"
+    },
+    {
+      "path": "4.01/info.xml.qz",
+      "xml_bytes": 207445,
+      "xml_sha256": "7cba714167bd94950c0896a063e7e4920d7a7b6776b541c55948ccd46ce35aa6"
+    },
+    {
+      "path": "4.01/parameters_appconf.xml.qz",
+      "xml_bytes": 224590,
+      "xml_sha256": "037cf20effbf3722083ce235d3e89451b3a273e431ab6b476e088dc4c161325d"
+    },
+    {
+      "path": "4.01/parameters_mcconf.xml.qz",
+      "xml_bytes": 248434,
+      "xml_sha256": "48f392f3a5bda1fbc65997573e5f4e91ed5859ea27ff070b52b4c071cf22fd51"
+    },
+    {
+      "path": "4.02/info.xml.qz",
+      "xml_bytes": 207430,
+      "xml_sha256": "e4a1b4dc3a1b28ee4cf8c3c3260524b1d67d97574ba261e0f2f0aee4c4afe206"
+    },
+    {
+      "path": "4.02/parameters_appconf.xml.qz",
+      "xml_bytes": 239175,
+      "xml_sha256": "5cc8068f3b6495e796f703333aa659fc87b38da796875753e3b7437b71b7ee8e"
+    },
+    {
+      "path": "4.02/parameters_mcconf.xml.qz",
+      "xml_bytes": 248224,
+      "xml_sha256": "aa4982f8b26b6dfe98830dc1e4a190d4eb121cce357b963db5e5ca9150c38706"
+    },
+    {
+      "path": "5.00/info.xml.qz",
+      "xml_bytes": 208493,
+      "xml_sha256": "ac1f19262e243d4a79001235dc45d5a52296c29a42d4fc0fbd536e395e022487"
+    },
+    {
+      "path": "5.00/parameters_appconf.xml.qz",
+      "xml_bytes": 248995,
+      "xml_sha256": "08d110ea398614068695fc879129c23cc1c92978dfe2bb828203de0c7558256d"
+    },
+    {
+      "path": "5.00/parameters_mcconf.xml.qz",
+      "xml_bytes": 249855,
+      "xml_sha256": "8639a0016debe47f6d49faa9362c3c5eb55c4286b87fb5699298facae439d7cd"
+    },
+    {
+      "path": "5.01/info.xml.qz",
+      "xml_bytes": 208533,
+      "xml_sha256": "e95595d872db91a99f9e7df90c94f0f20eac4b9f6872b00bee498c720aa4a5ba"
+    },
+    {
+      "path": "5.01/parameters_appconf.xml.qz",
+      "xml_bytes": 248995,
+      "xml_sha256": "08d110ea398614068695fc879129c23cc1c92978dfe2bb828203de0c7558256d"
+    },
+    {
+      "path": "5.01/parameters_mcconf.xml.qz",
+      "xml_bytes": 249855,
+      "xml_sha256": "8639a0016debe47f6d49faa9362c3c5eb55c4286b87fb5699298facae439d7cd"
+    },
+    {
+      "path": "5.02/info.xml.qz",
+      "xml_bytes": 208493,
+      "xml_sha256": "86023e2583f48fe6d4e7082820c347cafeacf9e55995f7322f5c45e7f4749023"
+    },
+    {
+      "path": "5.02/parameters_appconf.xml.qz",
+      "xml_bytes": 275992,
+      "xml_sha256": "0ef24e154e11ed56fbdd9bc2abe1f2e62ba28f021176491226d109e7121b4511"
+    },
+    {
+      "path": "5.02/parameters_mcconf.xml.qz",
+      "xml_bytes": 275044,
+      "xml_sha256": "2e1601cf59f79100f314cb3be6098309ddb4288a65d848d0e25ecf08e0cf8c5c"
+    },
+    {
+      "path": "5.03/info.xml.qz",
+      "xml_bytes": 220648,
+      "xml_sha256": "fd0c051c4f54413ec5f0d17b38378213dae306c37b4242cd83be7fefd10a6902"
+    },
+    {
+      "path": "5.03/parameters_appconf.xml.qz",
+      "xml_bytes": 322741,
+      "xml_sha256": "a4c152ef334036a9feaf70bff4417bbb75a6c1b47229877aaedb800adbb308c2"
+    },
+    {
+      "path": "5.03/parameters_mcconf.xml.qz",
+      "xml_bytes": 320257,
+      "xml_sha256": "71d1c9d10b3fb8865fc43d204d9b5fa9c93abd4c4e35b7e313c4e1034223e8cc"
+    },
+    {
+      "path": "6.00/info.xml.qz",
+      "xml_bytes": 219585,
+      "xml_sha256": "b9a1fc3be2919516ed4d21380853b57c76aa1b26016bfb33566c4470f731ec9c"
+    },
+    {
+      "path": "6.00/parameters_appconf.xml.qz",
+      "xml_bytes": 367150,
+      "xml_sha256": "e26a03ff94d41ecb069ae461f418f882c5cb389a1d34e60d24a8eddf6e830611"
+    },
+    {
+      "path": "6.00/parameters_mcconf.xml.qz",
+      "xml_bytes": 357999,
+      "xml_sha256": "e4e724166244ea011195464eed67588684449842c01456e0ebb94398dc99c9b1"
+    },
+    {
+      "path": "6.02/info.xml.qz",
+      "xml_bytes": 219708,
+      "xml_sha256": "54a5121b28d5424de53b4a439aace79b3f140df1200b28ef604c5f7b41f4d13c"
+    },
+    {
+      "path": "6.02/parameters_appconf.xml.qz",
+      "xml_bytes": 367150,
+      "xml_sha256": "e26a03ff94d41ecb069ae461f418f882c5cb389a1d34e60d24a8eddf6e830611"
+    },
+    {
+      "path": "6.02/parameters_mcconf.xml.qz",
+      "xml_bytes": 357999,
+      "xml_sha256": "bb4e7b4a23430c17ce3be2e6069ac9e1e8bfcbdc5940061fb7ca974c6d7b1582"
+    },
+    {
+      "path": "6.05/info.xml.qz",
+      "xml_bytes": 225141,
+      "xml_sha256": "94524b8432ad179dad8a052462018c5ffe0872b6f9334ca07f93b0b706ac57ac"
+    },
+    {
+      "path": "6.05/parameters_appconf.xml.qz",
+      "xml_bytes": 262613,
+      "xml_sha256": "1f884fefec26be0d530b4de0301ec2b8fba609e22474c84ab0cfd85382c4f2c9"
+    },
+    {
+      "path": "6.05/parameters_mcconf.xml.qz",
+      "xml_bytes": 378614,
+      "xml_sha256": "7e218111565c3904451f07fd82fffd654bb226210dd4188f07eded5a5fa43b9b"
+    },
+    {
+      "path": "6.06/info.xml.qz",
+      "xml_bytes": 225140,
+      "xml_sha256": "0894e85712bbfc829b9d19b6dd57226c56454690dae9222a6b30a54467b05c35"
+    },
+    {
+      "path": "6.06/parameters_appconf.xml.qz",
+      "xml_bytes": 262604,
+      "xml_sha256": "b9dcb416f79cbea9cb044134bd2e4206e0974ef40da74a20534f81cc3464472f"
+    },
+    {
+      "path": "6.06/parameters_mcconf.xml.qz",
+      "xml_bytes": 391032,
+      "xml_sha256": "4a0a001907a74f3d88054dded49c5ec7cdcdfa11f7da3d0b0fad52196fbd1216"
+    },
+    {
+      "path": "7.00/info.xml.qz",
+      "xml_bytes": 227964,
+      "xml_sha256": "9f6f5f1d4f91b9e55fc9159876c58c2c32667b24516a049c57faff4f58481504"
+    },
+    {
+      "path": "7.00/parameters_appconf.xml.qz",
+      "xml_bytes": 267394,
+      "xml_sha256": "4d294b381536d5d4b57711c33cbf2f764915252ba21b313e0b6d413ed50e8589"
+    },
+    {
+      "path": "7.00/parameters_mcconf.xml.qz",
+      "xml_bytes": 399179,
+      "xml_sha256": "c6ac3e653f489eed693597ab2d0c6b8d7648c26ebc493fb59ef7c755e5e9be98"
+    },
+    {
+      "path": "8.00/info.xml.qz",
+      "xml_bytes": 179035,
+      "xml_sha256": "5dcf23cb036fa33e4f99056bb2b1a35abb6064e095a85cae7685f5060e23c328"
+    },
+    {
+      "path": "8.00/parameters_appconf.xml.qz",
+      "xml_bytes": 278495,
+      "xml_sha256": "14d39bd79563f52f3349d7e104c8fcbd74ea25dd0097bbb91f5a1718f7c4ec0d"
+    },
+    {
+      "path": "8.00/parameters_mcconf.xml.qz",
+      "xml_bytes": 405147,
+      "xml_sha256": "bfd0cc65855b91875ed2af2d2efab45a4c974f2be787c416ce88ee011f6cb212"
+    },
+    {
+      "path": "fw.xml.qz",
+      "xml_bytes": 5016,
+      "xml_sha256": "5fecfc73b2b34309704d58b7a3ac408f5bc38a9c706780fd00fe8f9ac6c30e90"
+    }
+  ]
+}
