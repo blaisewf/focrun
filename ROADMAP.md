@@ -70,7 +70,8 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Port SD uploads, folder creation and deletion to the simulated controller. Match the pinned Qt Tool and Express command layouts, check each upload acknowledgement, and verify file contents by reading them back.
 - [ ] Qualify SD uploads, overwrite, recursive deletion, cancellation and recovery on hardware. Expose compatible CLI write workflows after qualification.
 - [x] Scrub and play timestamped logs against the original sample rows. Scrub untimed logs by row. Compare cursor selection with the upstream first-sample-at-or-after rule.
-- [ ] Record all upstream log channels and controller-initiated logger streams. Port the saved ride tracks, map display, playback range controls, and remaining analysis tools.
+- [x] Restrict log charts, playback and scrubbing to a time or sample range. Select the original rows before downsampling and allow resetting the full log.
+- [ ] Record all upstream log channels and controller-initiated logger streams. Port saved ride tracks, map display, and remaining analysis tools.
 - [x] Implement Classic CAN fragmentation and the Linux SocketCAN read adapter.
 - [x] Scan for CAN nodes from a connected gateway and switch the active configuration read target. Verify direct and forwarded targets in the simulator.
 - [ ] Qualify CAN discovery and routing on physical devices. Port direct CAN discovery, capture, DBC decoding, traces and import/export.
@@ -95,10 +96,12 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Back up stored LispBM programs in the workbench and CLI. Keep the original program and imported bytes, verify chunk lengths and offsets, and compare the size probe, short program and empty slot against pinned firmware buffer fixtures.
 - [ ] Qualify LispBM backup reads on representative hardware. Preserve source upload, bytecode compilation, REPL and streaming behavior.
 - [x] Evaluate and build from existing QML descriptors through an isolated Qt Quick process. Verify the pinned 25-descriptor corpus.
-- [ ] Qualify QML application execution, device UI round-trips, mobile/WebAssembly hosts and host-specific module capabilities.
+- [x] Read and export advertised hardware and application QML slots in the workbench and CLI. Verify the slot IDs, size and offset fields, and compressed source decoding with pinned firmware buffers and both simulator slots.
+- [ ] Qualify physical QML reads and uploads, application execution, mobile/WebAssembly hosts and host-specific module capabilities.
 - [x] Build local packages from QML descriptors and inspect/extract package contents without network access.
 - [ ] Port on-device package installation, catalogs, display tooling and templates.
-- [ ] Add stable CLI output for automation and supported transports without requiring the GUI.
+- [x] Add optional JSON firmware identity output for TCP, UDP and Linux SocketCAN. Verify the TCP and UDP output on the simulator, including forwarded legacy replies with absent capability fields.
+- [ ] Document machine-readable output and exit behavior for remaining CLI workflows and port additional host transports.
 - [x] Export offline XML configuration comparisons as JSON, including changes to fields outside the schema.
 - [x] List device SD directories and download files in CLI mode. Verify pagination, length and offsets against the virtual controller.
 - [x] Scan CAN from an attached TCP gateway and emit decoded control input diagnostics as JSON.

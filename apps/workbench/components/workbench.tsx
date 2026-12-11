@@ -17,6 +17,7 @@ import { TelemetryPanel } from "@/components/telemetry-panel";
 import { DiagnosticsPanel } from "@/components/diagnostics-panel";
 import { LogPanel } from "@/components/log-panel";
 import { DeviceFilesPanel } from "@/components/device-files-panel";
+import { DeviceQmlPanel } from "@/components/device-qml-panel";
 import { CanBusPanel } from "@/components/can-bus-panel";
 import { PackagePanel } from "@/components/package-panel";
 import { LispPanel } from "@/components/lisp-panel";
@@ -805,7 +806,11 @@ export function Workbench() {
             onAnalyze={file => { setDeviceLog(file); setView("logs"); }} />
           : view === "lisp" ? <LispPanel key={"lisp-" + connectionGeneration} worker={client.current} source={liveSource}
             supported={!connectedIdentity || connectedIdentity.major >= 6} createReader={createFileReader} />
-          : view === "packages" ? <PackagePanel worker={client.current} /> : <>
+          : view === "packages" ? <div className="space-y-5">
+            <PackagePanel worker={client.current} />
+            <DeviceQmlPanel key={connectionGeneration} worker={client.current} source={liveSource}
+              modes={connectedIdentity ? connectedIdentity.qml_modes : [1, 2]} createReader={createFileReader} />
+          </div> : <>
         <div className="mb-5">
           <WorkspaceHeading title="Configuration" description="Edit settings, compare your draft with its starting values and verify changes in the simulator." actionsClassName="ml-auto">
             <DraftToolsPopover>{close => <div className="grid gap-1">

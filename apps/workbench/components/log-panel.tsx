@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LogPlayback } from "@/components/log-playback";
 import { ControlHelp, DescribedButton } from "@/components/control-help";
 import { readRecording, savedRecordings, type LogRecording } from "@/lib/recordings";
-import type { LogPoint, LogSummary, WorkspaceWorker } from "@/lib/workspace";
+import type { LogRange, LogSeries, LogSummary, WorkspaceWorker } from "@/lib/workspace";
 
 export function LogPanel({ worker, pendingFile, onConsume }: {
   worker: WorkspaceWorker | null;
@@ -19,7 +19,7 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
   const loadGeneration = useRef(0);
   const [file, setFile] = useState<{ name: string; generation: number; summary: LogSummary } | null>(null);
   const [field, setField] = useState("");
-  const [{ points: series, latest }, setSeries] = useState<{ points: LogPoint[]; latest: number | null }>({ points: [], latest: null });
+  const [{ points: series, latest, range }, setSeries] = useState<LogSeries & { range: LogRange | null }>({ points: [], latest: null, range: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [recordings, setRecordings] = useState<LogRecording[]>([]);
@@ -57,7 +57,7 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
       if (loadGeneration.current !== generation) return;
       setFile({ name: input.name, generation, summary });
       setField(key);
-      setSeries(series);
+      setSeries({ ...series, range: null });
     } catch (error) {
       if (loadGeneration.current === generation) setError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -71,15 +71,22 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
     onConsume();
   }, [load, onConsume, pendingFile, worker]);
 
-  async function choose(key: string) {
+  async function choose(key: string, window: LogRange | null = range) {
     if (!worker) return;
+    const generation = loadGeneration.current;
     setBusy(true);
+    setError("");
     try {
-      setSeries(await worker.call("logSeries", { key, points: 2400 }));
+      const request = { key, points: 2400 };
+      const bounded = window && await worker.call("logWindow", { ...request, ...window });
+      if (window && !bounded) throw new Error("No recorded samples fall inside that range.");
+      const next = bounded ?? await worker.call("logSeries", request);
+      if (loadGeneration.current !== generation) return;
+      setSeries({ points: next.points, latest: next.latest, range: bounded ? { start: bounded.start, end: bounded.end } : null });
       setField(key);
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
-    } finally { setBusy(false); }
+      if (loadGeneration.current === generation) setError(error instanceof Error ? error.message : String(error));
+    } finally { if (loadGeneration.current === generation) setBusy(false); }
   }
 
   async function openRecording(recording: LogRecording, download: boolean) {
@@ -142,9 +149,10 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
             </div>
           </div>
           <div className="p-3 sm:p-4">
-            {worker && column && series.length ? (
+            {worker && column && file.summary.samples > 0 ? (
               <LogPlayback key={file.generation} worker={worker} column={column} points={series} latest={latest}
-                samples={file.summary.samples} duration={file.summary.duration_seconds} busy={busy} />
+                samples={file.summary.samples} duration={file.summary.duration_seconds} busy={busy}
+                range={range} onRange={next => void choose(field, next)} />
             ) : <p className="p-3 text-sm text-muted-foreground">No numeric values in this series.</p>}
           </div>
         </div>

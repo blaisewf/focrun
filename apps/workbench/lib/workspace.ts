@@ -2,6 +2,7 @@ export type ConfigKind = "motor" | "application" | "custom";
 export type ConfigCommand = "firmware_version" | "can_scan" | "motor_config" | "application_config" | "motor_telemetry" | "setup_telemetry"
   | { diagnostics: DiagnosticKind }
   | { lisp_code: { length: number; offset: number } }
+  | { device_qml: { slot: QmlSlot; length: number; offset: number } }
   | { custom_schema: { index: number; length: number; offset: number } }
   | { custom_config: { index: number; defaults: boolean } }
   | { file_list: { path: string; after: string } }
@@ -128,9 +129,11 @@ export type DiagnosticSnapshot =
   | { kind: "ppm"; values: { level: number; pulse_ms: number } }
   | { kind: "adc"; values: { level_1: number; voltage_1_v: number; level_2: number; voltage_2_v: number } }
   | { kind: "nunchuk"; values: { level: number } };
-export type Identity = { major: number; minor: number; hardware_name: string; hardware_type: number | null; uuid: number[] | null; custom_configs: number | null };
+export type Identity = { major: number; minor: number; hardware_name: string; hardware_type: number | null; uuid: number[] | null; custom_configs: number | null; qml_modes: [number, number] | null };
 export type DeviceFileEntry = { name: string; directory: boolean; size: number };
-export type DeviceFileRequest = { type: "directory"; path: string } | { type: "download"; path: string; size: number } | { type: "lisp" };
+export type QmlSlot = "hardware" | "application";
+export type DeviceCodeRequest = { type: "lisp" } | { type: "qml"; slot: QmlSlot };
+export type DeviceFileRequest = { type: "directory"; path: string } | { type: "download"; path: string; size: number } | DeviceCodeRequest;
 export type LispPreview = { source: string; imports: string[] };
 
 export type FirmwareFormat = "bin" | "hex" | "staged";
@@ -153,6 +156,8 @@ export type LogSummary = {
 };
 export type LogCursor = { index: number; elapsed: number; value: number | null };
 export type LogPoint = { elapsed: number; value: number };
+export type LogRange = { start: number; end: number };
+export type LogSeries = { points: LogPoint[]; latest: number | null };
 
 export type FirmwareSimulation = { verified_bytes: number; staging_bytes: number; chunk_requests: number };
 export type PackageSummary = {
@@ -212,8 +217,10 @@ type Operation = {
   pushDeviceFiles: [{ id: number; reply: Uint8Array }, DeviceFileEntry[] | Uint8Array];
   closeDeviceFiles: [{ id: number }, undefined];
   lispPreview: [{ bytes: Uint8Array }, LispPreview | null];
+  qmlSource: [{ bytes: Uint8Array }, string];
   openLog: [{ input: Uint8Array }, LogSummary];
-  logSeries: [{ key: string; points: number }, { points: LogPoint[]; latest: number | null }];
+  logSeries: [{ key: string; points: number }, LogSeries];
+  logWindow: [{ key: string; points: number } & LogRange, (LogSeries & LogRange) | null];
   logSample: [{ key: string; position: number }, LogCursor | null];
   closeLog: [undefined, undefined];
 

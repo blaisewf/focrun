@@ -448,6 +448,16 @@ impl LogFile {
     pub fn sample_json(&self, key: &str, position: f64) -> Result<String, String> {
         json(&self.0.sample_at(key, position).map_err(message)?)
     }
+
+    pub fn window_json(
+        &self,
+        key: &str,
+        points: usize,
+        start: f64,
+        end: f64,
+    ) -> Result<String, String> {
+        json(&self.0.window(key, points, start, end).map_err(message)?)
+    }
 }
 
 #[wasm_bindgen]
@@ -521,13 +531,18 @@ impl CustomSchemaReceiver {
 
 #[wasm_bindgen]
 #[derive(Default)]
-pub struct DeviceLisp(controller_core::lisp::LispCodeRead);
+pub struct DeviceCode(controller_core::device_code::CodeRead);
 
 #[wasm_bindgen]
-impl DeviceLisp {
+impl DeviceCode {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn qml(slot_json: &str) -> Result<DeviceCode, String> {
+        let slot = serde_json::from_str(slot_json).map_err(message)?;
+        Ok(Self(controller_core::device_code::CodeRead::qml(slot)))
     }
 
     pub fn next_request(&self) -> Result<String, String> {
@@ -537,6 +552,11 @@ impl DeviceLisp {
     pub fn accept(&mut self, reply: &[u8]) -> Result<Vec<u8>, String> {
         Ok(self.0.accept(reply).map_err(message)?.to_vec())
     }
+}
+
+#[wasm_bindgen]
+pub fn qml_source(bytes: &[u8]) -> Result<String, String> {
+    controller_core::device_code::decode_qml_source(bytes).map_err(message)
 }
 
 #[wasm_bindgen]

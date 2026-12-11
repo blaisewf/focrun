@@ -1,4 +1,4 @@
-import init, { CustomSchemaReceiver, DeviceDirectory, DeviceFile, DeviceLisp, LogFile, PackageFile, Simulator, Workspace, WireExchange, calculate_setup, can_scan_json, diagnostics_json, firmware_json, lisp_source_json, telemetry_json, inspect_firmware, stage_firmware, simulate_firmware } from "./wasm/controller_wasm.js";
+import init, { CustomSchemaReceiver, DeviceCode, DeviceDirectory, DeviceFile, LogFile, PackageFile, Simulator, Workspace, WireExchange, calculate_setup, can_scan_json, diagnostics_json, firmware_json, lisp_source_json, qml_source, telemetry_json, inspect_firmware, stage_firmware, simulate_firmware } from "./wasm/controller_wasm.js";
 
 let wasm;
 const asset = path => new URL(path, import.meta.url);
@@ -194,6 +194,8 @@ export function createWorkspaceRuntime() {
       }
       case "logSeries":
         return JSON.parse(logFile.series_json(params.key, params.points));
+      case "logWindow":
+        return JSON.parse(logFile.window_json(params.key, params.points, params.start, params.end));
       case "logSample":
         return JSON.parse(logFile.sample_json(params.key, params.position));
       case "closeLog":
@@ -218,7 +220,8 @@ export function createWorkspaceRuntime() {
       case "startDeviceFiles": {
         const { type, path, size } = params;
         const task = type === "directory" ? new DeviceDirectory(path)
-          : type === "lisp" ? new DeviceLisp() : new DeviceFile(path, size);
+          : type === "lisp" ? new DeviceCode()
+          : type === "qml" ? DeviceCode.qml(JSON.stringify(params.slot)) : new DeviceFile(path, size);
         const id = nextFileOperation++;
         fileOperations.set(id, { task, type });
         return id;
@@ -240,6 +243,8 @@ export function createWorkspaceRuntime() {
         return;
       case "lispPreview":
         return JSON.parse(lisp_source_json(params.bytes));
+      case "qmlSource":
+        return qml_source(params.bytes);
       case "telemetry":
         return JSON.parse(telemetry_json(params.payload));
       case "dashboardTelemetry": {

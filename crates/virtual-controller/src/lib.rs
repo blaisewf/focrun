@@ -18,10 +18,12 @@ use controller_core::config::{
 use controller_core::custom_config::{
     CHUNK_BYTES, CUSTOM_CONFIG, CUSTOM_CONFIG_DEFAULT, CUSTOM_CONFIG_XML,
 };
+use controller_core::device_code::{QmlSlot, READ_LISP, READ_QML_APP, READ_QML_HW};
 use controller_core::device_files::{FILE_LIST, FILE_MKDIR, FILE_READ, FILE_REMOVE, FILE_WRITE};
 use controller_core::diagnostics::DiagnosticKind;
 use controller_core::frame::{self, Decoder};
-use controller_core::lisp::{LispImport, LispSource, READ_CODE};
+use controller_core::lisp::{LispImport, LispSource};
+use controller_core::package::pack_device_qml;
 use controller_core::read_command::ReadCommand;
 use controller_core::setup::MotorMeasurements;
 use device_files::SimDeviceFiles;
@@ -56,6 +58,8 @@ struct Target {
     custom: Option<CustomConfig>,
     device_files: Option<SimDeviceFiles>,
     lisp_code: Option<Vec<u8>>,
+    qml_hw: Option<Vec<u8>>,
+    qml_app: Option<Vec<u8>>,
     input_sweep: telemetry::InputSweep,
     motor_model: Option<MotorMeasurements>,
 }
@@ -71,6 +75,8 @@ impl Target {
             custom: None,
             device_files: None,
             lisp_code: None,
+            qml_hw: None,
+            qml_app: None,
             input_sweep: telemetry::InputSweep::default(),
             motor_model: None,
         })
@@ -168,6 +174,8 @@ impl VirtualController {
             }
             .to_bytes()?,
         );
+        controller.local.qml_hw = Some(device_qml_fixture("Virtual hardware panel", false)?);
+        controller.local.qml_app = Some(device_qml_fixture("Virtual application panel", true)?);
         remote.motor_model = Some(MotorMeasurements {
             resistance_mohm: 22.8,
             inductance_uh: 41.6,
@@ -244,12 +252,8 @@ impl VirtualController {
                 {
                     transmit(&reply);
                 }
-            } else if command == READ_CODE {
-                if let Some(reply) = target
-                    .lisp_code
-                    .as_deref()
-                    .and_then(|code| lisp_reply(code, body))
-                {
+            } else if matches!(command, READ_LISP | READ_QML_HW | READ_QML_APP) {
+                if let Some(reply) = code_reply(target, command, body) {
                     transmit(&reply);
                 }
             } else if matches!(
@@ -320,15 +324,51 @@ impl VirtualController {
     }
 }
 
-fn lisp_reply(code: &[u8], request: &[u8]) -> Option<Vec<u8>> {
+fn device_qml_fixture(title: &str, fullscreen: bool) -> Result<Vec<u8>, ProfileError> {
+    let mut source =
+        format!("import QtQuick\nItem {{ property string panelTitle: \"{title}\" }}\n");
+    // Keep the compressed fixture large enough to exercise several wire chunks.
+    for seed in 0u32..220 {
+        use std::fmt::Write as _;
+        writeln!(source, "// {:08x}", seed.wrapping_mul(2654435761)).unwrap();
+    }
+    // Firmware excludes the flash envelope from read replies.
+    Ok(pack_device_qml(&source, fullscreen)?[8..].to_vec())
+}
+
+fn code_reply(target: &Target, command: u8, request: &[u8]) -> Option<Vec<u8>> {
     let &[a, b, c, d, e, f, g, h] = <&[u8; 8]>::try_from(request).ok()?;
     let length = u32::from_be_bytes([a, b, c, d]);
     let offset = u32::from_be_bytes([e, f, g, h]);
-    if !(ReadCommand::LispCode { length, offset }).is_valid() {
+    let (read, code) = match command {
+        READ_LISP => (
+            ReadCommand::LispCode { length, offset },
+            target.lisp_code.as_deref(),
+        ),
+        READ_QML_HW => (
+            ReadCommand::DeviceQml {
+                slot: QmlSlot::Hardware,
+                length,
+                offset,
+            },
+            target.qml_hw.as_deref(),
+        ),
+        READ_QML_APP => (
+            ReadCommand::DeviceQml {
+                slot: QmlSlot::Application,
+                length,
+                offset,
+            },
+            target.qml_app.as_deref(),
+        ),
+        _ => return None,
+    };
+    if !read.is_valid() {
         return None;
     }
+    let code = code?;
     let chunk = code.get(offset as usize..(offset + length) as usize)?;
-    let mut reply = vec![READ_CODE];
+    let mut reply = vec![command];
     reply.extend((code.len() as u32).to_be_bytes());
     reply.extend(offset.to_be_bytes());
     reply.extend(chunk);

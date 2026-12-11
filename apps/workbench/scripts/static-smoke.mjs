@@ -478,6 +478,14 @@ try {
   await page.getByRole("button", { name: "Pause playback", exact: true }).waitFor();
   await page.getByRole("button", { name: "Play log", exact: true }).waitFor();
   await loggedSample.getByText("52.8 V", { exact: true }).waitFor();
+  await page.getByText("Playback range", { exact: true }).click();
+  await page.getByLabel("Start time (s)").fill("1");
+  await page.getByRole("button", { name: "Apply range", exact: true }).click();
+  const scrubber = page.getByRole("slider", { name: "Log position" });
+  await scrubber.and(page.locator('[min="1"][max="1"]')).waitFor();
+  await loggedSample.getByText("52.8 V", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Show full log", exact: true }).click();
+  await scrubber.and(page.locator('[min="0"][max="1"]')).waitFor();
 
   await navigateView(page, "Packages");
   const fieldLength = Buffer.from([0, 0, 0, 9]);
@@ -488,6 +496,16 @@ try {
     name: "local.vescpkg", mimeType: "application/octet-stream", buffer: Buffer.concat([size, deflateSync(rawPackage)]),
   });
   await page.getByRole("heading", { name: "Local App" }).waitFor();
+  await page.getByLabel("QML slot").selectOption("application");
+  await page.getByText(/interface in fullscreen mode/).waitFor();
+  await page.getByRole("button", { name: "Read QML source" }).click();
+  const qmlSource = page.getByLabel("Device QML source");
+  await qmlSource.filter({ hasText: "Virtual application panel" }).waitFor();
+  const [qmlDownload] = await Promise.all([
+    page.waitForEvent("download"), page.getByRole("button", { name: "Download QML source" }).click(),
+  ]);
+  assert.equal(qmlDownload.suggestedFilename(), "controller-application.qml");
+  assert.match(await readFile(await qmlDownload.path(), "utf8"), /import QtQuick\nItem .*Virtual application panel/);
 
   await navigateView(page, "Device files");
   await page.getByRole("button", { name: "Read SD card" }).click();

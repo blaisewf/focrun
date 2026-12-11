@@ -1,4 +1,4 @@
-import type { ConfigCommand, DeviceFileEntry, DeviceFileRequest, SimulatedFileMutation, WorkspaceWorker } from "@/lib/workspace";
+import type { ConfigCommand, DeviceCodeRequest, DeviceFileEntry, DeviceFileRequest, SimulatedFileMutation, WorkspaceWorker } from "@/lib/workspace";
 
 export type DeviceRead = (command: ConfigCommand) => Promise<Uint8Array>;
 export type SimulatedDeviceWrite = (mutation: SimulatedFileMutation) => Promise<void>;
@@ -53,12 +53,12 @@ export async function downloadDeviceFile(
   return bytes;
 }
 
-export async function downloadLisp(worker: WorkspaceWorker, read: DeviceRead, signal: AbortSignal,
+export async function downloadCode(worker: WorkspaceWorker, read: DeviceRead, request: DeviceCodeRequest, signal: AbortSignal,
   onProgress: (completed: number) => void) {
   const chunks: BlobPart[] = [];
   let completed = 0;
-  for await (const response of readReplies(worker, read, { type: "lisp" }, signal)) {
-    if (Array.isArray(response)) throw new Error("The controller did not return LispBM bytes");
+  for await (const response of readReplies(worker, read, request, signal)) {
+    if (Array.isArray(response)) throw new Error("The controller did not return stored code bytes");
     if (response.byteLength === 0) continue;
     chunks.push(new Uint8Array(response));
     completed += response.byteLength;

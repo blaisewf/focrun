@@ -89,3 +89,32 @@ fn playback_handles_midnight_and_untimed_logs() {
     let empty = Log::from_csv("ms_today;erpm\n").unwrap();
     assert_eq!(empty.sample_at("erpm", 0.), Ok(None));
 }
+
+#[test]
+fn windows_downsample_only_original_rows_inside_the_bounds() {
+    use controller_core::log::LogError;
+
+    let log =
+        Log::from_csv("t:Time:s:3:0:1;cur:Current:A:2:1:0\n0;8\n0.1;2\n0.4;10\n0.6;5\n0.8;11\n")
+            .unwrap();
+    let window = log.window("cur", 8, 0.2, 0.7).unwrap().unwrap();
+    assert_eq!((window.start, window.end), (0.4, 0.6));
+    assert_eq!(window.latest, Some(-3.));
+    assert_eq!(
+        window
+            .points
+            .iter()
+            .map(|point| point.value)
+            .collect::<Vec<_>>(),
+        [2., -3.]
+    );
+    assert_eq!(log.window("cur", 2, 0.11, 0.39), Ok(None));
+    assert_eq!(log.window("cur", 2, 1., 0.), Err(LogError::InvalidRange));
+
+    let untimed = Log::from_csv("v:Voltage:V:2:0:0;i:Current:A:2:0:0\n50;1\n51;2\n52;3\n").unwrap();
+    assert_eq!(
+        untimed.window("i", 8, 1., 1.).unwrap().unwrap().latest,
+        Some(2.)
+    );
+    assert_eq!(untimed.window("i", 8, -3., -1.), Ok(None));
+}

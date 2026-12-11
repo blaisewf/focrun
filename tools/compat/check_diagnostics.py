@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Read diagnostics and LispBM code against replies encoded by pinned firmware."""
+"""Read diagnostics and stored code against replies encoded by pinned firmware."""
 
 import argparse
 import binascii
@@ -49,20 +49,24 @@ def exchange(cli, kind, expected_request, reply):
 def exchange_lisp(cli, output, replies):
     requests = ["00", "820000000000000000", "820000000500000000"]
     identity = b"\x00\x06\x00ORACLE\x00"
+    return exchange_code(cli, "read-lisp", [output], identity, requests, replies)
+
+
+def exchange_code(cli, command, arguments, identity, requests, replies):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
         listener.settimeout(4)
         address = f"127.0.0.1:{listener.getsockname()[1]}"
         with ThreadPoolExecutor(max_workers=1) as pool:
-            result = pool.submit(subprocess.run, [cli, "read-lisp", address, output, "--can", "7"],
+            result = pool.submit(subprocess.run, [cli, command, address, *arguments, "--can", "7"],
                                  capture_output=True, text=True, timeout=8)
             for request, reply in zip(requests[:len(replies) + 1], [identity, *replies], strict=True):
                 link, _ = listener.accept()
                 with link, link.makefile("rb") as stream:
                     link.settimeout(2)
                     expected = packet(bytes([34, 7]) + bytes.fromhex(request))
-                    assert stream.read(len(expected)) == expected, "LispBM request mismatch"
+                    assert stream.read(len(expected)) == expected, f"{command} request mismatch"
                     frame = packet(reply)
                     link.sendall(frame[:5])
                     link.sendall(frame[5:])
@@ -107,20 +111,30 @@ def compare(upstream, work):
         ("adc", "20", {"level_1": 0.125, "voltage_1_v": 1.375, "level_2": 0.5, "voltage_2_v": 2.25}),
         ("nunchuk", "21", {"level": -0.5625}),
     ]
-    for (kind, request, checks), reply in zip(cases, replies[:-3], strict=True):
+    for (kind, request, checks), reply in zip(cases, replies[:-7], strict=True):
         values = exchange(cli, kind, request, reply)
         actual = {field: values[field] for field in checks}
         assert actual == checks, (kind, actual, checks)
     print(f"{len(cases)} diagnostics replies matched the pinned firmware buffer format")
     output = work / "short-program.lbm"
-    result = exchange_lisp(cli, output, replies[-3:-1])
+    result = exchange_lisp(cli, output, replies[-7:-5])
     assert result.returncode == 0, result.stderr
     assert output.read_bytes() == b"\x00\xff\x02\x03\x80"
     output = work / "empty-program.lbm"
-    result = exchange_lisp(cli, output, replies[-1:])
+    result = exchange_lisp(cli, output, replies[-5:-4])
     assert result.returncode != 0 and "no stored LispBM" in result.stderr
     assert not output.exists()
     print("LispBM probe, short binary program and empty slot matched the pinned firmware buffer format")
+    identity = b"\x00\x06\x00ORACLE\x00abcdefghijkl\x00\x00\x00\x00\x00\x01\x02"
+    for index, slot in enumerate(("hardware", "application")):
+        command = f"{117 + index:02x}"
+        output = work / f"{slot}.qml"
+        requests = ["00", command + "0000000000000000", command + "0000002300000000"]
+        result = exchange_code(cli, "read-qml", [slot, output], identity, requests,
+                               replies[len(cases) + 3 + index * 2:len(cases) + 5 + index * 2])
+        assert result.returncode == 0, result.stderr
+        assert output.read_bytes() == b"import QtQuick\nItem {}\n"
+    print("Both QML slots matched the pinned firmware buffer format")
 
 
 def main():

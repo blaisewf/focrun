@@ -56,12 +56,14 @@ In another terminal, try a firmware read, a diagnostic snapshot, or a file downl
 
 ```sh
 cargo run --locked -p controller-cli -- firmware-version 127.0.0.1:65102
+cargo run --locked -p controller-cli -- firmware-version 127.0.0.1:65102 --can 7 --json
 cargo run --locked -p controller-cli -- can-scan 127.0.0.1:65102
 cargo run --locked -p controller-cli -- telemetry 127.0.0.1:65102 --can 7
 cargo run --locked -p controller-cli -- diagnostics 127.0.0.1:65102 adc --can 7
 cargo run --locked -p controller-cli -- sd-list 127.0.0.1:65102 /logs
 cargo run --locked -p controller-cli -- sd-download 127.0.0.1:65102 /logs/session.csv session.csv
 cargo run --locked -p controller-cli -- read-lisp 127.0.0.1:65102 controller-program.lbm
+cargo run --locked -p controller-cli -- read-qml 127.0.0.1:65102 application controller-application.qml
 ```
 
 The CLI also supports XML configuration export and comparison, offline battery and drivetrain calculators, staged firmware packing, simulated updates, and LispBM and QML package tools. Run `cargo run --locked -p controller-cli -- --help` for the full command list.

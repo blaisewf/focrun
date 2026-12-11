@@ -113,5 +113,21 @@ int main(void) {
     buffer_append_int32(reply, 0, &at);
     buffer_append_int32(reply, 0, &at);
     emit(reply, at);
+
+    // Both QML readers return the Qt-compressed body without a flash header.
+    const uint8_t qml[] = {
+        0x00, 0x00, 0x00, 0x17, 0x78, 0x9c, 0xcb, 0xcc, 0x2d, 0xc8, 0x2f, 0x2a,
+        0x51, 0x08, 0x2c, 0x09, 0x2c, 0xcd, 0x4c, 0xce, 0xe6, 0xf2, 0x2c, 0x49,
+        0xcd, 0x55, 0xa8, 0xae, 0xe5, 0x02, 0x00, 0x68, 0x56, 0x08, 0x39
+    };
+    for (uint8_t command = 117; command <= 118; ++command) {
+        reply[0] = command;
+        at = 1;
+        buffer_append_int32(reply, sizeof(qml), &at);
+        buffer_append_int32(reply, 0, &at);
+        emit(reply, at);
+        memcpy(reply + at, qml, sizeof(qml));
+        emit(reply, at + sizeof(qml));
+    }
     return 0;
 }

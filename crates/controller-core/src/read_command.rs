@@ -2,6 +2,7 @@
 
 use crate::config::ConfigKind;
 use crate::custom_config::{CUSTOM_CONFIG, CUSTOM_CONFIG_DEFAULT, CUSTOM_CONFIG_XML};
+use crate::device_code::{QmlSlot, READ_CHUNK, READ_LISP};
 use crate::device_files::{valid_marker, valid_path, FILE_LIST, FILE_READ};
 use crate::diagnostics::DiagnosticKind;
 use crate::version::FORWARD_CAN_COMMAND;
@@ -18,11 +19,32 @@ pub enum ReadCommand {
     ApplicationDefaults,
     SetupTelemetry,
     Diagnostics(DiagnosticKind),
-    LispCode { length: u32, offset: u32 },
-    CustomSchema { index: u8, length: u32, offset: u32 },
-    CustomConfig { index: u8, defaults: bool },
-    FileList { path: String, after: String },
-    FileRead { path: String, offset: u32 },
+    LispCode {
+        length: u32,
+        offset: u32,
+    },
+    DeviceQml {
+        slot: QmlSlot,
+        length: u32,
+        offset: u32,
+    },
+    CustomSchema {
+        index: u8,
+        length: u32,
+        offset: u32,
+    },
+    CustomConfig {
+        index: u8,
+        defaults: bool,
+    },
+    FileList {
+        path: String,
+        after: String,
+    },
+    FileRead {
+        path: String,
+        offset: u32,
+    },
 }
 
 impl ReadCommand {
@@ -47,7 +69,8 @@ impl ReadCommand {
             Self::ApplicationDefaults => 18,
             Self::SetupTelemetry => crate::telemetry::SETUP_VALUES,
             Self::Diagnostics(kind) => kind.id(),
-            Self::LispCode { .. } => crate::lisp::READ_CODE,
+            Self::LispCode { .. } => READ_LISP,
+            Self::DeviceQml { slot, .. } => slot.command_id(),
             Self::CustomSchema { .. } => CUSTOM_CONFIG_XML,
             Self::CustomConfig {
                 defaults: false, ..
@@ -78,8 +101,8 @@ impl ReadCommand {
             Self::FileRead { path, offset } => {
                 path != "/" && valid_path(path) && i32::try_from(*offset).is_ok()
             }
-            Self::LispCode { length, offset } => {
-                *length <= crate::lisp::READ_CHUNK
+            Self::LispCode { length, offset } | Self::DeviceQml { length, offset, .. } => {
+                *length <= READ_CHUNK
                     && (*length != 0 || *offset == 0)
                     && offset
                         .checked_add(*length)
@@ -105,7 +128,7 @@ impl ReadCommand {
                 bytes.extend(offset.to_be_bytes());
             }
             Self::CustomConfig { index, .. } => bytes.push(*index),
-            Self::LispCode { length, offset } => {
+            Self::LispCode { length, offset } | Self::DeviceQml { length, offset, .. } => {
                 bytes.extend(length.to_be_bytes());
                 bytes.extend(offset.to_be_bytes());
             }
@@ -136,7 +159,7 @@ impl ReadCommand {
             return None;
         }
         match self {
-            Self::LispCode { offset, .. } => {
+            Self::LispCode { offset, .. } | Self::DeviceQml { offset, .. } => {
                 let (_, rest) = body.split_first_chunk::<4>()?;
                 rest.starts_with(&offset.to_be_bytes()).then_some(body)
             }

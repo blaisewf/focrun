@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { DescribedButton } from "@/components/control-help";
 import { WorkspaceHeading } from "@/components/workspace-heading";
-import { downloadLisp, type DeviceRead } from "@/lib/device-files";
+import { downloadCode, type DeviceRead } from "@/lib/device-files";
 import type { LispPreview, WorkspaceWorker } from "@/lib/workspace";
 
 export function LispPanel({ worker, source, supported, createReader }: {
@@ -31,7 +31,7 @@ export function LispPanel({ worker, source, supported, createReader }: {
     setStatus("");
     setBackup(null);
     try {
-      const file = await downloadLisp(worker, createReader(), controller.signal, setReceived);
+      const file = await downloadCode(worker, createReader(), { type: "lisp" }, controller.signal, setReceived);
       const preview = file.size > 0 && file.size <= 256 * 1024
         ? await worker.call("lispPreview", { bytes: new Uint8Array(await file.arrayBuffer()) }) : null;
       controller.signal.throwIfAborted();

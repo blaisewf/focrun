@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use controller_core::config::{ConfigKind, Configuration, Schema};
 use controller_core::custom_config::CustomSchemaDownload;
+use controller_core::device_code::{decode_qml_source, CodeRead, QmlSlot};
 use controller_core::diagnostics::{DiagnosticKind, DiagnosticSnapshot};
 use controller_core::firmware::{HexImage, StagedApplication};
-use controller_core::lisp::LispCodeRead;
 use controller_core::read_command::ReadCommand;
 use controller_core::setup::{CellCutoff, Gearing, SetupInput};
 use controller_core::telemetry::MotorTelemetry;
@@ -26,8 +26,8 @@ const TIMEOUT: Duration = Duration::from_secs(3);
 const HELP: &str = "Usage:
   controller-cli simulate [PORT]
   controller-cli simulate-udp [PORT]
-  controller-cli firmware-version ADDRESS:PORT [--can NODE]
-  controller-cli firmware-version-udp ADDRESS:PORT [--can NODE]
+  controller-cli firmware-version ADDRESS:PORT [--can NODE] [--json]
+  controller-cli firmware-version-udp ADDRESS:PORT [--can NODE] [--json]
   controller-cli read-config ADDRESS:PORT <motor|app> SCHEMA [--can NODE]
   controller-cli read-custom-config ADDRESS:PORT SLOT [--can NODE]
   controller-cli config-diff <motor|app|custom> SCHEMA BEFORE.xml AFTER.xml
@@ -35,7 +35,7 @@ const HELP: &str = "Usage:
   controller-cli diagnostics ADDRESS:PORT <bms|imu|stats|gnss|ppm|adc|nunchuk> [--can NODE]
   controller-cli sd-list ADDRESS:PORT DEVICE-DIRECTORY [--can NODE]
   controller-cli sd-download ADDRESS:PORT DEVICE-FILE OUTPUT [--can NODE]
-  controller-cli can-version INTERFACE NODE
+  controller-cli can-version INTERFACE NODE [--json]
   controller-cli can-scan ADDRESS:PORT
   controller-cli battery-cutoff SERIES_CELLS [START_V_PER_CELL END_V_PER_CELL]
   controller-cli drivetrain MOTOR_POLES DIAMETER_MM ERPM [MOTOR_TEETH WHEEL_TEETH]
@@ -44,6 +44,7 @@ const HELP: &str = "Usage:
   controller-cli simulate-update INPUT [--can 7]
   controller-cli pack-lisp SOURCE OUTPUT
   controller-cli read-lisp ADDRESS:PORT OUTPUT [--can NODE]
+  controller-cli read-qml ADDRESS:PORT <hardware|application> OUTPUT [--can NODE]
   controller-cli package-info PACKAGE
   controller-cli build-package DESCRIPTOR OUTPUT
   controller-cli --version
@@ -67,6 +68,7 @@ pack-firmware     Build a staged application file from BIN, Intel HEX or a stage
 simulate-update   Verify an image in a virtual bootloader.
 pack-lisp         Bundle a LispBM source file and its imports.
 read-lisp         Back up stored LispBM code and imports to a new local file.
+read-qml          Export a controller's advertised QML interface as source.
 package-info      Inspect a .vescpkg archive as JSON.
 build-package     Build a package from a QML descriptor using the Qt evaluator.
 ";
@@ -117,13 +119,11 @@ fn simulate_udp(port: u16) -> CommandResult {
     }
 }
 
-fn firmware_version(address: SocketAddr, can_id: Option<u8>) -> CommandResult {
-    let reply = query_tcp(address, ReadCommand::FirmwareVersion, can_id)?;
-    print_firmware_version(&reply)
-}
-
-fn print_firmware_version(reply: &[u8]) -> CommandResult {
+fn print_firmware_version(reply: &[u8], json: bool) -> CommandResult {
     let version = FirmwareVersion::parse(reply)?;
+    if json {
+        return print_json(&version);
+    }
     println!("Firmware {}.{:02}", version.major, version.minor);
     println!("Hardware {:?}", version.hardware_name);
     if let Some(uuid) = version.uuid {
@@ -137,14 +137,14 @@ fn print_firmware_version(reply: &[u8]) -> CommandResult {
 }
 
 #[cfg(target_os = "linux")]
-fn can_version(interface: &str, node: u8) -> CommandResult {
+fn can_version(interface: &str, node: u8, json: bool) -> CommandResult {
     let reply =
         controller_host::can::query_socketcan(interface, node, ReadCommand::FirmwareVersion)?;
-    print_firmware_version(&reply)
+    print_firmware_version(&reply, json)
 }
 
 #[cfg(not(target_os = "linux"))]
-fn can_version(_: &str, _: u8) -> CommandResult {
+fn can_version(_: &str, _: u8, _: bool) -> CommandResult {
     Err("SocketCAN requires Linux".into())
 }
 
@@ -238,17 +238,44 @@ fn read_lisp(address: SocketAddr, can_id: Option<u8>, output: &Path) -> CommandR
     if FirmwareVersion::parse(&identity)?.major < 6 {
         return Err("LispBM reads require firmware 6.00 or later".into());
     }
-    let mut download = LispCodeRead::default();
-    let mut bytes = Vec::new();
-    while let Some(command) = download.next_request() {
-        let reply = query_tcp(address, command, can_id)?;
-        bytes.extend(download.accept(&reply)?);
-    }
+    let bytes = read_code_bytes(address, can_id, CodeRead::default())?;
     if bytes.is_empty() {
         return Err("the controller has no stored LispBM program".into());
     }
     create_output(output, &bytes)?;
     Ok(())
+}
+
+fn read_qml(
+    address: SocketAddr,
+    can_id: Option<u8>,
+    slot: QmlSlot,
+    output: &Path,
+) -> CommandResult {
+    let identity = query_tcp(address, ReadCommand::FirmwareVersion, can_id)?;
+    if slot.advertised_mode(FirmwareVersion::parse(&identity)?.qml_modes) == 0 {
+        return Err("the controller does not advertise that QML slot".into());
+    }
+    let bytes = read_code_bytes(address, can_id, CodeRead::qml(slot))?;
+    if bytes.is_empty() {
+        return Err("the selected QML slot is empty".into());
+    }
+    let source = decode_qml_source(&bytes)?;
+    create_output(output, source.as_bytes())?;
+    Ok(())
+}
+
+fn read_code_bytes(
+    address: SocketAddr,
+    can_id: Option<u8>,
+    mut read: CodeRead,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let mut bytes = Vec::new();
+    while let Some(command) = read.next_request() {
+        let reply = query_tcp(address, command, can_id)?;
+        bytes.extend(read.accept(&reply)?);
+    }
+    Ok(bytes)
 }
 
 fn diagnostics(address: SocketAddr, can_id: Option<u8>, kind: DiagnosticKind) -> CommandResult {
@@ -395,21 +422,40 @@ fn main() -> ExitCode {
             Ok(port) => simulate(port),
             Err(_) => return usage_error("PORT must be an unsigned 16-bit integer"),
         },
-        ["firmware-version-udp", address, flags @ ..] => match parse_target(address, flags) {
-            Ok((address, node)) => query_udp(address, ReadCommand::FirmwareVersion, node)
+        [transport @ ("firmware-version" | "firmware-version-udp"), address, flags @ ..] => {
+            let (json, flags) = match flags {
+                ["--json", rest @ ..] | [rest @ .., "--json"] => (true, rest),
+                _ => (false, flags),
+            };
+            let (address, node) = match parse_target(address, flags) {
+                Ok(target) => target,
+                Err(message) => return usage_error(message),
+            };
+            let query = if *transport == "firmware-version-udp" {
+                query_udp
+            } else {
+                query_tcp
+            };
+            query(address, ReadCommand::FirmwareVersion, node)
                 .map_err(Into::into)
-                .and_then(|reply| print_firmware_version(&reply)),
-            Err(message) => return usage_error(message),
-        },
-        ["firmware-version", address, flags @ ..] => match parse_target(address, flags) {
-            Ok((address, node)) => firmware_version(address, node),
-            Err(message) => return usage_error(message),
-        },
+                .and_then(|reply| print_firmware_version(&reply, json))
+        }
         ["pack-lisp", input, output] => pack_lisp(Path::new(input), Path::new(output)),
         ["read-lisp", address, output, flags @ ..] => match parse_target(address, flags) {
             Ok((address, node)) => read_lisp(address, node, Path::new(output)),
             Err(message) => return usage_error(message),
         },
+        ["read-qml", address, slot, output, flags @ ..] => {
+            let slot = match *slot {
+                "hardware" => QmlSlot::Hardware,
+                "application" => QmlSlot::Application,
+                _ => return usage_error("QML slot must be hardware or application"),
+            };
+            match parse_target(address, flags) {
+                Ok((address, node)) => read_qml(address, node, slot, Path::new(output)),
+                Err(message) => return usage_error(message),
+            }
+        }
         ["package-info", package] => package_info(Path::new(package)),
         ["build-package", descriptor, output] => {
             build_package(Path::new(descriptor), Path::new(output))
@@ -421,10 +467,17 @@ fn main() -> ExitCode {
         ["pack-firmware", input, output] => pack_firmware(Path::new(input), Path::new(output)),
         ["simulate-update", input] => simulate_firmware(Path::new(input), None),
         ["simulate-update", input, "--can", "7"] => simulate_firmware(Path::new(input), Some(7)),
-        ["can-version", interface, node] => match node.parse() {
-            Ok(node @ 0..=253) => can_version(interface, node),
-            _ => return usage_error("direct CAN node must be between 0 and 253"),
-        },
+        ["can-version", interface, node, flags @ ..] => {
+            let json = match flags {
+                [] => false,
+                ["--json"] => true,
+                _ => return usage_error("can-version accepts only --json after the node"),
+            };
+            match node.parse() {
+                Ok(node @ 0..=253) => can_version(interface, node, json),
+                _ => return usage_error("direct CAN node must be between 0 and 253"),
+            }
+        }
         ["can-scan", address] => match parse_target(address, &[]) {
             Ok((address, _)) => (|| {
                 let reply = query_tcp(address, ReadCommand::CanScan, None)?;

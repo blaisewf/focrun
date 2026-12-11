@@ -21,6 +21,8 @@ pub enum LogError {
     Field(String),
     #[error("the log position must be finite")]
     InvalidPosition,
+    #[error("the log range must have finite bounds with the start at or before the end")]
+    InvalidRange,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -51,6 +53,14 @@ pub struct LogCursor {
     pub index: usize,
     pub elapsed: f64,
     pub value: Option<f64>,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct LogWindow {
+    pub start: f64,
+    pub end: f64,
+    pub points: Vec<LogPoint>,
+    pub latest: Option<f64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -182,7 +192,51 @@ impl Log {
     /// otherwise they are zero-based sample indices.
     pub fn series(&self, key: &str, max_points: usize) -> Result<Vec<LogPoint>, LogError> {
         let index = self.column_index(key)?;
-        let values = &self.values[index];
+        Ok(self.downsample(index, 0..self.values[index].len(), max_points))
+    }
+
+    /// Select original rows inside the requested bounds, then downsample them.
+    pub fn window(
+        &self,
+        key: &str,
+        max_points: usize,
+        start: f64,
+        end: f64,
+    ) -> Result<Option<LogWindow>, LogError> {
+        if !start.is_finite() || !end.is_finite() || start > end {
+            return Err(LogError::InvalidRange);
+        }
+        let column = self.column_index(key)?;
+        let len = self.values[column].len();
+        let rows = match &self.elapsed {
+            Some(times) => {
+                times.partition_point(|time| *time < start)
+                    ..times.partition_point(|time| *time <= end)
+            }
+            None if end >= 0. => {
+                (start.ceil() as usize).min(len)..(end.floor() as usize).saturating_add(1).min(len)
+            }
+            None => 0..0,
+        };
+        if rows.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(LogWindow {
+            start: self.position_of(rows.start),
+            end: self.position_of(rows.end - 1),
+            latest: self.last_in(column, &self.values[column][rows.clone()]),
+            points: self.downsample(column, rows, max_points),
+        }))
+    }
+
+    fn downsample(
+        &self,
+        index: usize,
+        rows: std::ops::Range<usize>,
+        max_points: usize,
+    ) -> Vec<LogPoint> {
+        let first = rows.start;
+        let values = &self.values[index][rows];
         let reference = self.series_reference(index);
         let bucket_count = (max_points.clamp(2, 8192) / 2).max(1);
         let bucket_size = values.len().div_ceil(bucket_count).max(1);
@@ -211,11 +265,7 @@ impl Log {
                 };
                 let count = if low.0 == high.0 { 1 } else { 2 };
                 for (offset, value) in picks.into_iter().take(count) {
-                    let index = bucket * bucket_size + offset;
-                    let elapsed = self
-                        .elapsed
-                        .as_ref()
-                        .map_or(index as f64, |positions| positions[index]);
+                    let elapsed = self.position_of(first + bucket * bucket_size + offset);
                     result.push(LogPoint {
                         elapsed,
                         value: value - reference,
@@ -223,7 +273,7 @@ impl Log {
                 }
             }
         }
-        Ok(result)
+        result
     }
 
     /// Match the Tool's playback cursor by choosing the first row at or after
@@ -248,24 +298,31 @@ impl Log {
         let value = values[index] - self.series_reference(column);
         Ok(Some(LogCursor {
             index,
-            elapsed: self
-                .elapsed
-                .as_ref()
-                .map_or(index as f64, |times| times[index]),
+            elapsed: self.position_of(index),
             value: value.is_finite().then_some(value),
         }))
     }
 
     pub fn last_value(&self, key: &str) -> Result<Option<f64>, LogError> {
         let index = self.column_index(key)?;
+        Ok(self.last_in(index, &self.values[index]))
+    }
+
+    fn position_of(&self, index: usize) -> f64 {
+        self.elapsed
+            .as_ref()
+            .map_or(index as f64, |times| times[index])
+    }
+
+    fn last_in(&self, index: usize, values: &[f64]) -> Option<f64> {
         let reference = self.series_reference(index);
-        Ok(self.values[index]
+        values
             .iter()
             .rev()
             .copied()
             .find(|value| value.is_finite())
             .map(|value| value - reference)
-            .filter(|value| value.is_finite()))
+            .filter(|value| value.is_finite())
     }
 
     fn column_index(&self, key: &str) -> Result<usize, LogError> {
@@ -373,7 +430,11 @@ fn timestamps(values: &[f64], column: &LogColumn, format: LogFormat) -> Option<V
             }
             cycle += MILLIS_PER_DAY;
         }
-        times.push((value + cycle - first) * scale);
+        let time = (value + cycle - first) * scale;
+        if !time.is_finite() {
+            return None;
+        }
+        times.push(time);
         previous = value;
     }
     Some(times)

@@ -76,6 +76,13 @@ fn runs_headless_simulation_and_firmware_queries() {
             .any(|line| line == version));
     }
 
+    let active = run_json(&["firmware-version", address, "--json"]);
+    assert_eq!(active["major"], 8);
+    assert_eq!(active["qml_modes"], serde_json::json!([1, 2]));
+    let legacy = run_json(&["firmware-version", address, "--json", "--can", "7"]);
+    assert_eq!(legacy["hardware_name"], "SIM-CAN");
+    assert_eq!(legacy["qml_modes"], serde_json::Value::Null);
+
     let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/schemas");
     let scan = Command::new(CLI)
         .args(["can-scan", address])
@@ -161,6 +168,23 @@ fn runs_headless_simulation_and_firmware_queries() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("6.00"));
     assert!(!old_program.exists());
+
+    for slot in ["hardware", "application"] {
+        let output = output_dir.file(&format!("{slot}.qml"));
+        let result = Command::new(CLI)
+            .args(["read-qml", address, slot])
+            .arg(&output)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let source = std::fs::read_to_string(output).unwrap();
+        assert!(source.contains(&format!("Virtual {slot} panel")));
+        assert!(source.lines().count() > 200);
+    }
 
     let schema = catalog.join("3.55/parameters_mcconf.xml.qz");
     let output = Command::new(CLI)
@@ -342,4 +366,7 @@ fn firmware_query_works_over_udp_loopback() {
     assert!(String::from_utf8(output.stdout)
         .unwrap()
         .contains("Firmware 3.55"));
+    let identity = run_json(&["firmware-version-udp", address, "--can", "7", "--json"]);
+    assert_eq!(identity["minor"], 55);
+    assert_eq!(identity["uuid"], serde_json::Value::Null);
 }

@@ -9,6 +9,7 @@ pub mod version;
 pub mod can;
 pub mod config;
 pub mod custom_config;
+pub mod device_code;
 pub mod device_files;
 pub mod diagnostics;
 pub mod firmware;
