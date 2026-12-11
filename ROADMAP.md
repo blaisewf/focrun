@@ -31,7 +31,8 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Compile the portable core and virtual controller for `wasm32-unknown-unknown`.
 - [x] Implement in-process and loopback TCP simulation for local and CAN-forwarded firmware identity.
 - [x] Add headless CLI entry points for the simulator and TCP firmware identity queries.
-- [ ] Add legacy and current handshake oracles, capability negotiation and per-connection request handling.
+- [x] Verify identity against the original `COMM_FW_VERSION` cases for 3.55, 5.03, 6.00 and pinned development firmware. Cover direct and CAN-forwarded replies, second-motor identity, optional fields and truncated data through the CLI.
+- [ ] Complete capability negotiation and per-connection request handling across transports and device classes.
 - [x] Add typed motor/setup telemetry and a deterministic virtual plant.
 - [ ] Port terminal replies, reconnect scenarios and general transport fault injection.
 - [x] Build the static Next.js/Tauri 2 configuration shell with typed transport interfaces, a dark palette, a grouped desktop sidebar, a mobile navigation drawer, and framed workspaces. Browser smoke-tested at phone and widescreen widths. Linux Tauri release binary built.
