@@ -55,4 +55,6 @@ npm run tauri -- ios build --ci --no-sign --archive-only -- --locked
 
 This produces an unsigned Xcode archive for build verification. Installing on an iPhone or distributing through TestFlight requires a signed build with an appropriate Apple team and provisioning. [Tauri App Store packaging](https://v2.tauri.app/distribute/app-store/).
 
-The [native mobile preview workflow](../.github/workflows/mobile-preview.yml) runs manually and keeps these artifacts separate from the desktop and web release. Real Android and iPhone lifecycle and hardware checks remain on the [roadmap](../ROADMAP.md).
+The [native mobile preview workflow](../.github/workflows/mobile-preview.yml) runs manually and keeps these artifacts separate from the desktop and web release. The verified Android artifact contains ARM64 and x86-64 libraries and passes Android signature verification. The verified iPhone archive targets iOS 15.0 or later and includes the Local Network usage description. [Android build](https://github.com/blaisewf/controller-studio/actions/runs/48677143396/job/149618081988), [iPhone build](https://github.com/blaisewf/controller-studio/actions/runs/48676786715/job/149616844079).
+
+Android and iPhone lifecycle and hardware checks remain on the [roadmap](../ROADMAP.md).
