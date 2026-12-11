@@ -17,6 +17,7 @@ import { LogPanel } from "@/components/log-panel";
 import { DeviceFilesPanel } from "@/components/device-files-panel";
 import { CanBusPanel } from "@/components/can-bus-panel";
 import { PackagePanel } from "@/components/package-panel";
+import { LispPanel } from "@/components/lisp-panel";
 import { FirmwarePanel } from "@/components/firmware-panel";
 import { SetupPanel } from "@/components/setup-panel";
 import { ParameterField } from "@/components/parameter-field";
@@ -769,6 +770,8 @@ export function Workbench() {
           : view === "device-files" ? <DeviceFilesPanel key={liveSource} worker={client.current} source={liveSource}
             createReader={createFileReader} createWriter={simulatedDashboard && virtualCan === null ? createSimulatedFileWriter : undefined}
             onAnalyze={file => { setDeviceLog(file); setView("logs"); }} />
+          : view === "lisp" ? <LispPanel key={connectionGeneration} worker={client.current} source={liveSource}
+            supported={!connectedIdentity || connectedIdentity.major >= 6} createReader={createFileReader} />
           : view === "packages" ? <PackagePanel worker={client.current} /> : <>
         <div className="mb-5">
           <WorkspaceHeading title="Configuration" description="Edit settings, compare your draft with its starting values and verify changes in the simulator." actionsClassName="ml-auto">

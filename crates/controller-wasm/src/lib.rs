@@ -520,6 +520,37 @@ impl CustomSchemaReceiver {
 }
 
 #[wasm_bindgen]
+#[derive(Default)]
+pub struct DeviceLisp(controller_core::lisp::LispCodeRead);
+
+#[wasm_bindgen]
+impl DeviceLisp {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn next_request(&self) -> Result<String, String> {
+        json(&self.0.next_request())
+    }
+
+    pub fn accept(&mut self, reply: &[u8]) -> Result<Vec<u8>, String> {
+        Ok(self.0.accept(reply).map_err(message)?.to_vec())
+    }
+}
+
+#[wasm_bindgen]
+pub fn lisp_source_json(bytes: &[u8]) -> Result<String, String> {
+    let bundle = controller_core::lisp::LispSource::from_bytes(bytes).ok();
+    json(&bundle.map(|bundle| {
+        serde_json::json!({
+            "source": bundle.source,
+            "imports": bundle.imports.iter().map(|import| &import.tag).collect::<Vec<_>>(),
+        })
+    }))
+}
+
+#[wasm_bindgen]
 pub struct DeviceDirectory(DirectoryListing);
 
 #[wasm_bindgen]

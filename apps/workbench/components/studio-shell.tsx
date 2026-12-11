@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, Cable, Calculator, ChevronRight, ClipboardPlus, FileChartColumn, Gauge,
+  Activity, Cable, Calculator, ChevronRight, ClipboardPlus, FileChartColumn, FileCode2, Gauge,
   HardDrive, HeartPulse, Menu, Microchip, Network, Package, SlidersHorizontal, X,
 } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -32,6 +32,7 @@ const navigation = [
       { id: "can", icon: Network },
       { id: "firmware", icon: Microchip },
       { id: "device-files", icon: HardDrive },
+      { id: "lisp", icon: FileCode2 },
       { id: "packages", icon: Package },
     ],
   },

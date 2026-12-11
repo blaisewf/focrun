@@ -53,6 +53,20 @@ export async function downloadDeviceFile(
   return bytes;
 }
 
+export async function downloadLisp(worker: WorkspaceWorker, read: DeviceRead, signal: AbortSignal,
+  onProgress: (completed: number) => void) {
+  const chunks: BlobPart[] = [];
+  let completed = 0;
+  for await (const response of readReplies(worker, read, { type: "lisp" }, signal)) {
+    if (Array.isArray(response)) throw new Error("The controller did not return LispBM bytes");
+    if (response.byteLength === 0) continue;
+    chunks.push(new Uint8Array(response));
+    completed += response.byteLength;
+    onProgress(completed);
+  }
+  signal.throwIfAborted();
+  return new Blob(chunks, { type: "application/octet-stream" });
+}
 
 export async function uploadSimulatedFile(
   worker: WorkspaceWorker, read: DeviceRead, write: SimulatedDeviceWrite, path: string, file: File,

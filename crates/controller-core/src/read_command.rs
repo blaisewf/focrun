@@ -18,6 +18,7 @@ pub enum ReadCommand {
     ApplicationDefaults,
     SetupTelemetry,
     Diagnostics(DiagnosticKind),
+    LispCode { length: u32, offset: u32 },
     CustomSchema { index: u8, length: u32, offset: u32 },
     CustomConfig { index: u8, defaults: bool },
     FileList { path: String, after: String },
@@ -46,6 +47,7 @@ impl ReadCommand {
             Self::ApplicationDefaults => 18,
             Self::SetupTelemetry => crate::telemetry::SETUP_VALUES,
             Self::Diagnostics(kind) => kind.id(),
+            Self::LispCode { .. } => crate::lisp::READ_CODE,
             Self::CustomSchema { .. } => CUSTOM_CONFIG_XML,
             Self::CustomConfig {
                 defaults: false, ..
@@ -76,6 +78,13 @@ impl ReadCommand {
             Self::FileRead { path, offset } => {
                 path != "/" && valid_path(path) && i32::try_from(*offset).is_ok()
             }
+            Self::LispCode { length, offset } => {
+                *length <= crate::lisp::READ_CHUNK
+                    && (*length != 0 || *offset == 0)
+                    && offset
+                        .checked_add(*length)
+                        .is_some_and(|end| i32::try_from(end).is_ok())
+            }
             _ => true,
         }
     }
@@ -96,6 +105,10 @@ impl ReadCommand {
                 bytes.extend(offset.to_be_bytes());
             }
             Self::CustomConfig { index, .. } => bytes.push(*index),
+            Self::LispCode { length, offset } => {
+                bytes.extend(length.to_be_bytes());
+                bytes.extend(offset.to_be_bytes());
+            }
             Self::Diagnostics(kind) => {
                 if let Some(mask) = kind.full_mask() {
                     bytes.extend(mask.to_be_bytes());
@@ -123,6 +136,10 @@ impl ReadCommand {
             return None;
         }
         match self {
+            Self::LispCode { offset, .. } => {
+                let (_, rest) = body.split_first_chunk::<4>()?;
+                rest.starts_with(&offset.to_be_bytes()).then_some(body)
+            }
             Self::CustomConfig { index, .. } => body.strip_prefix(&[*index]),
             Self::CustomSchema { index, offset, .. } => {
                 let body = body.strip_prefix(&[*index])?;

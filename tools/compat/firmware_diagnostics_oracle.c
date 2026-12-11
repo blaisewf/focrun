@@ -100,5 +100,18 @@ int main(void) {
     at = 1;
     buffer_append_int32(reply, -562500, &at);
     emit(reply, at);
+
+    // comm/commands.c, COMM_LISP_READ_CODE. A probe contains only the header.
+    reply[0] = 130;
+    at = 1;
+    buffer_append_int32(reply, 5, &at);
+    buffer_append_int32(reply, 0, &at);
+    emit(reply, at);
+    memcpy(reply + at, "\x00\xff\x02\x03\x80", 5);
+    emit(reply, at + 5);
+    at = 1;
+    buffer_append_int32(reply, 0, &at);
+    buffer_append_int32(reply, 0, &at);
+    emit(reply, at);
     return 0;
 }

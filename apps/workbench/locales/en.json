@@ -22,6 +22,7 @@
     "firmware": { "title": "Firmware", "description": "Inspect and simulate updates" },
     "logs": { "title": "Logs", "description": "Analyze a recording" },
     "device-files": { "title": "Device files", "description": "Browse the controller’s SD card" },
+    "lisp": { "title": "LispBM", "description": "Read and back up a stored LispBM program" },
     "packages": { "title": "Packages", "description": "Inspect package files" }
   },
   "connection": {

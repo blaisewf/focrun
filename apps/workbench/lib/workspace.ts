@@ -1,6 +1,7 @@
 export type ConfigKind = "motor" | "application" | "custom";
 export type ConfigCommand = "firmware_version" | "can_scan" | "motor_config" | "application_config" | "motor_telemetry" | "setup_telemetry"
   | { diagnostics: DiagnosticKind }
+  | { lisp_code: { length: number; offset: number } }
   | { custom_schema: { index: number; length: number; offset: number } }
   | { custom_config: { index: number; defaults: boolean } }
   | { file_list: { path: string; after: string } }
@@ -129,7 +130,8 @@ export type DiagnosticSnapshot =
   | { kind: "nunchuk"; values: { level: number } };
 export type Identity = { major: number; minor: number; hardware_name: string; hardware_type: number | null; uuid: number[] | null; custom_configs: number | null };
 export type DeviceFileEntry = { name: string; directory: boolean; size: number };
-export type DeviceFileRequest = { type: "directory"; path: string } | { type: "download"; path: string; size: number };
+export type DeviceFileRequest = { type: "directory"; path: string } | { type: "download"; path: string; size: number } | { type: "lisp" };
+export type LispPreview = { source: string; imports: string[] };
 
 export type FirmwareFormat = "bin" | "hex" | "staged";
 export type FirmwareSummary = {
@@ -209,6 +211,7 @@ type Operation = {
   nextDeviceFiles: [{ id: number }, ConfigCommand | null];
   pushDeviceFiles: [{ id: number; reply: Uint8Array }, DeviceFileEntry[] | Uint8Array];
   closeDeviceFiles: [{ id: number }, undefined];
+  lispPreview: [{ bytes: Uint8Array }, LispPreview | null];
   openLog: [{ input: Uint8Array }, LogSummary];
   logSeries: [{ key: string; points: number }, { points: LogPoint[]; latest: number | null }];
   logSample: [{ key: string; position: number }, LogCursor | null];

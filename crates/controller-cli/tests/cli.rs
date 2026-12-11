@@ -132,6 +132,36 @@ fn runs_headless_simulation_and_firmware_queries() {
     assert!(overwrite.stdout.is_empty());
     assert_eq!(std::fs::read(&file).unwrap(), session_log);
 
+    let program = output_dir.file("controller-program.lbm");
+    let output = Command::new(CLI)
+        .args(["read-lisp", address])
+        .arg(&program)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let script =
+        controller_core::lisp::LispSource::from_bytes(&std::fs::read(&program).unwrap()).unwrap();
+    assert!(script.source.contains("(+ 1 2)"));
+    assert_eq!(script.imports[0].tag, "example");
+    assert_eq!(
+        script.imports[0].data,
+        (0..=u8::MAX).cycle().take(850).collect::<Vec<_>>()
+    );
+    let old_program = output_dir.file("legacy.lbm");
+    let output = Command::new(CLI)
+        .args(["read-lisp", address])
+        .arg(&old_program)
+        .args(["--can", "7"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("6.00"));
+    assert!(!old_program.exists());
+
     let schema = catalog.join("3.55/parameters_mcconf.xml.qz");
     let output = Command::new(CLI)
         .args(["read-config", address, "motor"])

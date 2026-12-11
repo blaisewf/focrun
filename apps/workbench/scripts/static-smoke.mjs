@@ -127,6 +127,14 @@ try {
   assert.ok((await sidebar.boundingBox()).x < frame.x && frame.width > 1000);
   await desktopNav.getByRole("button", { name: "Firmware", exact: true }).waitFor();
   await desktopNav.getByRole("button", { name: "Packages", exact: true }).waitFor();
+  const firmwareNav = desktopNav.getByRole("button", { name: "Firmware", exact: true });
+  await firmwareNav.press("Enter");
+  const firmwareMain = page.getByRole("main", { name: "Firmware" });
+  await firmwareMain.waitFor();
+  assert.deepEqual(await firmwareMain.evaluate(element => [element === document.activeElement, getComputedStyle(element).outlineStyle]), [true, "none"]);
+  await firmwareNav.focus();
+  assert.equal(await firmwareNav.evaluate(element => getComputedStyle(element).textDecorationLine), "underline");
+  await navigateView(page, "Configuration");
   await page.getByRole("navigation", { name: "Parameter groups" }).waitFor();
   assert.equal(await page.locator("head link[rel='icon']").getAttribute("href"), "/app-icon.svg");
   await page.waitForFunction(() => document.querySelector("header img[src='/app-icon.svg']")?.naturalWidth > 0);
@@ -399,6 +407,18 @@ try {
   await page.getByRole("button", { name: "Simulate update" }).click();
   await page.getByText("Virtual bootloader verified 2 application bytes after 1 write requests.").waitFor();
 
+  await navigateView(page, "LispBM");
+  await page.getByRole("button", { name: "Read stored program" }).click();
+  await page.getByLabel("LispBM source").getByText(/Virtual controller example/).waitFor();
+  await page.getByText("Embedded imports (1)", { exact: true }).click();
+  await page.getByRole("listitem").filter({ hasText: /^example$/ }).waitFor();
+  const [lispBackup] = await Promise.all([
+    page.waitForEvent("download"), page.getByRole("button", { name: "Download backup" }).click(),
+  ]);
+  assert.equal(lispBackup.suggestedFilename(), "controller-program.lbm");
+  const lispBytes = await readFile(await lispBackup.path());
+  assert.deepEqual([...lispBytes.subarray(lispBytes.length - 851, -1)], Array.from({ length: 850 }, (_, index) => index % 256));
+
   await navigateView(page, "Logs");
   await page.getByLabel("CSV log file").setInputFiles({
     name: "ride.csv", mimeType: "text/csv", buffer: Buffer.from("ms_today;input_voltage;erpm;\n0;52.4;100;\n1000;52.8;200;\n"),
@@ -512,7 +532,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual([...routes], [origin]);
   await testBrowserTransports(browser, origin);
-  console.log("Static export passed live dashboard, virtual and manual motor setup, mobile and offline layouts, firmware updates, CAN routing, log playback, verified virtual SD management, and mocked device links.");
+  console.log("Static export passed live dashboard, virtual and manual motor setup, navigation focus, firmware updates, CAN routing, log playback, virtual SD management, LispBM backup, and mocked device links.");
 } finally {
   await browser?.close();
   await new Promise((resolve) => server.close(resolve));
@@ -532,9 +552,13 @@ async function testBrowserTransports(browser, origin) {
         simulator = new Simulator();
       }
       const forwarded = request[2] === 34;
-      const id = request[forwarded ? 4 : 2];
+      const position = forwarded ? 4 : 2;
+      const id = request[position];
       window.studioRequests.push(id);
-      const command = { 0: "firmware_version", 4: "motor_telemetry", 14: "motor_config", 47: "setup_telemetry" }[id];
+      const fields = new DataView(request.buffer, request.byteOffset, request.byteLength);
+      const command = id === 130
+        ? { lisp_code: { length: fields.getUint32(position + 1), offset: fields.getUint32(position + 5) } }
+        : { 0: "firmware_version", 4: "motor_telemetry", 14: "motor_config", 47: "setup_telemetry" }[id];
       const payload = simulator.request(JSON.stringify(command), forwarded ? request[3] : undefined);
       let crc = 0;
       for (const byte of payload) {
@@ -597,6 +621,12 @@ async function testBrowserTransports(browser, origin) {
     await page.getByRole("button", { name: "Start sampling" }).click();
     await page.getByRole("img", { name: /Electrical speed.*Latest: [0-9]+ eRPM/ }).waitFor();
     await page.getByRole("button", { name: "Pause sampling" }).click();
+    await navigateView(page, "LispBM");
+    const before = await page.evaluate(() => window.studioRequests.filter(id => id === 130).length);
+    await page.getByRole("button", { name: "Read stored program" }).click();
+    await page.getByRole("button", { name: "Download backup" }).waitFor();
+    const after = await page.evaluate(() => window.studioRequests.filter(id => id === 130).length);
+    assert.equal(after - before, 4);
     await page.getByRole("button", { name: "Configuration", exact: true }).click();
   }
   await navigateView(page, "Dashboard");
@@ -614,7 +644,7 @@ async function testBrowserTransports(browser, origin) {
   await page.getByRole("button", { name: "Open configuration review" }).click();
   await page.getByRole("heading", { name: "Change review" }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Write to simulator" }).count(), 0);
-  assert.ok((await page.evaluate(() => window.studioRequests)).every(command => [0, 4, 14, 47].includes(command)));
+  assert.ok((await page.evaluate(() => window.studioRequests)).every(command => [0, 4, 14, 47, 130].includes(command)));
   await resetDraft(page);
   await page.getByText("No parameter changes.").waitFor();
   await page.evaluate(() => { window.studioRequests.length = 0; });

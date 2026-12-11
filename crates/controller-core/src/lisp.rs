@@ -2,9 +2,106 @@
 // Source and import container based on VESC Tool's CodeLoader.
 
 use crate::package::{take32, terminated, PackageError};
+use crate::read_command::ReadCommand;
 
 const MAX_IMPORTS: usize = 499;
 const MAX_BUNDLE: usize = 32 * 1024 * 1024;
+pub const READ_CODE: u8 = 130;
+pub(crate) const READ_CHUNK: u32 = 400;
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum LispReadError {
+    #[error("LispBM reply does not match the requested offset")]
+    WrongChunk,
+    #[error("controller reported an invalid LispBM size or changed size during the read")]
+    Size,
+    #[error("LispBM reply contains a different number of bytes than requested")]
+    ChunkLength,
+}
+
+/// Tracks a read of the entire stored program, including imports or bytecode.
+#[derive(Default)]
+pub struct LispCodeRead {
+    total: Option<u32>,
+    offset: u32,
+}
+
+impl LispCodeRead {
+    pub fn next_request(&self) -> Option<ReadCommand> {
+        // The firmware returns size and offset even for a zero-byte probe.
+        // This also works when the stored program is shorter than one chunk.
+        let length = match self.total {
+            None => 0,
+            Some(total) if self.offset < total => (total - self.offset).min(READ_CHUNK),
+            Some(_) => return None,
+        };
+        Some(ReadCommand::LispCode {
+            length,
+            offset: self.offset,
+        })
+    }
+
+    pub fn accept<'a>(&mut self, reply: &'a [u8]) -> Result<&'a [u8], LispReadError> {
+        let Some(command @ ReadCommand::LispCode { length, .. }) = self.next_request() else {
+            return Err(LispReadError::WrongChunk);
+        };
+        let body = command.reply_body(reply).ok_or(LispReadError::WrongChunk)?;
+        let (header, bytes) = body
+            .split_first_chunk::<8>()
+            .ok_or(LispReadError::WrongChunk)?;
+        let [a, b, c, d, _, _, _, _] = *header;
+        let total = u32::from_be_bytes([a, b, c, d]);
+        if total as usize > MAX_BUNDLE || self.total.is_some_and(|known| known != total) {
+            return Err(LispReadError::Size);
+        }
+        if bytes.len() != length as usize {
+            return Err(LispReadError::ChunkLength);
+        }
+        self.total = Some(total);
+        self.offset += length;
+        Ok(bytes)
+    }
+}
+
+#[cfg(test)]
+mod read_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_uncorrelated_or_partial_chunks_without_advancing() {
+        let mut read = LispCodeRead::default();
+        let probe = read.next_request().unwrap();
+        assert_eq!(probe.request(Some(7)), [34, 7, 130, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(
+            read.accept(&[130, 255, 255, 255, 255, 0, 0, 0, 0]),
+            Err(LispReadError::Size)
+        );
+        assert!(read
+            .accept(&[130, 0, 0, 0, 2, 0, 0, 0, 0])
+            .unwrap()
+            .is_empty());
+        let request = read.next_request().unwrap();
+        assert_eq!(request.request(None), [130, 0, 0, 0, 2, 0, 0, 0, 0]);
+        assert_eq!(
+            read.accept(&[130, 0, 0, 0, 2, 0, 0, 0, 1, 0, 255]),
+            Err(LispReadError::WrongChunk)
+        );
+        assert_eq!(
+            read.accept(&[130, 0, 0, 0, 3, 0, 0, 0, 0, 0, 255]),
+            Err(LispReadError::Size)
+        );
+        assert_eq!(
+            read.accept(&[130, 0, 0, 0, 2, 0, 0, 0, 0, 0]),
+            Err(LispReadError::ChunkLength)
+        );
+        assert_eq!(read.next_request(), Some(request));
+        assert_eq!(
+            read.accept(&[130, 0, 0, 0, 2, 0, 0, 0, 0, 0, 255]).unwrap(),
+            [0, 255]
+        );
+        assert_eq!(read.next_request(), None);
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LispImport {

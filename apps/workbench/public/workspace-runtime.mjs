@@ -1,4 +1,4 @@
-import init, { CustomSchemaReceiver, DeviceDirectory, DeviceFile, LogFile, PackageFile, Simulator, Workspace, WireExchange, calculate_setup, can_scan_json, diagnostics_json, firmware_json, telemetry_json, inspect_firmware, stage_firmware, simulate_firmware } from "./wasm/controller_wasm.js";
+import init, { CustomSchemaReceiver, DeviceDirectory, DeviceFile, DeviceLisp, LogFile, PackageFile, Simulator, Workspace, WireExchange, calculate_setup, can_scan_json, diagnostics_json, firmware_json, lisp_source_json, telemetry_json, inspect_firmware, stage_firmware, simulate_firmware } from "./wasm/controller_wasm.js";
 
 let wasm;
 const asset = path => new URL(path, import.meta.url);
@@ -217,7 +217,8 @@ export function createWorkspaceRuntime() {
         return;
       case "startDeviceFiles": {
         const { type, path, size } = params;
-        const task = type === "directory" ? new DeviceDirectory(path) : new DeviceFile(path, size);
+        const task = type === "directory" ? new DeviceDirectory(path)
+          : type === "lisp" ? new DeviceLisp() : new DeviceFile(path, size);
         const id = nextFileOperation++;
         fileOperations.set(id, { task, type });
         return id;
@@ -237,6 +238,8 @@ export function createWorkspaceRuntime() {
         fileOperations.get(params.id)?.task.free();
         fileOperations.delete(params.id);
         return;
+      case "lispPreview":
+        return JSON.parse(lisp_source_json(params.bytes));
       case "telemetry":
         return JSON.parse(telemetry_json(params.payload));
       case "dashboardTelemetry": {

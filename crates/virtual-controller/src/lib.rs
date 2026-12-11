@@ -21,6 +21,7 @@ use controller_core::custom_config::{
 use controller_core::device_files::{FILE_LIST, FILE_MKDIR, FILE_READ, FILE_REMOVE, FILE_WRITE};
 use controller_core::diagnostics::DiagnosticKind;
 use controller_core::frame::{self, Decoder};
+use controller_core::lisp::{LispImport, LispSource, READ_CODE};
 use controller_core::read_command::ReadCommand;
 use controller_core::setup::MotorMeasurements;
 use device_files::SimDeviceFiles;
@@ -42,6 +43,8 @@ pub enum ProfileError {
     Frame(#[from] frame::InvalidLength),
     #[error(transparent)]
     Schema(#[from] ConfigError),
+    #[error(transparent)]
+    Script(#[from] controller_core::package::PackageError),
 }
 
 #[derive(Debug)]
@@ -52,6 +55,7 @@ struct Target {
     bootloader: Option<SimBootloader>,
     custom: Option<CustomConfig>,
     device_files: Option<SimDeviceFiles>,
+    lisp_code: Option<Vec<u8>>,
     input_sweep: telemetry::InputSweep,
     motor_model: Option<MotorMeasurements>,
 }
@@ -66,6 +70,7 @@ impl Target {
             bootloader: None,
             custom: None,
             device_files: None,
+            lisp_code: None,
             input_sweep: telemetry::InputSweep::default(),
             motor_model: None,
         })
@@ -151,6 +156,18 @@ impl VirtualController {
             flux_linkage_mwb: 5.2,
         });
         controller.local.device_files = Some(SimDeviceFiles::default());
+        controller.local.lisp_code = Some(
+            LispSource {
+                source:
+                    "; Virtual controller example\n(import \"example.bin\" 'example)\n(+ 1 2)\n"
+                        .into(),
+                imports: vec![LispImport {
+                    tag: "example".into(),
+                    data: (0..=u8::MAX).cycle().take(850).collect(),
+                }],
+            }
+            .to_bytes()?,
+        );
         remote.motor_model = Some(MotorMeasurements {
             resistance_mohm: 22.8,
             inductance_uh: 41.6,
@@ -227,6 +244,14 @@ impl VirtualController {
                 {
                     transmit(&reply);
                 }
+            } else if command == READ_CODE {
+                if let Some(reply) = target
+                    .lisp_code
+                    .as_deref()
+                    .and_then(|code| lisp_reply(code, body))
+                {
+                    transmit(&reply);
+                }
             } else if matches!(
                 command,
                 CUSTOM_CONFIG | CUSTOM_CONFIG_DEFAULT | CUSTOM_CONFIG_XML
@@ -293,6 +318,21 @@ impl VirtualController {
             result?;
         }
     }
+}
+
+fn lisp_reply(code: &[u8], request: &[u8]) -> Option<Vec<u8>> {
+    let &[a, b, c, d, e, f, g, h] = <&[u8; 8]>::try_from(request).ok()?;
+    let length = u32::from_be_bytes([a, b, c, d]);
+    let offset = u32::from_be_bytes([e, f, g, h]);
+    if !(ReadCommand::LispCode { length, offset }).is_valid() {
+        return None;
+    }
+    let chunk = code.get(offset as usize..(offset + length) as usize)?;
+    let mut reply = vec![READ_CODE];
+    reply.extend((code.len() as u32).to_be_bytes());
+    reply.extend(offset.to_be_bytes());
+    reply.extend(chunk);
+    frame::encode(&reply).ok()
 }
 
 #[derive(Debug)]

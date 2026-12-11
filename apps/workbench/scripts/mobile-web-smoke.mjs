@@ -64,6 +64,15 @@ async function testWebsite(browser, device) {
     assert.equal(await dialog.getByRole("button", { name: "Web Serial" }).count(), 0);
     await dialog.getByRole("button", { name: "Close connection panel" }).click();
 
+    for (const name of ["Firmware", "Device files", "Dashboard"]) {
+      await page.getByRole("button", { name: "Open navigation" }).click();
+      await page.getByRole("dialog", { name: "Studio navigation menu" })
+        .getByRole("button", { name, exact: true }).click();
+      const workspace = page.getByRole("main", { name, exact: true });
+      await workspace.waitFor();
+      assert.deepEqual(await workspace.evaluate(element => [element === document.activeElement, getComputedStyle(element).outlineStyle]), [true, "none"]);
+    }
+
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     await context.setOffline(true);
     await page.reload();

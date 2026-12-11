@@ -92,7 +92,8 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 ### 5. Script, package and CLI parity
 
 - [x] Preserve LispBM source bundles and file and package import resolution in the CLI.
-- [ ] Preserve LispBM source upload, bytecode, REPL and streaming behavior.
+- [x] Back up stored LispBM programs in the workbench and CLI. Keep the original program and imported bytes, verify chunk lengths and offsets, and compare the size probe, short program and empty slot against pinned firmware buffer fixtures.
+- [ ] Qualify LispBM backup reads on representative hardware. Preserve source upload, bytecode compilation, REPL and streaming behavior.
 - [x] Evaluate and build from existing QML descriptors through an isolated Qt Quick process. Verify the pinned 25-descriptor corpus.
 - [ ] Qualify QML application execution, device UI round-trips, mobile/WebAssembly hosts and host-specific module capabilities.
 - [x] Build local packages from QML descriptors and inspect/extract package contents without network access.

@@ -18,6 +18,7 @@ A local-first workstation for VESC®-compatible motor controllers. Watch live sp
 | Diagnostics and CAN | Read BMS, IMU, ride statistics, GNSS and input signals. Capture PPM and ADC ranges, discover forwarded CAN nodes, and select the active read target. |
 | Logs and device files | Record motor telemetry locally, play or scrub CSV logs, and browse and download files from a controller’s SD card. The simulator also supports uploads with readback, folder creation and deletion. |
 | Firmware and packages | Inspect BIN, Intel HEX, staged images and VESC package files. Exercise application updates in a virtual bootloader. |
+| LispBM | Read a stored program from a supported controller, preview its source and save the complete `.lbm` backup with embedded imports. |
 
 Use the [platform status matrix](docs/platform-status.md) for verified hardware and platform coverage. The [upstream inventory](docs/upstream-inventory.md) records the VESC Tool behaviors and formats that the rewrite tracks.
 
@@ -60,6 +61,7 @@ cargo run --locked -p controller-cli -- telemetry 127.0.0.1:65102 --can 7
 cargo run --locked -p controller-cli -- diagnostics 127.0.0.1:65102 adc --can 7
 cargo run --locked -p controller-cli -- sd-list 127.0.0.1:65102 /logs
 cargo run --locked -p controller-cli -- sd-download 127.0.0.1:65102 /logs/session.csv session.csv
+cargo run --locked -p controller-cli -- read-lisp 127.0.0.1:65102 controller-program.lbm
 ```
 
 The CLI also supports XML configuration export and comparison, offline battery and drivetrain calculators, staged firmware packing, simulated updates, and LispBM and QML package tools. Run `cargo run --locked -p controller-cli -- --help` for the full command list.

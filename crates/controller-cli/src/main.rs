@@ -10,6 +10,7 @@ use controller_core::config::{ConfigKind, Configuration, Schema};
 use controller_core::custom_config::CustomSchemaDownload;
 use controller_core::diagnostics::{DiagnosticKind, DiagnosticSnapshot};
 use controller_core::firmware::{HexImage, StagedApplication};
+use controller_core::lisp::LispCodeRead;
 use controller_core::read_command::ReadCommand;
 use controller_core::setup::{CellCutoff, Gearing, SetupInput};
 use controller_core::telemetry::MotorTelemetry;
@@ -42,6 +43,7 @@ const HELP: &str = "Usage:
   controller-cli pack-firmware INPUT OUTPUT
   controller-cli simulate-update INPUT [--can 7]
   controller-cli pack-lisp SOURCE OUTPUT
+  controller-cli read-lisp ADDRESS:PORT OUTPUT [--can NODE]
   controller-cli package-info PACKAGE
   controller-cli build-package DESCRIPTOR OUTPUT
   controller-cli --version
@@ -64,6 +66,7 @@ drivetrain        Calculate shaft RPM, wheel RPM and speed as JSON. Defaults to 
 pack-firmware     Build a staged application file from BIN, Intel HEX or a staged image.
 simulate-update   Verify an image in a virtual bootloader.
 pack-lisp         Bundle a LispBM source file and its imports.
+read-lisp         Back up stored LispBM code and imports to a new local file.
 package-info      Inspect a .vescpkg archive as JSON.
 build-package     Build a package from a QML descriptor using the Qt evaluator.
 ";
@@ -230,6 +233,24 @@ fn telemetry(address: SocketAddr, can_id: Option<u8>) -> CommandResult {
     print_json(&MotorTelemetry::parse(&reply)?)
 }
 
+fn read_lisp(address: SocketAddr, can_id: Option<u8>, output: &Path) -> CommandResult {
+    let identity = query_tcp(address, ReadCommand::FirmwareVersion, can_id)?;
+    if FirmwareVersion::parse(&identity)?.major < 6 {
+        return Err("LispBM reads require firmware 6.00 or later".into());
+    }
+    let mut download = LispCodeRead::default();
+    let mut bytes = Vec::new();
+    while let Some(command) = download.next_request() {
+        let reply = query_tcp(address, command, can_id)?;
+        bytes.extend(download.accept(&reply)?);
+    }
+    if bytes.is_empty() {
+        return Err("the controller has no stored LispBM program".into());
+    }
+    create_output(output, &bytes)?;
+    Ok(())
+}
+
 fn diagnostics(address: SocketAddr, can_id: Option<u8>, kind: DiagnosticKind) -> CommandResult {
     let reply = query_tcp(address, ReadCommand::Diagnostics(kind), can_id)?;
     print_json(&DiagnosticSnapshot::parse(&reply)?)
@@ -385,6 +406,10 @@ fn main() -> ExitCode {
             Err(message) => return usage_error(message),
         },
         ["pack-lisp", input, output] => pack_lisp(Path::new(input), Path::new(output)),
+        ["read-lisp", address, output, flags @ ..] => match parse_target(address, flags) {
+            Ok((address, node)) => read_lisp(address, node, Path::new(output)),
+            Err(message) => return usage_error(message),
+        },
         ["package-info", package] => package_info(Path::new(package)),
         ["build-package", descriptor, output] => {
             build_package(Path::new(descriptor), Path::new(output))
