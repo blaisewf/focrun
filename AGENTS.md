@@ -20,6 +20,7 @@ Controller Studio is a local-first VESC-compatible workbench. Use [ROADMAP.md](R
 ## Workbench and distribution
 
 - Keep the interface dark with the grouped sidebar, mobile drawer, and framed workspace. Make controls easy to find, keep keyboard focus visible, and put help beneath the control it describes. Maintain phone and widescreen layouts.
+- Use `rounded-lg` in markup and `--radius-lg` in CSS for interface surfaces and controls. Use the original transparent SVG for the workbench logo.
 - Keep browser hardware capabilities feature-detected. Use native transport adapters for platform APIs. The web worker and iPhone WebView use the same serialized WASM runtime.
 - Follow the [mobile and website build guide](docs/mobile-and-web.md) for Android, iPhone, and installable web previews. Keep public releases, mobile preview builds, and signing settings in their respective workflows.
 - Use this root guide for the entire monorepo. Next.js's duplicate agent-file generation is disabled.

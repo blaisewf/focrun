@@ -37,7 +37,9 @@ async function navigateView(page, name) {
 
 async function draftTool(page, name) {
   await page.getByRole("button", { name: "Draft tools", exact: true }).click();
-  await page.getByRole("region", { name: "Draft tools", exact: true }).getByRole("button", { name, exact: true }).click();
+  const popover = page.getByRole("region", { name: "Draft tools", exact: true });
+  assert.equal(await popover.evaluate(element => getComputedStyle(element).borderRadius), "8px");
+  await popover.getByRole("button", { name, exact: true }).click();
 }
 
 async function resetDraft(page) {
@@ -138,12 +140,25 @@ try {
   await page.getByRole("navigation", { name: "Parameter groups" }).waitFor();
   assert.equal(await page.locator("head link[rel='icon']").getAttribute("href"), "/app-icon.svg");
   await page.waitForFunction(() => document.querySelector("header img[src='/app-icon.svg']")?.naturalWidth > 0);
+  assert.deepEqual(await page.locator(".studio-sidebar .studio-brand").evaluate(image => {
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const style = getComputedStyle(image);
+    return [style.backgroundColor, style.borderRadius, context.getImageData(256, 32, 1, 1).data[3]];
+  }), ["rgba(0, 0, 0, 0)", "0px", 0]);
   assert.deepEqual(await page.getByRole("button", { name: "Connect", exact: true }).evaluate(button => {
     const body = getComputedStyle(document.body);
     return [document.documentElement.dataset.theme, body.backgroundColor,
       getComputedStyle(button).backgroundColor, body.fontFamily.includes("Inter Variable")];
   }), ["dark", "rgb(9, 9, 9)", "rgb(255, 255, 255)", true]);
   const motorType = page.getByRole("combobox", { name: "Motor Type", exact: true });
+  const mismatchedCorners = await page.locator(".studio-main, .studio-sidebar, .studio-config-controls, .studio-config-mode, .studio-parameter-groups button, .studio-accordion, .studio-option-note").evaluateAll(elements =>
+    elements.filter(element => getComputedStyle(element).borderRadius !== "8px")
+      .map(element => element.className || element.textContent.trim()));
+  assert.deepEqual(mismatchedCorners, []);
   await assertInlineHelp(motorType, /Field Oriented Control/);
   const otherModes = page.locator("summary").filter({ hasText: "Other option descriptions" }).first();
   await otherModes.click();

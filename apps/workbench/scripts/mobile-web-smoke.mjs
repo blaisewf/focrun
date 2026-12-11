@@ -58,16 +58,21 @@ async function testWebsite(browser, device) {
 
     await page.getByRole("region", { name: "Vehicle speed" }).locator("[data-reading]").waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    const dashboardCorners = await page.locator(".studio-mobile-header, .studio-main, .studio-instrument-panel, .studio-ride-details, .studio-segmented label > span, .studio-battery-progress").evaluateAll(elements =>
+      [...new Set(elements.map(element => getComputedStyle(element).borderRadius))]);
+    assert.deepEqual(dashboardCorners, ["8px"]);
     await page.getByRole("button", { name: "Connect", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Connect", exact: true });
     await dialog.getByText(/This browser offers simulator and offline tools/).waitFor();
+    assert.equal(await dialog.evaluate(element => getComputedStyle(element).borderRadius), "8px");
     assert.equal(await dialog.getByRole("button", { name: "Web Serial" }).count(), 0);
     await dialog.getByRole("button", { name: "Close connection panel" }).click();
 
     for (const name of ["Firmware", "Device files", "Dashboard"]) {
       await page.getByRole("button", { name: "Open navigation" }).click();
-      await page.getByRole("dialog", { name: "Studio navigation menu" })
-        .getByRole("button", { name, exact: true }).click();
+      const drawer = page.getByRole("dialog", { name: "Studio navigation menu" });
+      assert.equal(await drawer.evaluate(element => getComputedStyle(element).borderRadius), "8px");
+      await drawer.getByRole("button", { name, exact: true }).click();
       const workspace = page.getByRole("main", { name, exact: true });
       await workspace.waitFor();
       assert.deepEqual(await workspace.evaluate(element => [element === document.activeElement, getComputedStyle(element).outlineStyle]), [true, "none"]);

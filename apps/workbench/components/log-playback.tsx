@@ -85,7 +85,7 @@ export function LogPlayback({ worker, column, points, latest, samples, duration,
         <DescribedButton variant="ghost" description="Move the cursor back to the first sample."
           disabled={busy || position == null || position === 0} onClick={() => seek(0)}><RotateCcw aria-hidden="true" />Restart cursor</DescribedButton>
       </div>
-      {cursor ? <dl aria-label="Recorded sample" className="grid gap-1 border-l-2 border-primary bg-muted px-3 py-2 text-sm tabular-nums">
+      {cursor ? <dl aria-label="Recorded sample" className="grid gap-1 rounded-lg border-l-2 border-primary bg-muted px-3 py-2 text-sm tabular-nums">
         <dt>{column.name} · {offset(cursor.elapsed)}</dt>
         <dd className="font-semibold">{cursor.value == null ? "Unavailable"
           : cursor.value.toLocaleString(undefined, { maximumFractionDigits: 6 }) + (column.unit ? " " + column.unit : "")}</dd>

@@ -856,11 +856,11 @@ export function Workbench() {
                 <Input ref={parameterSearch} type="search" aria-label="Search parameters" aria-keyshortcuts="Control+K Meta+K"
                   placeholder="Search parameters" className="bg-card pl-9 md:pr-18"
                   aria-describedby="parameter-search-help" value={search} disabled={busy} onChange={(event) => { setSearch(event.currentTarget.value); setReview(false); }} />
-                <kbd aria-hidden="true" className="pointer-events-none absolute top-1.5 right-2 hidden rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground md:block">Ctrl / ⌘ K</kbd>
+                <kbd aria-hidden="true" className="pointer-events-none absolute top-1.5 right-2 hidden rounded-lg border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground md:block">Ctrl / ⌘ K</kbd>
                 <ControlHelp id="parameter-search-help">Search by name, parameter ID or description across the current firmware schemas.</ControlHelp>
               </div>
               <DescribedButton description="Compare your draft with its starting configuration." variant={review ? "secondary" : "default"} onClick={() => setReview(!review)} aria-pressed={review}>
-                Review changes <span className="min-w-5 rounded border border-current/20 px-1 text-center text-xs">{draftChangeCount}</span>
+                Review changes <span className="min-w-5 rounded-lg border border-current/20 px-1 text-center text-xs">{draftChangeCount}</span>
               </DescribedButton>
             </div>
 

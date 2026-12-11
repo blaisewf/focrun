@@ -67,12 +67,13 @@ select {
     color: var(--foreground);
     box-shadow: 0 12px 30px #000b;
   }
-  option { min-height: 2.4rem; align-items: center; padding: 0.45rem 0.65rem; }
+  option { min-height: 2.4rem; align-items: center; padding: 0.45rem 0.65rem; border-radius: var(--radius-lg); }
   option:checked { background: var(--secondary); }
   option:is(:hover, :focus-visible) { background: var(--accent); }
 }
 
 @layer base {
+  button, input, select, summary { border-radius: var(--radius-lg); }
   :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 }
 
@@ -151,7 +152,7 @@ select {
   flex: 0 0 0.42rem;
   height: 0.42rem;
   border: 1px solid var(--muted-foreground);
-  border-radius: 50%;
+  border-radius: var(--radius-lg);
 }
 .studio-connection-status[data-connected="true"]::before, .studio-sampling-state[data-live="true"]::before {
   border-color: var(--primary);
@@ -222,7 +223,7 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
   min-height: 4.75rem;
   padding: 0.65rem 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-lg);
   background: var(--background);
 }
 .studio-mode-option:hover:not(:disabled) { background: var(--muted); }
@@ -277,7 +278,7 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
   display: grid;
   gap: 0.25rem;
   border-inline-start: 2px solid var(--muted-foreground);
-  border-radius: 0.25rem;
+  border-radius: var(--radius-lg);
   background: var(--muted);
   padding: 0.65rem 0.85rem;
   font-size: 0.875rem;
@@ -363,7 +364,7 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
   height: 1.4rem;
   place-items: center;
   border: 1px solid var(--border);
-  border-radius: 0.3rem;
+  border-radius: var(--radius-lg);
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
 }
@@ -386,6 +387,7 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
   max-width: none;
   max-height: min(45rem, calc(100dvh - 2rem));
   margin: auto;
+  overflow: hidden;
   border: 1px solid var(--input);
   border-radius: var(--radius-lg);
   background: var(--card);
@@ -401,7 +403,6 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
     inset: auto 0 0;
     width: 100%;
     max-height: calc(100dvh - max(0.75rem, env(safe-area-inset-top, 0px)));
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
   .studio-dialog-content { padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
@@ -411,7 +412,6 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
   max-height: none;
   height: auto;
   margin: 0;
-  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
 }
 .studio-nav-drawer .studio-dialog-frame { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 
@@ -454,6 +454,7 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
 }
 .studio-instrument-panel {
   min-width: 0;
+  overflow: clip;
   border: 1px solid var(--input);
   border-top-color: #535353;
   border-radius: var(--radius-lg);
@@ -503,7 +504,7 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
   position: absolute;
   inset: 0 0 auto;
   aspect-ratio: 1;
-  border-radius: 50%;
+  clip-path: circle(50%);
 }
 .studio-dial-arc {
   inset-inline: 8%;
@@ -568,7 +569,6 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   background: #0d0d0d;
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 .studio-metric {
   display: grid;
@@ -583,7 +583,7 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
 .studio-metric h2 svg { flex: 0 0 0.875rem; width: 0.875rem; height: 0.875rem; }
 .studio-metric-value { font-size: clamp(1.45rem, 2.55vw, 2.3rem); }
 .studio-metric-value span { letter-spacing: 0; }
-.studio-ride-details { border: 1px solid var(--border); background: #0e0e0e; }
+.studio-ride-details { overflow: clip; border: 1px solid var(--border); background: #0e0e0e; }
 .studio-ride-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1px; background: var(--border); }
 .studio-ride-groups > div { background: #101010; }
 .studio-throttle { width: 100%; height: 2rem; accent-color: var(--primary); }
@@ -612,7 +612,7 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
   height: 0.4rem;
   overflow: hidden;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-lg);
   appearance: none;
   background: var(--border);
   color: var(--primary);
@@ -648,7 +648,7 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
   height: 1.3rem;
   appearance: none;
   border: 1px solid var(--muted-foreground);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-lg);
   background: var(--card);
   cursor: pointer;
 }
@@ -657,7 +657,7 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
   position: absolute;
   inset: 0.14rem auto 0.14rem 0.14rem;
   aspect-ratio: 1;
-  border-radius: 50%;
+  border-radius: var(--radius-lg);
   background: var(--muted-foreground);
   transition: transform 140ms;
 }

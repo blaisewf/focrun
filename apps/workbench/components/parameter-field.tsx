@@ -67,7 +67,7 @@ export function ParameterField({ parameter, value, changed, help, catalog, disab
           {editor.type === "help" || (editor.type === "bits" && parameter.options.length > 0) ? (
             <p className="text-base font-semibold">{parameter.label}</p>
           ) : <label className="text-base font-semibold" htmlFor={id}>{parameter.label}</label>}
-          {changed ? <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-accent-foreground">Edited</span> : null}
+          {changed ? <span className="rounded-lg bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-accent-foreground">Edited</span> : null}
         </div>
         <div className="mt-1 wrap-anywhere text-xs text-muted-foreground">{parameter.key}</div>
       </div>
