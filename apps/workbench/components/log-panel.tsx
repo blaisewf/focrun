@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { WorkspaceHeading } from "@/components/workspace-heading";
 import { ArrowDownToLine, ChartNoAxesCombined, FolderOpen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -131,11 +132,11 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
             </div>
             <div className="space-y-1.5">
               <label className="flex items-center gap-2 text-sm text-muted-foreground">Signal
-                <select aria-describedby="log-signal-help" value={field} disabled={busy || !column} className="h-9 max-w-48 rounded-lg border border-border px-2 text-foreground"
+                <Select aria-describedby="log-signal-help" value={field} disabled={busy || !column} className="max-w-48"
                 onChange={(event) => void choose(event.currentTarget.value)}>
                 {file.summary.columns.filter(({ timestamp }) => !timestamp).map(({ key, name, unit }) =>
                   <option value={key} key={key}>{name}{unit ? " (" + unit + ")" : ""}</option>)}
-                </select>
+                </Select>
               </label>
               <ControlHelp id="log-signal-help">Choose which recorded column to plot. Its name and units come from the log file.</ControlHelp>
             </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select } from "@/components/ui/select";
 import { useId, useState } from "react";
 
 import { ParameterDescription } from "@/components/parameter-description";
@@ -61,7 +63,7 @@ export function ParameterField({ parameter, value, changed, help, catalog, disab
   }
 
   return (
-    <div className="studio-parameter border-b border-border last:border-0">
+    <article className="studio-parameter rounded-lg border border-border bg-background">
       <div className="studio-parameter-label min-w-0">
         <div className="flex items-baseline gap-2">
           {editor.type === "help" || (editor.type === "bits" && parameter.options.length > 0) ? (
@@ -75,25 +77,25 @@ export function ParameterField({ parameter, value, changed, help, catalog, disab
         <div className="studio-parameter-control min-w-0">
           {editor.type === "boolean" ? (
             <div className="inline-flex min-h-11 items-center gap-2.5 text-sm font-medium text-foreground">
-              <input id={id} type="checkbox" role="switch" className="studio-switch"
+              <Checkbox id={id} role="switch"
                 disabled={disabled} aria-describedby={describedBy} aria-invalid={Boolean(error)}
                 checked={value?.type === "boolean" && value.value} onChange={(event) => void commit(String(event.currentTarget.checked))} />
               <span aria-hidden="true">{value?.value ? "On" : "Off"}</span>
             </div>
           ) : editor.type === "choice" ? (
-            <select id={id} className="h-11 w-full rounded-lg border border-input px-3 text-base" value={realValue}
+            <Select id={id} className="w-full" value={realValue}
               disabled={disabled} aria-describedby={describedBy} aria-invalid={Boolean(error)}
               onChange={(event) => void commit(event.currentTarget.value)}>
               {value?.type === "choice" && parameter.options[value.value] === undefined
                 ? <option value={value.value}>Unknown ({value.value})</option> : null}
               {parameter.options.map((option, index) => <option key={index} value={index}>{option}</option>)}
-            </select>
+            </Select>
           ) : editor.type === "bits" && parameter.options.length > 0 ? (
             <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-1" aria-describedby={describedBy}>
               <legend className="sr-only">{parameter.label}</legend>
               {parameter.options.slice(0, 8).map((label, bit) => (
                 <label key={bit} className="flex items-center gap-2 text-xs">
-                  <input type="checkbox" className="size-4 shrink-0 accent-primary"
+                  <Checkbox
                     checked={(Number(value?.value ?? 0) & (1 << bit)) !== 0}
                     onChange={() => void commit(String(Number(value?.value ?? 0) ^ (1 << bit)))} />
                   {label}
@@ -144,7 +146,7 @@ export function ParameterField({ parameter, value, changed, help, catalog, disab
           </div> : null}
         </dl> : null}
       </div>
-    </div>
+    </article>
   );
 }
 

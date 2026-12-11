@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { Calculator, ClipboardCheck } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 
@@ -8,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { WorkspaceHeading } from "@/components/workspace-heading";
 import type { SetupCalculation, SetupInput, WorkspaceWorker } from "@/lib/workspace";
 
-const selectClass = "h-9 w-full rounded-lg border border-input bg-card px-2.5 text-sm";
 
 function NumberField({ name, label, description, min, max, step = "any" }: {
   name: string;
@@ -33,11 +33,11 @@ function BatteryInputs() {
       description="Count the cell groups connected in series. For a 12S4P pack, enter 12. Parallel cells increase capacity." />
     <div className="space-y-1.5">
       <label htmlFor="cutoff-profile" className="text-sm font-medium">Per-cell voltages</label>
-      <select id="cutoff-profile" className={selectClass} name="cutoff" value={custom ? "custom" : "preset"} aria-describedby="cutoff-profile-help"
+      <Select id="cutoff-profile" name="cutoff" value={custom ? "custom" : "preset"} aria-describedby="cutoff-profile-help"
         onChange={(event) => setCustom(event.currentTarget.value === "custom")}>
         <option value="preset">VESC Tool lithium-ion preset</option>
         <option value="custom">Enter pack-specific voltages</option>
-      </select>
+      </Select>
       <ControlHelp id="cutoff-profile-help">{custom
         ? "Use the pack manufacturer’s limits for operation under load. The controller applies the resulting thresholds to total pack voltage."
         : "The preset starts tapering at 3.40 V per cell and ends at 3.10 V per cell for 4.2 V lithium-ion cells. Verify these values against your pack and BMS specifications."}</ControlHelp>
@@ -62,12 +62,12 @@ function DrivetrainInputs() {
       description="Enter an electrical speed to evaluate. Use a negative value to calculate signed reverse speed." />
     <div className="space-y-1.5">
       <label htmlFor="setup-drive" className="text-sm font-medium">Drive type</label>
-      <select id="setup-drive" className={selectClass} name="drive" value={drive} aria-describedby="setup-drive-help"
+      <Select id="setup-drive" name="drive" value={drive} aria-describedby="setup-drive-help"
         onChange={(event) => setDrive(event.currentTarget.value)}>
         <option value="direct">Direct drive</option>
         <option value="teeth">Pulley or sprocket tooth counts</option>
         <option value="ratio">Known overall ratio</option>
-      </select>
+      </Select>
       <ControlHelp id="setup-drive-help">{drive === "direct"
         ? "Use 1:1 when the motor shaft and wheel turn at the same speed."
         : drive === "teeth" ? "Use the driven wheel tooth count divided by the motor tooth count for a single-stage drive."

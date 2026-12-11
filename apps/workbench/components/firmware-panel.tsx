@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { WorkspaceHeading } from "@/components/workspace-heading";
 import { ArrowDownToLine, FileUp, Play } from "lucide-react";
 import { useRef, useState } from "react";
@@ -92,10 +93,10 @@ export function FirmwarePanel({ worker }: { worker: WorkspaceWorker | null }) {
               <p className="mt-1 text-sm text-muted-foreground">{selection.file.size.toLocaleString()} file bytes</p>
             </div>
             <label className="flex items-center gap-2 text-sm text-muted-foreground">Image format
-              <select value={selection.format} aria-describedby="firmware-format-help" className="h-9 max-w-full rounded-lg border border-border px-2 text-foreground" disabled={busy}
+              <Select value={selection.format} aria-describedby="firmware-format-help" className="max-w-full" disabled={busy}
                 onChange={(event) => void inspect(selection.file, event.currentTarget.value as FirmwareFormat)}>
                 {formats.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
-              </select>
+              </Select>
             </label>
           </div>
           <dl id="firmware-format-help" className="mt-3 grid gap-2 text-xs leading-relaxed sm:grid-cols-3">

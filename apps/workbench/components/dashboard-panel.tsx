@@ -1,11 +1,12 @@
 "use client";
 
-import { Activity, Battery, CircleGauge, Gauge, Microchip, Pause, Play, Route, Thermometer, Zap } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Microchip, Pause, Play, Route, Zap } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { ControlHelp, DescribedButton } from "@/components/control-help";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { useStudioMessages } from "@/lib/studio-language";
+import type { Preferences } from "@/lib/preferences";
 import type { DashboardTelemetry } from "@/lib/workspace";
 
 const speedUnits = {
@@ -17,79 +18,69 @@ function display(value: number | null | undefined, digits = 1) {
   return value == null ? "—" : value.toLocaleString(undefined, { maximumFractionDigits: digits });
 }
 
-function SpeedDial({ value, unit, extent, legacy }: {
-  value: number | null;
-  unit: string;
-  extent: number;
-  legacy: boolean;
-}) {
-  const { dashboard: copy } = useStudioMessages();
-  const arc = Math.min(Math.abs(value ?? 0) / extent, 1) * 270;
-  return <section aria-label={copy.speed} className="studio-speed">
-    <h2 className="studio-kicker flex items-center justify-center gap-2"><CircleGauge size={16} aria-hidden="true" />{copy.speed}</h2>
-    <div className="studio-dial" style={{ "--dial-end": arc + "deg" } as CSSProperties}>
-      <div className="studio-dial-arc" aria-hidden="true" />
-      <div className="studio-dial-ticks" aria-hidden="true" />
-      <div className="studio-dial-value">
-        <p data-reading={value ?? undefined}>{display(value)}</p>
-        <span>{unit}{value != null && value < 0 ? " · " + copy.reverse : ""}</span>
-      </div>
-      <div aria-hidden="true" className="studio-dial-scale"><span>0</span><span>{extent}</span></div>
-    </div>
-    <p className="studio-reading-help">{legacy ? copy.legacySpeed : copy.speedHelp}</p>
-  </section>;
-}
-
 const currentExtent = 60;
 const traceLength = 40;
 
-function CurrentInstrument({ value, history, power, instantUse, distanceUnit }: {
-  value?: number | null;
-  history: number[];
-  power: number | null;
-  instantUse: number | null;
-  distanceUnit: string;
+function InstrumentDial({ name, value, units, min = 0, max, primary, power, children }: {
+  name: string;
+  value: number | null | undefined;
+  units: string;
+  min?: number;
+  max: number;
+  primary?: boolean;
+  power?: boolean;
+  children?: ReactNode;
 }) {
+  const available = value != null && Number.isFinite(value);
+  const start = (0 - min) / (max - min) * 270;
+  const magnitude = available ? (primary ? Math.abs(value) : value) : null;
+  const position = magnitude == null ? start : (Math.min(max, Math.max(min, magnitude)) - min) / (max - min) * 270;
+  const style = {
+    "--dial-start": Math.min(start, position) + "deg",
+    "--dial-end": Math.max(start, position) + "deg",
+    "--needle": position - 135 + "deg",
+  } as CSSProperties;
+  return <section aria-label={name} className={"studio-instrument" + (primary ? " studio-instrument-primary" : "")}>
+    <h2 className="studio-instrument-label">{name}</h2>
+    <div className="studio-dial" style={style}>
+      <div aria-hidden="true" className="studio-dial-arc" />
+      <div aria-hidden="true" className="studio-dial-ticks" />
+      {available ? <div aria-hidden="true" className="studio-dial-needle" /> : null}
+      <div className="studio-dial-value">
+        <p data-reading={available ? value : undefined} data-reading-power={power && available ? value : undefined}>{display(available ? value : null, power ? 0 : 1)}</p>
+        <span>{units}</span>
+      </div>
+      <div aria-hidden="true" className="studio-dial-scale"><span>{power ? (min / 1000) + "k" : min}</span><span>{power ? (max / 1000) + "k" : max}</span></div>
+    </div>
+    {children ? <div className="studio-instrument-detail">{children}</div> : null}
+  </section>;
+}
+
+function CurrentHistory({ history }: { history: number[] }) {
   const { dashboard: copy } = useStudioMessages();
-  const position = value == null ? 0 : Math.max(-1, Math.min(1, value / currentExtent));
   const traceExtent = Math.max(currentExtent, ...history.map(Math.abs));
   const points = history.map((sample, index) =>
     (traceLength - history.length + index) / (traceLength - 1) * 240 + "," + (32 - sample / traceExtent * 29)
   ).join(" ");
+  return <figure className="studio-trace rounded-lg border border-border bg-card p-4" aria-label={copy.currentHistory}>
+    <figcaption className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+      <span>{copy.currentHistory}</span>
+      <span>{history.length ? (history.length === 1 ? copy.oneSample : copy.manySamples)
+        .replace("{count}", history.length.toLocaleString()) : copy.waitingForSamples}</span>
+    </figcaption>
+    <svg viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 32H240" stroke="currentColor" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" opacity=".25" />
+      {history.length > 1 ? <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /> : null}
+    </svg>
+    <p className="mt-2 text-xs text-muted-foreground">{copy.currentHelp}</p>
+  </figure>;
+}
 
-  return <section aria-label={copy.current} className="studio-current">
-    <h2 className="studio-kicker flex items-center gap-2"><Zap size={16} aria-hidden="true" />{copy.current}</h2>
-    <p className="studio-current-value"><span data-reading={value ?? undefined}>{display(value)}</span> <small>A</small></p>
-    <div className="studio-current-meter" aria-hidden="true">
-      <div className="studio-current-segments">
-        <span style={{ left: Math.min(50, 50 + position * 50) + "%", width: Math.abs(position) * 50 + "%" }} />
-      </div>
-      <div className="studio-current-zero" />
-    </div>
-    <div className="studio-meter-labels" aria-hidden="true"><span>−{currentExtent} A</span><span>0</span><span>+{currentExtent} A</span></div>
-    <p className="studio-reading-help">{copy.currentHelp}</p>
-    <dl className="mt-2 grid gap-1 text-sm">
-      <div className="flex flex-wrap justify-between gap-x-3">
-        <dt className="text-muted-foreground">{copy.inputPower}</dt>
-        <dd className="font-medium tabular-nums" data-reading-power={power ?? undefined}>{display(power, 0)} W</dd>
-      </div>
-      <div className="flex flex-wrap justify-between gap-x-3">
-        <dt className="text-muted-foreground">{copy.instantConsumption}</dt>
-        <dd className="font-medium tabular-nums">{instantUse == null ? "—" : display(instantUse) + " Wh/" + distanceUnit}</dd>
-      </div>
-    </dl>
-    <figure className="studio-trace">
-      <figcaption className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>{copy.currentHistory}</span>
-        <span>{history.length ? (history.length === 1 ? copy.oneSample : copy.manySamples)
-          .replace("{count}", history.length.toLocaleString()) : copy.waitingForSamples}</span>
-      </figcaption>
-      <svg viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 32H240" stroke="currentColor" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" opacity=".25" />
-        {history.length > 1 ? <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /> : null}
-      </svg>
-    </figure>
-  </section>;
+function formatUptime(milliseconds: number | null | undefined) {
+  if (milliseconds == null) return "—";
+  const seconds = Math.floor(milliseconds / 1000);
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(part => String(part).padStart(2, "0")).join(":");
 }
 
 function inputPower(values: DashboardTelemetry | null) {
@@ -105,9 +96,6 @@ function RideDetails({ values, unit, topSpeed, peakPower, consumption }: {
 }) {
   const { dashboard: copy } = useStudioMessages();
   const convertDistance = (metres?: number | null) => metres == null ? null : metres / unit.metresPerUnit;
-  const uptime = values?.uptime_ms == null ? null : Math.floor(values.uptime_ms / 1_000);
-  const duration = uptime == null ? "—" : [Math.floor(uptime / 3_600), Math.floor(uptime / 60) % 60, uptime % 60]
-    .map(part => String(part).padStart(2, "0")).join(":");
   const reading = (value: number | null | undefined, symbol = "", digits = 1) =>
     value == null ? "—" : display(value, digits) + (symbol ? " " + symbol : "");
   const groups = [
@@ -128,7 +116,7 @@ function RideDetails({ values, unit, topSpeed, peakPower, consumption }: {
     { title: copy.controllerGroup, icon: Microchip, rows: [
       [copy.controllerId, reading(values?.controller_id, "", 0)],
       [copy.controllerCount, reading(values?.controller_count, "", 0)],
-      [copy.uptime, duration],
+      [copy.uptime, formatUptime(values?.uptime_ms)],
       [copy.pidPosition, reading(values?.pid_position, "°", 2)],
     ] },
   ];
@@ -149,12 +137,14 @@ function RideDetails({ values, unit, topSpeed, peakPower, consumption }: {
   </section>;
 }
 
-export function DashboardPanel({ source, interval, read, enabled, legacy, virtualThrottle, setVirtualThrottle }: {
+export function DashboardPanel({ source, interval, read, enabled, legacy, units, onUnitsChange, virtualThrottle, setVirtualThrottle }: {
   source: string;
   interval: number;
   read: () => Promise<DashboardTelemetry>;
   enabled: boolean;
   legacy: boolean;
+  units: Preferences["speedUnits"];
+  onUnitsChange: (units: Preferences["speedUnits"]) => void;
   virtualThrottle: number | null;
   setVirtualThrottle?: (percent: number | null) => Promise<void>;
 }) {
@@ -167,7 +157,6 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, virtua
   }>({ values: null, currentHistory: [], topSpeed: null, peakPower: null });
   const [live, setLive] = useState(true);
   const [error, setError] = useState("");
-  const [units, setUnits] = useState<keyof typeof speedUnits>("metric");
   const [lastReading, setLastReading] = useState<number | null>(null);
   const existingRead = useRef(read);
   useEffect(() => { existingRead.current = read; }, [read]);
@@ -235,14 +224,50 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, virtua
     </header>
     <div className="studio-instrument-panel">
       <div className="studio-instrument-toolbar">
-        <div className="min-w-0">
-          <p role="status" className="studio-sampling-state" data-live={live && enabled && Boolean(values)}>{state}</p>
-          <p className="mt-1 wrap-anywhere text-xs leading-relaxed text-muted-foreground">{source}</p>
-          {!live && lastReading ? <p className="mt-1 text-xs text-muted-foreground">{copy.lastReading.replace("{time}", new Date(lastReading).toLocaleTimeString())}</p> : null}
+        <p role="status" className="studio-sampling-state" data-live={live && enabled && Boolean(values)}>{state}</p>
+        <p className="mt-1 wrap-anywhere text-xs leading-relaxed text-muted-foreground">{source}</p>
+        {!live && lastReading ? <p className="mt-1 text-xs text-muted-foreground">{copy.lastReading.replace("{time}", new Date(lastReading).toLocaleTimeString())}</p> : null}
+      </div>
+      {error ? <p role="alert" className="border-b border-border p-3 text-sm text-destructive">{error}</p> : null}
+      <div className="studio-cluster">
+        <div className="studio-cluster-row">
+          <InstrumentDial name={copy.current} value={values?.input_current_a} units="A" min={-currentExtent} max={currentExtent}>
+            <span>{copy.motorCurrentReading.replace("{value}", display(values?.motor_current_a))}</span>
+          </InstrumentDial>
+          <InstrumentDial name={copy.inputPower} value={power} units="W" min={-8000} max={8000} power />
+          <InstrumentDial name={copy.dutyCycle} value={values?.duty_ratio == null ? null : values.duty_ratio * 100} units="%" min={-100} max={100} />
         </div>
+        <div className="studio-cluster-main">
+          <InstrumentDial name={copy.speed} value={speed} units={unit.symbol} max={unit.scale} primary>
+            <span>{legacy ? copy.legacySpeed : speed != null && speed < 0 ? copy.reverse : copy.speedHelp}</span>
+            {legacy && values?.electrical_rpm != null ? <span>{display(values.electrical_rpm, 0)} eRPM</span> : null}
+          </InstrumentDial>
+          <InstrumentDial name={copy.battery} value={charge} units="%" max={100}>
+            <span>{display(values?.input_voltage_v)} V</span>
+            {charge != null ? <progress aria-label={copy.estimatedCharge} className="studio-battery-progress" value={charge} max={100} /> : null}
+            <span>{copy.estimatedRange} <strong>{range == null ? "—" : display(range) + " " + unit.distance}</strong></span>
+          </InstrumentDial>
+        </div>
+        <div className="studio-cluster-row">
+          <InstrumentDial name={copy.escTemperature} value={values?.fet_temperature_c} units="°C" max={120} />
+          <InstrumentDial name={copy.instantConsumption} value={instantUse} units={"Wh/" + unit.distance} min={-50} max={50}>
+            <span>{copy.averageShort} <strong>{display(consumption)}</strong></span>
+          </InstrumentDial>
+          <InstrumentDial name={copy.motorTemperature} value={values?.motor_temperature_c} units="°C" max={120} />
+        </div>
+        <dl aria-label={copy.tripAndFaults} className="studio-trip-grid rounded-lg border border-border bg-card">
+          <div><dt>{copy.odometer}</dt><dd>{values?.odometer_m == null ? "—" : display(values.odometer_m / unit.metresPerUnit) + " " + unit.distance}</dd></div>
+          <div><dt>{copy.tripDistance}</dt><dd>{distance == null ? "—" : display(distance) + " " + unit.distance}</dd></div>
+          <div><dt>{copy.uptime}</dt><dd>{formatUptime(values?.uptime_ms)}</dd></div>
+        </dl>
+        <p className={values?.fault_code ? "text-sm text-destructive" : "text-xs text-muted-foreground"}>
+          {values?.fault_code == null ? copy.faultUnavailable : values.fault_code ? copy.faultCode.replace("{code}", String(values.fault_code)) : copy.noFault}
+        </p>
+      </div>
+      <div className="studio-instrument-footer">
         <div className="studio-instrument-controls">
           <div className="space-y-1.5">
-            <SegmentedChoice label={copy.speedUnits} value={units} onChange={setUnits} helpId="dashboard-units-help"
+            <SegmentedChoice label={copy.speedUnits} value={units} onChange={onUnitsChange} helpId="dashboard-units-help"
               options={[{ value: "metric", label: speedUnits.metric.symbol }, { value: "imperial", label: speedUnits.imperial.symbol }]} />
             <ControlHelp id="dashboard-units-help">{copy.speedUnitsHelp}</ControlHelp>
           </div>
@@ -253,42 +278,8 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, virtua
           </DescribedButton>
         </div>
       </div>
-      {error ? <p role="alert" className="border-b border-border p-3 text-sm text-destructive">{error}</p> : null}
-      <div className="studio-instruments">
-        <SpeedDial value={speed} unit={unit.symbol} extent={unit.scale} legacy={legacy} />
-        <CurrentInstrument value={values?.input_current_a} history={currentHistory} power={power} instantUse={instantUse} distanceUnit={unit.distance} />
-      </div>
-      <div className="studio-metric-rail">
-        <div className="studio-metric">
-          <h2 className="studio-kicker flex items-center gap-2"><Battery size={17} aria-hidden="true" />{copy.battery}</h2>
-          <p className="studio-metric-value">{display(values?.input_voltage_v)} <span className="text-sm text-muted-foreground">V</span></p>
-          {charge != null ? <div>
-            <p className="mb-1 text-xs text-muted-foreground">{copy.estimatedCharge} {display(charge, 0)}%</p>
-            <progress aria-label={copy.estimatedCharge} className="studio-battery-progress" value={charge} max={100} />
-          </div> : null}
-          <p className="text-xs text-muted-foreground">{copy.estimatedRange}{" "}
-            <span className="font-medium text-foreground tabular-nums">{range == null ? "—" : display(range) + " " + unit.distance}</span>
-          </p>
-        </div>
-        <div className="studio-metric">
-          <h2 className="studio-kicker flex items-center gap-2"><Activity size={17} aria-hidden="true" />{copy.motorLoad}</h2>
-          <p className="studio-metric-value">{display(values?.motor_current_a)} <span className="text-sm text-muted-foreground">{copy.motorCurrent}</span></p>
-          <p className="text-xs text-muted-foreground">{display(values?.electrical_rpm, 0)} eRPM · {values?.duty_ratio == null ? "—" : display(values.duty_ratio * 100)}% {copy.duty}</p>
-        </div>
-        <div className="studio-metric">
-          <h2 className="studio-kicker flex items-center gap-2"><Thermometer size={17} aria-hidden="true" />{copy.temperatures}</h2>
-          <p className="studio-metric-value">{display(values?.fet_temperature_c)} <span className="text-sm text-muted-foreground">{copy.controllerTemp}</span></p>
-          <p className="text-xs text-muted-foreground">{display(values?.motor_temperature_c)} {copy.motorTemp}</p>
-        </div>
-        <div className="studio-metric">
-          <h2 className="studio-kicker flex items-center gap-2"><Gauge size={17} aria-hidden="true" />{copy.tripAndFaults}</h2>
-          <p className="studio-metric-value">{display(distance, 2)} <span className="text-sm text-muted-foreground">{unit.distance} {copy.sinceBoot}</span></p>
-          <p className={values?.fault_code ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"}>
-            {values?.fault_code == null ? copy.faultUnavailable : values.fault_code ? copy.faultCode.replace("{code}", String(values.fault_code)) : copy.noFault}
-          </p>
-        </div>
-      </div>
     </div>
+    <CurrentHistory history={currentHistory} />
     {setVirtualThrottle ? <div className="rounded-lg border border-border bg-background p-4">
       <label className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium" htmlFor="virtual-throttle">
         {copy.virtualThrottle} <span className="tabular-nums text-muted-foreground">{virtualThrottle == null ? copy.automaticDemo : virtualThrottle + "%"}</span>

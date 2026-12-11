@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  Activity, Cable, Calculator, ChevronRight, ClipboardPlus, FileChartColumn, FileCode2, Gauge,
-  HardDrive, HeartPulse, Menu, Microchip, Network, Package, SlidersHorizontal, X,
+  Activity, Cable, Calculator, ClipboardPlus, FileChartColumn, FileCode2, Gauge,
+  HardDrive, HeartPulse, Menu, Microchip, Network, Package, Settings, SlidersHorizontal, X,
 } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -36,13 +36,13 @@ const navigation = [
       { id: "packages", icon: Package },
     ],
   },
+  { label: "appGroup", items: [{ id: "settings", icon: Settings }] },
 ] as const;
 
 export type StudioView = (typeof navigation)[number]["items"][number]["id"];
 
 type NavigationProps = {
   view: StudioView;
-  ready: boolean;
   onNavigate: (view: StudioView) => void;
 };
 
@@ -50,7 +50,7 @@ function Brand() {
   return <img src="/app-icon.svg" alt="Controller Studio" width={52} height={52} className="studio-brand" />;
 }
 
-function StudioNavigation({ view, ready, onNavigate }: NavigationProps) {
+function StudioNavigation({ view, onNavigate }: NavigationProps) {
   const hintId = useId();
   const messages = useStudioMessages();
   return <nav aria-label={messages.navigation.workspace} className="studio-sidebar-nav">
@@ -61,11 +61,10 @@ function StudioNavigation({ view, ready, onNavigate }: NavigationProps) {
           <li key={id}>
             <button type="button" className="studio-nav-item w-full rounded-lg"
               aria-current={view === id ? "page" : undefined} aria-label={messages.views[id].title} aria-describedby={hintId + id}
-              disabled={id !== "configuration" && !ready} onClick={() => onNavigate(id)}>
+              onClick={() => onNavigate(id)}>
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1 wrap-anywhere">{messages.views[id].title}</span>
               <span id={hintId + id} className="sr-only">{messages.views[id].description}</span>
-              {view === id ? <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" /> : null}
             </button>
           </li>
         ))}
@@ -110,6 +109,7 @@ export function StudioShell({
   children, view, ready, connected, simulated, connectionOpen, setupOpen, onNavigate, onConnect, onSetup,
 }: NavigationProps & {
   children: ReactNode;
+  ready: boolean;
   connected: string;
   simulated: boolean;
   connectionOpen: boolean;
@@ -153,7 +153,7 @@ export function StudioShell({
     <aside aria-label={messages.navigation.sidebar} className="studio-sidebar">
       <header className="studio-sidebar-brand"><Brand /></header>
       <SetupButton ready={ready} open={setupOpen} onClick={onSetup} />
-      <StudioNavigation view={view} ready={ready} onNavigate={navigate} />
+      <StudioNavigation view={view} onNavigate={navigate} />
       <footer className="studio-sidebar-footer">
         <Connection {...connection} />
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
@@ -184,7 +184,7 @@ export function StudioShell({
         </header>
         <div className="studio-dialog-content">
           <SetupButton ready={ready} open={setupOpen} onClick={() => { drawer.current?.close(); onSetup(); }} />
-          <StudioNavigation view={view} ready={ready} onNavigate={navigate} />
+          <StudioNavigation view={view} onNavigate={navigate} />
         </div>
       </div>
     </dialog>

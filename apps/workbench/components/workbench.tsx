@@ -1,11 +1,13 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { WorkspaceHeading } from "@/components/workspace-heading";
 import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, DatabaseBackup, FileCode2, Search, SlidersHorizontal } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { BackupsPanel } from "@/components/backups-panel";
 import { ProfilesPanel } from "@/components/profiles-panel";
+import { PreferencesPanel } from "@/components/preferences-panel";
 import { ConnectionPanel } from "@/components/connection-panel";
 import { DashboardPanel } from "@/components/dashboard-panel";
 import { DeviceSetupPanel } from "@/components/device-setup-panel";
@@ -32,6 +34,7 @@ import { NoticeToast } from "@/components/ui/toast";
 import type { SimulatedDeviceWrite } from "@/lib/device-files";
 import { missingParameterDescription, parameterGuidance } from "@/lib/parameter-guidance";
 import { helpExcerpt, parseParameterHelp, type ParameterHelp } from "@/lib/parameter-help";
+import { defaultPreferences, readPreferences, writePreferences, type Preferences } from "@/lib/preferences";
 import { deleteProfile, savedBackups, savedDraft, savedProfiles, saveBackup, saveDraft, saveProfileConfiguration, type Backup, type ProfileKind, type VehicleProfile } from "@/lib/drafts";
 import { formattedValue, identityVersion, schemaAsset, WorkspaceWorker, type ConfigCommand, type ConfigKind, type DiagnosticKind, type Draft, type Group, type GroupItem, type Identity, type InputMapping, type NewMotorSetup, type OpenWorkspace, type Parameter, type SetupInput } from "@/lib/workspace";
 
@@ -70,7 +73,10 @@ export function Workbench() {
   const parameterSearch = useRef<HTMLInputElement>(null);
   const [focusSearch, setFocusSearch] = useState(false);
   const [view, setView] = useState<StudioView>("dashboard");
+  const [preferences, setPreferences] = useState(defaultPreferences);
+  const [storageWarning, setStorageWarning] = useState(false);
   const link = useRef<DeviceLink | null>(null);
+  const pendingMeasurement = useRef<Promise<Uint8Array> | null>(null);
   const motorSetup = useRef<MotorSetupSession | null>(null);
   const [virtualThrottle, setVirtualThrottle] = useState<Record<number, number | null>>({});
   const throttleRequests = useRef(new Map<number, number>());
@@ -109,6 +115,22 @@ export function Workbench() {
   const dialogOpen = showConnect || Boolean(profiles) || Boolean(backups);
   const relatedKind = kind === "motor" ? "application" : "motor";
   const relatedPath = kind === "custom" ? null : schemaAsset(version, relatedKind);
+
+  useEffect(() => {
+    try {
+      const saved = readPreferences();
+      setPreferences(saved);
+      setView(saved.startupView);
+    } catch { setStorageWarning(true); }
+  }, []);
+
+  function changePreferences(next: Preferences) {
+    setPreferences(next);
+    try {
+      writePreferences(next);
+      setStorageWarning(false);
+    } catch { setStorageWarning(true); }
+  }
 
   useEffect(() => {
     let disposed = false;
@@ -369,8 +391,17 @@ export function Workbench() {
   async function readMeasurement(command: ConfigCommand) {
     const instance = client.current;
     if (!instance) throw new Error("The workspace has closed");
-    const payload = await readDevice(link.current ?? simulatorLink(instance), command);
-    return { instance, payload };
+    const target = link.current;
+    const previous = pendingMeasurement.current;
+    // A view change can stop polling while its last read is still in flight.
+    const next = (async () => {
+      await previous?.catch(() => undefined);
+      if (client.current !== instance || link.current !== target) throw new Error("The selected device changed during the read");
+      return readDevice(target ?? simulatorLink(instance), command);
+    })();
+    pendingMeasurement.current = next;
+    try { return { instance, payload: await next }; }
+    finally { if (pendingMeasurement.current === next) pendingMeasurement.current = null; }
   }
 
   function createFileReader() {
@@ -739,13 +770,9 @@ export function Workbench() {
       connectionOpen={showConnect} setupOpen={showSetup} onSetup={() => setShowSetup(true)} onNavigate={next => {
         setShowConnect(false);
         setView(next);
-      }} onConnect={() => {
-        if (view === "telemetry" || view === "diagnostics") setView("dashboard");
-        setShowConnect(!showConnect);
-        window.scrollTo({ top: 0 });
-      }}>
+      }} onConnect={() => setShowConnect(open => !open)}>
         {!dialogOpen ? <>{errorMessage}<NoticeToast message={status} onDismiss={dismissNotice} /></> : null}
-        {showSetup ? <DeviceSetupPanel key={connectionGeneration} source={liveSource} ready={!busy && Boolean(workspace)}
+        {showSetup ? <DeviceSetupPanel key={"setup-" + connectionGeneration} source={liveSource} ready={!busy && Boolean(workspace)}
           onConnect={() => setShowConnect(true)} onClose={() => {
             motorSetup.current = null;
             setShowSetup(false);
@@ -755,14 +782,20 @@ export function Workbench() {
           {dialogFeedback}
           <ConnectionPanel host={hostPlatform} busy={busy} onConnect={connect} />
         </Modal> : null}
-        {view === "dashboard" ? <DashboardPanel key={liveSource + connectionGeneration} source={liveSource} interval={sampleInterval} read={readDashboard}
-          enabled={!busy && !showConnect && !showSetup && motorConnected} legacy={legacyDashboard}
-          virtualThrottle={virtualThrottle[virtualCan ?? -1] ?? null}
-          setVirtualThrottle={simulatedDashboard ? changeVirtualThrottle : undefined} />
-          : view === "setup" && client.current ? <SetupPanel worker={client.current} stageMessage={setupStageMessage} onStage={stageSetup} />
-          : view === "telemetry" ? <TelemetryPanel key={liveSource} read={readTelemetry}
-          source={liveSource} interval={sampleInterval} suspended={showSetup} />
-          : view === "diagnostics" ? <DiagnosticsPanel key={liveSource} read={readDiagnostics} source={liveSource} suspended={showSetup}
+        <div hidden={view !== "dashboard"}>
+          <DashboardPanel key={connectionGeneration} source={liveSource} interval={Math.max(sampleInterval, preferences.dashboardInterval)} read={readDashboard}
+            enabled={view === "dashboard" && !busy && !showConnect && !showSetup && motorConnected} legacy={legacyDashboard}
+            units={preferences.speedUnits} onUnitsChange={speedUnits => changePreferences({ ...preferences, speedUnits })}
+            virtualThrottle={virtualThrottle[virtualCan ?? -1] ?? null}
+            setVirtualThrottle={simulatedDashboard ? changeVirtualThrottle : undefined} />
+        </div>
+        {view === "dashboard" ? null
+          : view === "settings" ? <PreferencesPanel preferences={preferences} onChange={changePreferences} storageWarning={storageWarning} />
+          : view === "setup" ? client.current ? <SetupPanel worker={client.current} stageMessage={setupStageMessage} onStage={stageSetup} />
+            : <p role="status">Loading setup calculators…</p>
+          : view === "telemetry" ? <TelemetryPanel key={"telemetry-" + connectionGeneration} read={readTelemetry}
+          source={liveSource} interval={sampleInterval} suspended={showSetup || showConnect || busy} />
+          : view === "diagnostics" ? <DiagnosticsPanel key={"diagnostics-" + connectionGeneration} read={readDiagnostics} source={liveSource} suspended={showSetup || showConnect || busy}
             mappingMessage={mappingStageMessage} onStageMapping={stageMapping} />
           : view === "firmware" ? <FirmwarePanel worker={client.current} />
           : view === "logs" ? <LogPanel worker={client.current} pendingFile={deviceLog} onConsume={consumeDeviceLog} />
@@ -770,7 +803,7 @@ export function Workbench() {
           : view === "device-files" ? <DeviceFilesPanel key={liveSource} worker={client.current} source={liveSource}
             createReader={createFileReader} createWriter={simulatedDashboard && virtualCan === null ? createSimulatedFileWriter : undefined}
             onAnalyze={file => { setDeviceLog(file); setView("logs"); }} />
-          : view === "lisp" ? <LispPanel key={connectionGeneration} worker={client.current} source={liveSource}
+          : view === "lisp" ? <LispPanel key={"lisp-" + connectionGeneration} worker={client.current} source={liveSource}
             supported={!connectedIdentity || connectedIdentity.major >= 6} createReader={createFileReader} />
           : view === "packages" ? <PackagePanel worker={client.current} /> : <>
         <div className="mb-5">
@@ -817,11 +850,11 @@ export function Workbench() {
             {kind === "custom" ? <p className="text-xs text-muted-foreground">Editing a custom configuration.</p> : null}
             {customConfigs > 0 ? <div className="space-y-1.5 border-t border-border pt-3">
               <label className="grid gap-1 text-sm font-medium">Custom device configuration
-                <select aria-describedby="device-schema-help" className="h-8 w-fit max-w-full rounded-lg border border-input px-2 text-sm text-foreground"
+                <Select aria-describedby="device-schema-help" className="w-fit max-w-full"
                   value="" disabled={busy} onChange={(event) => void readCustomConfig(Number(event.currentTarget.value))}>
                   <option value="" disabled>Read custom config</option>
                   {Array.from({ length: customConfigs }, (_, index) => <option key={index} value={index}>Custom config {index + 1}</option>)}
-                </select>
+                </Select>
               </label>
               <ControlHelp id="device-schema-help">Read the selected configuration slot and its schema from the connected device.</ControlHelp>
             </div> : null}
@@ -830,13 +863,13 @@ export function Workbench() {
             <div className="space-y-1.5">
               <label className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium" htmlFor="firmware-schema">
                 Firmware schema
-                <select id="firmware-schema" className="h-8 rounded-lg border border-input px-2 text-sm text-foreground"
+                <Select id="firmware-schema" className="w-fit max-w-full"
                   aria-describedby="firmware-schema-help" value={kind === "custom" ? "" : version} disabled={busy || !workspace}
                   onChange={(event) => void openCatalog(event.currentTarget.value, kind === "custom" ? "motor" : kind)}>
                   {!versions.length ? <option value={DEFAULT_VERSION}>{DEFAULT_VERSION}</option> : null}
                   {kind === "custom" ? <option value="" disabled>Custom</option> : null}
                   {versions.map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
+                </Select>
               </label>
               <ControlHelp id="firmware-schema-help">Changing the version opens an offline workspace with that firmware’s settings. Use your hardware ratings to establish safe operating limits.</ControlHelp>
             </div>
@@ -866,11 +899,11 @@ export function Workbench() {
 
             <div className="mb-4 space-y-1.5 border-b border-border pb-3 md:hidden">
               <label className="grid gap-1.5 text-sm font-medium">Parameter group
-                <select className="h-11 w-full rounded-lg border border-input px-2.5 text-base"
+                <Select className="w-full"
                   value={currentGroup?.name ?? ""} aria-describedby="mobile-group-help"
                   onChange={event => showGroup(event.currentTarget.value)}>
                   {groups.map(({ name }) => <option key={name}>{name}</option>)}
-                </select>
+                </Select>
               </label>
               <ControlHelp id="mobile-group-help">Jump to a category of settings in this configuration.</ControlHelp>
             </div>
@@ -933,7 +966,7 @@ export function Workbench() {
             ) : matched ? (
               <section className="rounded-lg border border-border bg-card" aria-label="Search results">
                 <h2 className="border-b border-border px-4 py-3 text-sm font-semibold sm:px-5">Search results</h2>
-                {matched.length ? fields(matched.map(({ key }) => ({ type: "parameter", value: key }))) : null}
+                {matched.length ? <div className="studio-parameter-list">{fields(matched.map(({ key }) => ({ type: "parameter", value: key })))}</div> : null}
                 {relatedMatches.length ? <ul>
                   {relatedMatches.map(({ key, label, help }) => <li key={key} className="border-b border-border px-4 py-3 last:border-0 sm:px-5">
                     <DescribedButton description={helpExcerpt(help) || missingParameterDescription} className="h-auto min-h-8 whitespace-normal text-left" variant="ghost" size="sm" disabled={busy}
@@ -960,7 +993,7 @@ export function Workbench() {
                   <Accordion key={index} id={"configuration-section-" + index} title={subgroup.name || currentGroup.name} open={index === 0}
                     detail={subgroup.items.filter(item => item.type === "parameter").length + " settings"}
                     className="rounded-lg border border-border bg-card">
-                    <div className="border-t border-border">{fields(subgroup.items)}</div>
+                    <div className="studio-parameter-list border-t border-border">{fields(subgroup.items)}</div>
                   </Accordion>
                 ))}
               </div>

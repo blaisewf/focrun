@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Bluetooth, Cable, Radio } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -82,7 +83,7 @@ export function ConnectionPanel({ host, busy, onConnect }: {
         {mode === "simulator" ? (
           <div className="space-y-1">
             <label className="flex min-h-9 items-center gap-2 text-sm font-medium">
-              <input type="checkbox" className="size-4 accent-primary" aria-describedby="virtual-can-help" checked={forwarded} disabled={busy} onChange={(event) => setForwarded(event.currentTarget.checked)} />
+              <Checkbox aria-describedby="virtual-can-help" checked={forwarded} disabled={busy} onChange={(event) => setForwarded(event.currentTarget.checked)} />
               Forward to virtual CAN node 7
             </label>
             <ControlHelp id="virtual-can-help">Read the virtual controller at CAN ID 7 through the main simulator. Clear this to use the main simulator directly.</ControlHelp>

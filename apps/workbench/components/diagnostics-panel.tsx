@@ -1,5 +1,7 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select } from "@/components/ui/select";
 import { WorkspaceHeading } from "@/components/workspace-heading";
 import { ClipboardCheck, Crosshair, Pause, Play, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -228,7 +230,7 @@ export function DiagnosticsPanel({ read, source, suspended, mappingMessage, onSt
       <div className="space-y-1.5">
         <label className="flex flex-col gap-1 text-sm font-medium">
         Diagnostic data
-        <select aria-describedby="diagnostic-kind-help" className="h-9 rounded-lg border border-border bg-card px-2" value={kind} disabled={busy || monitoring}
+        <Select aria-describedby="diagnostic-kind-help" value={kind} disabled={busy || monitoring}
           onChange={event => {
             setKind(event.target.value as DiagnosticKind);
             setSnapshot(null);
@@ -236,7 +238,7 @@ export function DiagnosticsPanel({ read, source, suspended, mappingMessage, onSt
             setError("");
           }}>
           {tabs.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select>
+        </Select>
         </label>
         <ControlHelp id="diagnostic-kind-help">{tabs.find(([id]) => id === kind)?.[2]}</ControlHelp>
       </div>
@@ -315,7 +317,7 @@ function InputCapture({ kind, snapshot, capture, monitoring, busy, onChange, onS
         ] satisfies Measurement[] : []),
       ]} />
       {kind === "adc" ? <div className="space-y-1.5">
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={capture.includeSecondary}
+        <label className="flex items-center gap-2 text-sm"><Checkbox checked={capture.includeSecondary}
           aria-describedby="adc-2-help" onChange={event => onChange({ includeSecondary: event.currentTarget.checked })} />
           Include ADC 2 endpoints
         </label>

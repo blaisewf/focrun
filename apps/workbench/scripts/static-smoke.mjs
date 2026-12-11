@@ -68,19 +68,22 @@ try {
   await page.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
   const speed = page.getByRole("region", { name: "Vehicle speed" });
   const amps = page.getByRole("region", { name: "Battery current" });
+  const power = page.getByRole("region", { name: "Battery power" });
+  const consumption = page.getByRole("region", { name: "Live consumption" });
+  const trace = page.locator("figure[aria-label='Current history']");
   await speed.locator("[data-reading]").waitFor();
   const throttle = page.getByRole("slider", { name: "Virtual throttle" });
   await throttle.press("End");
   await amps.locator('[data-reading="25"]').waitFor();
-  await amps.locator("[data-reading-power]").waitFor();
-  assert.ok(Number(await amps.locator("[data-reading-power]").getAttribute("data-reading-power")) > 1000);
+  await power.locator("[data-reading-power]").waitFor();
+  assert.ok(Number(await power.locator("[data-reading-power]").getAttribute("data-reading-power")) > 1000);
   const rideDetails = page.getByRole("region", { name: "Ride details" });
   await rideDetails.getByText("Estimated energy remaining", { exact: true }).waitFor();
   await rideDetails.getByText("412 Wh", { exact: true }).waitFor();
-  await amps.getByText("Live consumption", { exact: true }).waitFor();
-  await amps.getByText(/^[0-9.,]+ Wh\/km$/).waitFor();
-  await amps.locator("svg polyline").waitFor();
-  await amps.getByText(/^Last \d+ samples$/).waitFor();
+  await consumption.locator("[data-reading]").waitFor();
+  await consumption.getByText("Wh/km", { exact: true }).waitFor();
+  await trace.locator("svg polyline").waitFor();
+  await trace.getByText(/^Last \d+ samples$/).waitFor();
   assert.ok(Number(await speed.locator("[data-reading]").getAttribute("data-reading")) > 25);
   await throttle.press("ArrowLeft");
   await throttle.press("ArrowLeft");
@@ -90,6 +93,25 @@ try {
   await throttle.press("Home");
   await speed.locator('[data-reading="0"]').waitFor();
   await page.getByRole("button", { name: "Reset virtual throttle" }).click();
+  await page.getByRole("button", { name: "Pause dashboard" }).click();
+  const originalSidebar = await page.getByRole("complementary", { name: "Studio sidebar" }).elementHandle();
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+  await navigateView(page, "App settings");
+  await page.getByRole("heading", { name: "App settings", exact: true }).waitFor();
+  assert.equal(await page.getByLabel("Speed and distance units").inputValue(), "imperial");
+  await page.getByLabel("Dashboard refresh interval").selectOption("500");
+  await page.getByLabel("Speed and distance units").selectOption("metric");
+  await navigateView(page, "Dashboard");
+  await page.getByRole("button", { name: "Resume dashboard" }).waitFor();
+  assert.equal(await originalSidebar.evaluate(element => element === document.querySelector(".studio-sidebar")), true);
+  assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin);
+  await speed.getByText("km/h", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Resume dashboard" }).click();
+  await navigateView(page, "Telemetry");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  const telemetryConnect = page.getByRole("dialog", { name: "Connect", exact: true });
+  await telemetryConnect.getByRole("button", { name: "Close connection panel" }).click();
+  await page.getByRole("heading", { name: "Live telemetry", exact: true }).waitFor();
   await navigateView(page, "New Device Setup");
   const setupDialog = page.getByRole("dialog", { name: "New Device Setup", exact: true });
   await setupDialog.waitFor();
@@ -125,6 +147,7 @@ try {
   const desktopNav = sidebar.getByRole("navigation", { name: "Workspace navigation" });
   const activeView = desktopNav.getByRole("button", { name: "Configuration", exact: true });
   assert.equal(await activeView.getAttribute("aria-current"), "page");
+  assert.deepEqual(await activeView.evaluate(element => [getComputedStyle(element).boxShadow, element.querySelectorAll("svg").length]), ["none", 1]);
   const frame = await page.getByRole("main").boundingBox();
   assert.ok((await sidebar.boundingBox()).x < frame.x && frame.width > 1000);
   await desktopNav.getByRole("button", { name: "Firmware", exact: true }).waitFor();
@@ -155,6 +178,11 @@ try {
       getComputedStyle(button).backgroundColor, body.fontFamily.includes("Inter Variable")];
   }), ["dark", "rgb(9, 9, 9)", "rgb(255, 255, 255)", true]);
   const motorType = page.getByRole("combobox", { name: "Motor Type", exact: true });
+  assert.equal(await motorType.getAttribute("data-slot"), "select");
+  assert.ok(await page.locator(".studio-parameter-list > .studio-parameter").first().evaluate(element => {
+    const next = element.nextElementSibling;
+    return next && next.getBoundingClientRect().top > element.getBoundingClientRect().bottom;
+  }));
   const mismatchedCorners = await page.locator(".studio-main, .studio-sidebar, .studio-config-controls, .studio-config-mode, .studio-parameter-groups button, .studio-accordion, .studio-option-note").evaluateAll(elements =>
     elements.filter(element => getComputedStyle(element).borderRadius !== "8px")
       .map(element => element.className || element.textContent.trim()));
@@ -184,7 +212,8 @@ try {
   await page.getByText(/This encoder uses RS485/).waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 1920, height: 900 });
   const wideWorkspace = await page.getByRole("main").boundingBox();
-  assert.ok(wideWorkspace.x + wideWorkspace.width >= 1890);
+  const usableWidth = await page.evaluate(() => document.body.clientWidth);
+  assert.ok(usableWidth - (wideWorkspace.x + wideWorkspace.width) <= 30);
   assert.ok(wideWorkspace.width > 1440);
   await page.setViewportSize({ width: 1360, height: 900 });
   await search.fill("app_to_use");
@@ -334,9 +363,12 @@ try {
   await page.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
   await speed.locator("[data-reading]").waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
-  const [phoneSpeed, phoneCurrent] = await Promise.all([speed.boundingBox(), amps.boundingBox()]);
-  assert.equal(phoneSpeed.y, phoneCurrent.y);
-  assert.ok(phoneSpeed.x + phoneSpeed.width <= phoneCurrent.x);
+  const [phoneSpeed, phoneCurrent, phoneBattery] = await Promise.all([
+    speed.boundingBox(), amps.boundingBox(), page.getByRole("region", { name: "Battery", exact: true }).boundingBox(),
+  ]);
+  assert.equal(phoneSpeed.y, phoneBattery.y);
+  assert.ok(phoneSpeed.x + phoneSpeed.width <= phoneBattery.x);
+  assert.ok(phoneSpeed.width > phoneBattery.width && phoneCurrent.y + phoneCurrent.height < phoneSpeed.y);
   await page.setViewportSize({ width: 320, height: 850 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   await page.setViewportSize({ width: 390, height: 850 });
@@ -511,7 +543,7 @@ try {
   await page.getByText("SIM-CAN", { exact: true }).waitFor();
   assert.equal(await page.getByLabel("Firmware schema").inputValue(), "3.55");
   await navigateView(page, "CAN bus");
-  await page.getByText(/Virtual controller.*SIM-CAN.*CAN node 7/).waitFor();
+  await page.getByRole("region", { name: "CAN bus", exact: true }).getByText(/Virtual controller.*SIM-CAN.*CAN node 7/).waitFor();
   await page.getByRole("button", { name: "Read direct controller" }).click();
   await page.getByText("SIM-LOCAL", { exact: true }).waitFor();
   assert.equal(await page.getByLabel("Firmware schema").inputValue(), "8.00");
@@ -544,6 +576,15 @@ try {
   await page.getByRole("img", { name: /Electrical speed.*Latest: [0-9]+ eRPM/ }).waitFor();
   await navigateView(page, "Logs");
   await page.getByRole("button", { name: /^Analyze saved recording telemetry-/ }).nth(1).waitFor();
+  await navigateView(page, "App settings");
+  assert.equal(await page.getByLabel("Dashboard refresh interval").inputValue(), "500");
+  await page.getByLabel("Workspace at launch").selectOption("configuration");
+  await page.reload();
+  await page.getByRole("main", { name: "Configuration", exact: true }).waitFor();
+  await navigateView(page, "App settings");
+  await page.getByRole("button", { name: "Reset app preferences" }).click();
+  assert.equal(await page.getByLabel("Workspace at launch").inputValue(), "dashboard");
+  assert.equal(await page.getByLabel("Dashboard refresh interval").inputValue(), "100");
   assert.deepEqual(errors, []);
   assert.deepEqual([...routes], [origin]);
   await testBrowserTransports(browser, origin);
@@ -632,7 +673,8 @@ async function testBrowserTransports(browser, origin) {
     await page.getByRole("button", { name: "Choose device and read" }).click();
     await page.getByText("SIM-LOCAL", { exact: true }).first().waitFor();
     await page.getByRole("button", { name: "Telemetry", exact: true }).click();
-    await page.getByText(source + " · SIM-LOCAL · firmware 8.00", { exact: true }).waitFor();
+    await page.getByRole("region", { name: "Live telemetry", exact: true })
+      .getByText(source + " · SIM-LOCAL · firmware 8.00", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Start sampling" }).click();
     await page.getByRole("img", { name: /Electrical speed.*Latest: [0-9]+ eRPM/ }).waitFor();
     await page.getByRole("button", { name: "Pause sampling" }).click();
