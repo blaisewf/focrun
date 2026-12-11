@@ -75,6 +75,27 @@ cargo run --locked -p controller-cli -- drivetrain 14 120 21000 15 45
 
 The drivetrain example uses 14 motor poles, a 120 mm wheel, 21,000 eRPM, and 15 and 45 teeth at the motor and wheel.
 
+### Native serial and automation
+
+On Linux, macOS and Windows, `serial-ports` lists device paths and optional USB labels as JSON. Use a listed path in place of `/dev/ttyACM0`, for example `COM3` on Windows. The serial commands default to 115,200 baud. `--can` forwards the read to a single node through the connected controller.
+
+```sh
+controller-cli serial-ports
+controller-cli firmware-version-serial /dev/ttyACM0 --json
+controller-cli telemetry-serial /dev/ttyACM0 --can 7
+```
+
+| Commands | Output on success |
+| --- | --- |
+| `firmware-version`, `firmware-version-udp`, `firmware-version-serial`, `can-version` | Identity text by default. `--json` emits an identity object with `null` for absent optional fields. |
+| `serial-ports`, `can-scan`, `sd-list` | JSON array of port records, node IDs or directory entries respectively. A successful empty list is `[]`. |
+| `telemetry`, `telemetry-serial`, `diagnostics`, `config-diff`, `battery-cutoff`, `drivetrain`, `package-info` | One JSON document. `config-diff` uses a successful exit for both changed and unchanged inputs. Check `changes` and `unknown_xml_changes` for differences. |
+| `read-config`, `read-custom-config` | Configuration XML on stdout. |
+| `sd-download`, `read-lisp`, `read-qml`, `pack-firmware`, `pack-lisp`, `build-package` | A new output file. Existing output paths are rejected. |
+| `simulate`, `simulate-udp`, `simulate-update` | The first two print their loopback address and keep serving until stopped. `simulate-update` reports verified bytes and exits after testing the virtual bootloader. |
+
+Exit code `0` indicates success, `1` indicates a failed operation, and `2` indicates invalid command usage. Errors go to stderr. Automation should check the exit code before consuming stdout or a generated file.
+
 ### QML package descriptors
 
 The optional Linux evaluator requires CMake, Qt 6 Quick development and runtime modules, and Bubblewrap. It evaluates a selected package descriptor in an isolated process. QML application rendering and device-hosted scripts are tracked separately in the [roadmap](ROADMAP.md).

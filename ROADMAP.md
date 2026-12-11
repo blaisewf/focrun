@@ -106,7 +106,8 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Build local packages from QML descriptors and inspect/extract package contents without network access.
 - [ ] Port on-device package installation, catalogs, display tooling and templates.
 - [x] Add optional JSON firmware identity output for TCP, UDP and Linux SocketCAN. Verify the TCP and UDP output on the simulator, including forwarded legacy replies with absent capability fields.
-- [ ] Document machine-readable output and exit behavior for remaining CLI workflows and port additional host transports.
+- [x] Document the CLI's JSON, XML, file outputs and exit behavior. Expose native serial enumeration, firmware identity and motor telemetry, and verify direct and CAN-forwarded reads on a Linux pseudo-terminal.
+- [ ] Port remaining CLI host adapters and qualify serial, Bluetooth and CAN workflows on physical controllers.
 - [x] Export offline XML configuration comparisons as JSON, including changes to fields outside the schema.
 - [x] List device SD directories and download files in CLI mode. Verify pagination, length and offsets against the virtual controller.
 - [x] Scan CAN from an attached TCP gateway and emit decoded control input diagnostics as JSON.

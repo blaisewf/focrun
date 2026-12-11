@@ -53,6 +53,7 @@ dependencies = [
  "pulldown-cmark",
  "serde",
  "serde_json",
+ "serialport",
  "virtual-controller",
 ]
 

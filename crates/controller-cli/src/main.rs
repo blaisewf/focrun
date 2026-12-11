@@ -28,10 +28,13 @@ const HELP: &str = "Usage:
   controller-cli simulate-udp [PORT]
   controller-cli firmware-version ADDRESS:PORT [--can NODE] [--json]
   controller-cli firmware-version-udp ADDRESS:PORT [--can NODE] [--json]
+  controller-cli serial-ports
+  controller-cli firmware-version-serial DEVICE [--baud RATE] [--can NODE] [--json]
   controller-cli read-config ADDRESS:PORT <motor|app> SCHEMA [--can NODE]
   controller-cli read-custom-config ADDRESS:PORT SLOT [--can NODE]
   controller-cli config-diff <motor|app|custom> SCHEMA BEFORE.xml AFTER.xml
   controller-cli telemetry ADDRESS:PORT [--can NODE]
+  controller-cli telemetry-serial DEVICE [--baud RATE] [--can NODE]
   controller-cli diagnostics ADDRESS:PORT <bms|imu|stats|gnss|ppm|adc|nunchuk> [--can NODE]
   controller-cli sd-list ADDRESS:PORT DEVICE-DIRECTORY [--can NODE]
   controller-cli sd-download ADDRESS:PORT DEVICE-FILE OUTPUT [--can NODE]
@@ -53,10 +56,13 @@ simulate          Run a TCP virtual controller on loopback with CAN node 7.
 simulate-udp      Run the virtual controller on a loopback UDP socket.
 firmware-version  Query a controller over TCP. NODE selects CAN forwarding.
 firmware-version-udp  Query a controller over UDP.
+serial-ports        List native serial ports as JSON on Linux, macOS and Windows.
+firmware-version-serial  Query firmware identity over serial. Default baud rate is 115200.
 read-config       Export live configuration to XML on stdout using SCHEMA (.xml or .qz).
 read-custom-config  Read a zero-based custom schema slot and export its values.
 config-diff       Compare two fully materialized configuration XML files and emit JSON.
 telemetry         Emit a single motor telemetry sample as JSON.
+telemetry-serial  Emit the same motor telemetry JSON over native serial.
 diagnostics       Emit a battery, IMU, ride, location or control input snapshot as JSON.
 sd-list           List an absolute device SD directory as JSON.
 sd-download       Save up to 64 MiB from the device SD card to a new local file.
@@ -146,6 +152,33 @@ fn can_version(interface: &str, node: u8, json: bool) -> CommandResult {
 #[cfg(not(target_os = "linux"))]
 fn can_version(_: &str, _: u8, _: bool) -> CommandResult {
     Err("SocketCAN requires Linux".into())
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn serial_ports() -> CommandResult {
+    let ports: Vec<_> = controller_host::serial::ports()?
+        .into_iter()
+        .map(|(path, label)| serde_json::json!({ "path": path, "label": label }))
+        .collect();
+    print_json(&ports)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn serial_ports() -> CommandResult {
+    Err("native serial requires Linux, macOS or Windows".into())
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn query_serial(device: &str, options: SerialOptions, command: ReadCommand) -> io::Result<Vec<u8>> {
+    controller_host::serial::SerialLink::open(device, options.baud)?.read(command, options.can_id)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn query_serial(_: &str, _: SerialOptions, _: ReadCommand) -> io::Result<Vec<u8>> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "native serial requires Linux, macOS or Windows",
+    ))
 }
 
 fn read_config(
@@ -391,13 +424,59 @@ fn parse_target(address: &str, flags: &[&str]) -> Result<(SocketAddr, Option<u8>
         .map_err(|_| "expected a numeric IP address and port")?;
     let can_id = match flags {
         [] => None,
-        ["--can", value] => match value.parse() {
-            Ok(node @ 0..=254) => Some(node),
-            _ => return Err("CAN NODE must be between 0 and 254"),
-        },
+        ["--can", value] => Some(parse_can_node(value)?),
         _ => return Err("expected --can NODE"),
     };
     Ok((address, can_id))
+}
+
+fn parse_can_node(value: &str) -> Result<u8, &'static str> {
+    match value.parse() {
+        Ok(node @ 0..=254) => Ok(node),
+        _ => Err("CAN NODE must be between 0 and 254"),
+    }
+}
+
+struct SerialOptions {
+    baud: u32,
+    can_id: Option<u8>,
+}
+
+fn parse_serial_options(
+    mut flags: &[&str],
+    supports_json: bool,
+) -> Result<(SerialOptions, bool), &'static str> {
+    let mut baud = None;
+    let mut can_id = None;
+    let mut json = false;
+    while !flags.is_empty() {
+        flags = match flags {
+            ["--baud", rate, rest @ ..] if baud.is_none() => {
+                baud = Some(
+                    rate.parse::<std::num::NonZeroU32>()
+                        .map_err(|_| "baud RATE must be a positive 32-bit integer")?
+                        .get(),
+                );
+                rest
+            }
+            ["--can", node, rest @ ..] if can_id.is_none() => {
+                can_id = Some(parse_can_node(node)?);
+                rest
+            }
+            ["--json", rest @ ..] if supports_json && !json => {
+                json = true;
+                rest
+            }
+            _ => return Err("invalid or duplicate serial option"),
+        };
+    }
+    Ok((
+        SerialOptions {
+            baud: baud.unwrap_or(115_200),
+            can_id,
+        },
+        json,
+    ))
 }
 
 fn main() -> ExitCode {
@@ -439,6 +518,23 @@ fn main() -> ExitCode {
             query(address, ReadCommand::FirmwareVersion, node)
                 .map_err(Into::into)
                 .and_then(|reply| print_firmware_version(&reply, json))
+        }
+        ["serial-ports"] => serial_ports(),
+        [command @ ("firmware-version-serial" | "telemetry-serial"), device, flags @ ..] => {
+            let identity = *command == "firmware-version-serial";
+            let (options, json) = match parse_serial_options(flags, identity) {
+                Ok(options) => options,
+                Err(message) => return usage_error(message),
+            };
+            (|| {
+                if identity {
+                    let reply = query_serial(device, options, ReadCommand::FirmwareVersion)?;
+                    print_firmware_version(&reply, json)
+                } else {
+                    let reply = query_serial(device, options, ReadCommand::MotorTelemetry)?;
+                    print_json(&MotorTelemetry::parse(&reply)?)
+                }
+            })()
         }
         ["pack-lisp", input, output] => pack_lisp(Path::new(input), Path::new(output)),
         ["read-lisp", address, output, flags @ ..] => match parse_target(address, flags) {

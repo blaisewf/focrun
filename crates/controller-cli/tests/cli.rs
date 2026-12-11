@@ -341,6 +341,78 @@ fn invalid_can_target_returns_a_usage_error() {
 }
 
 #[test]
+fn serial_options_fail_before_opening_a_port() {
+    for (command, flags, expected) in [
+        ("firmware-version-serial", &["--baud", "0"][..], "baud RATE"),
+        ("firmware-version-serial", &["--can", "255"][..], "CAN NODE"),
+        (
+            "firmware-version-serial",
+            &["--json", "--json"][..],
+            "duplicate serial option",
+        ),
+        ("telemetry-serial", &["--json"][..], "serial option"),
+    ] {
+        let output = Command::new(CLI)
+            .args([command, "unused-device"])
+            .args(flags)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&output.stderr).contains(expected));
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn serial_cli_reads_identity_and_forwarded_telemetry() {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+
+    use serialport::{SerialPort, TTYPort};
+    use virtual_controller::VirtualController;
+
+    for (command, flags, key, value) in [
+        (
+            "firmware-version-serial",
+            &["--json"][..],
+            "hardware_name",
+            serde_json::json!("SIM-LOCAL"),
+        ),
+        (
+            "telemetry-serial",
+            &["--can", "7", "--baud", "57600"][..],
+            "controller_id",
+            serde_json::json!(7),
+        ),
+    ] {
+        let (mut master, slave) = TTYPort::pair().unwrap();
+        let device = slave.name().unwrap();
+        master.set_timeout(Duration::from_secs(3)).unwrap();
+        let peer = std::thread::spawn(move || {
+            let mut simulator = VirtualController::demo().unwrap();
+            let mut buffer = [0; 128];
+            let mut sent = false;
+            while !sent {
+                let count = master.read(&mut buffer).unwrap();
+                simulator.receive(&buffer[..count], |reply| {
+                    for chunk in reply.chunks(7) {
+                        master.write_all(chunk).unwrap();
+                    }
+                    sent = true;
+                });
+            }
+            master
+        });
+        let mut args = vec![command, &device];
+        args.extend_from_slice(flags);
+        assert_eq!(run_json(&args)[key], value);
+        let _master = peer.join().unwrap();
+        drop(slave);
+    }
+}
+
+#[test]
 fn firmware_query_works_over_udp_loopback() {
     let mut simulator = Simulator(
         Command::new(CLI)
