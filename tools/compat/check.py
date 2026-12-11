@@ -19,6 +19,11 @@ from census import PIN
 
 ROOT = Path(__file__).resolve().parents[2]
 FIRMWARE_PIN = "4f42b961f5394781e1c2f188c684c4102e1a27b9"
+FIRMWARE_RELEASES = (
+    ("3.55", "e09bc7ce22498cd0b139147c58b95bc12d856e55", "", ""),
+    ("5.03", "92efab4896850ae18d26c56dbe39a683a5083d99", "", ""),
+    ("6.00", "4b822f0f944918957c55391ca0672925153f3fde", "comm/", "util/"),
+)
 
 
 def run(command, **kwargs):
@@ -51,17 +56,19 @@ def build(upstream, tmp):
     return qt, tmp / "target/release/examples/packet_oracle"
 
 
-def build_firmware(upstream, tmp):
-    source = tmp / "firmware"
-    export_sources(upstream, FIRMWARE_PIN, ("comm/packet.c", "comm/packet.h", "util/crc.c", "util/crc.h"), source)
+def build_firmware(upstream, tmp, revision=FIRMWARE_PIN, packet_dir="comm/", crc_dir="util/", limit=512):
+    source = tmp / f"firmware-{revision[:8]}-{limit}"
+    export_sources(upstream, revision,
+                   (packet_dir + "packet.c", packet_dir + "packet.h", crc_dir + "crc.c", crc_dir + "crc.h"), source)
+    limit_flags = [f"-DPACKET_MAX_PL_LEN={limit}"] if limit != 512 else []
     objects = []
     for name in ("packet", "crc"):
         obj = source / f"{name}.o"
-        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O3", "-DNO_STM32", "-c",
+        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O3", "-DNO_STM32", *limit_flags, "-c",
                         str(source / f"{name}.c"), "-o", str(obj)], check=True)
         objects.append(str(obj))
-    binary = tmp / "firmware_packet_oracle"
-    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O3", "-I", str(source),
+    binary = source / "firmware_packet_oracle"
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O3", *limit_flags, "-I", str(source),
                     str(ROOT / "tools/compat/firmware_packet_oracle.cpp"), *objects, "-o", str(binary)], check=True)
     return binary
 
@@ -103,17 +110,32 @@ def workload():
     return cases
 
 
-def firmware_workload():
+def firmware_workload(limit=512):
     # Constrain the same wire to payloads supported by both implementations.
     seed = random.Random(20261211)
     cases = []
-    for size in (1, 19, 20, 64, 254, 255, 256, 511, 512):
+    sizes = {1, 19, 20, 64, 254, 255, 256, limit - 1, limit}
+    for size in sorted(size for size in sizes if size <= limit):
         payload = seed.randbytes(size)
         cases.append("E " + payload.hex())
         data = wire(payload, 2 if size > 255 else 1)
         for chunk in (1, 20, 512):
             cases.append("D " + " ".join(data[i:i + chunk].hex() for i in range(0, len(data), chunk)))
     return cases
+
+
+def check_firmware_limit(binary, limit):
+    accepted = b"\xa5" * limit
+    rejected = b"\xa5" * (limit + 1)
+    oversize_frame = wire(rejected, 2 if len(rejected) > 255 else 1)
+    probe_frame = wire(b"\xa5", 1)
+    # Separate decode lines start fresh sessions. Recovery within the same
+    # stream depends on the header candidates found in an oversized frame.
+    trace = f"E _\nE {accepted.hex()}\nE {rejected.hex()}\nD {oversize_frame.hex()}\nD {probe_frame.hex()}\n"
+    actual = subprocess.check_output([binary], input=trace, text=True).splitlines()
+    expected = ["", wire(accepted, 2 if limit > 255 else 1).hex(), "", "|", "a5,|"]
+    if actual != expected:
+        raise SystemExit(f"firmware did not enforce its {limit}-byte payload limit")
 
 
 def compare(upstream, rust, cases, name):
@@ -161,17 +183,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path)
     parser.add_argument("--firmware", type=Path, help="also compare against the pinned controller firmware")
+    parser.add_argument("--firmware-releases", action="store_true", help="compare released firmware and configured payload limits")
     parser.add_argument("--benchmark-json", type=Path)
     parser.add_argument("--repeats", type=int, default=5)
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("--repeats must be at least one")
+    if args.firmware_releases and not args.firmware:
+        parser.error("--firmware-releases requires --firmware")
     with tempfile.TemporaryDirectory(prefix="controller-oracle-") as temp:
         qt, rust = build(args.upstream.resolve(), Path(temp))
         compare(qt, rust, workload(), "Qt Packet")
         if args.firmware:
-            firmware = build_firmware(args.firmware.resolve(), Path(temp))
+            checkout = args.firmware.resolve()
+            firmware = build_firmware(checkout, Path(temp))
             compare(firmware, rust, firmware_workload(), "firmware packet.c")
+            check_firmware_limit(firmware, 512)
+            if args.firmware_releases:
+                for version, revision, packet_dir, crc_dir in FIRMWARE_RELEASES:
+                    firmware = build_firmware(checkout, Path(temp), revision, packet_dir, crc_dir)
+                    compare(firmware, rust, firmware_workload(), f"firmware {version} packet.c")
+                    check_firmware_limit(firmware, 512)
+                for limit in (128, 1024):
+                    firmware = build_firmware(checkout, Path(temp), limit=limit)
+                    compare(firmware, rust, firmware_workload(limit), f"firmware packet.c with a {limit}-byte limit")
+                    check_firmware_limit(firmware, limit)
         if args.benchmark_json:
             args.benchmark_json.parent.mkdir(parents=True, exist_ok=True)
             args.benchmark_json.write_text(json.dumps(benchmark(qt, rust, args.repeats), indent=2) + "\n")

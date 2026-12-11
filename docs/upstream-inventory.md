@@ -4,6 +4,9 @@
 | --- | --- | --- |
 | [VESC Tool](https://github.com/vedderb/vesc_tool/tree/6ef2e7a325dc322f9c39d25938be318b775e2861) | `6ef2e7a325dc322f9c39d25938be318b775e2861` | UI, host behavior and wire oracle. The qmake project calls this development snapshot 8.00. |
 | [Controller firmware](https://github.com/vedderb/bldc/tree/4f42b961f5394781e1c2f188c684c4102e1a27b9) | `4f42b961f5394781e1c2f188c684c4102e1a27b9` | Controller-side wire behavior and hardware limits. Pinned independently from the Tool revision. |
+| [Firmware 3.55](https://github.com/vedderb/bldc/tree/e09bc7ce22498cd0b139147c58b95bc12d856e55) | `e09bc7ce22498cd0b139147c58b95bc12d856e55` | Legacy packet handlers for framing comparisons. |
+| [Firmware 5.03](https://github.com/vedderb/bldc/tree/92efab4896850ae18d26c56dbe39a683a5083d99) | `92efab4896850ae18d26c56dbe39a683a5083d99` | Early state-based packet implementation for framing comparisons. |
+| [Firmware 6.00](https://github.com/vedderb/bldc/tree/4b822f0f944918957c55391ca0672925153f3fde) | `4b822f0f944918957c55391ca0672925153f3fde` | Released packet implementation with the reorganized firmware source tree. |
 | [VESC Express command handlers](https://github.com/vedderb/vesc_express/blob/7744dcde8aad119cd877ff11cbe79791aedd8fad/main/commands.c) | `7744dcde8aad119cd877ff11cbe79791aedd8fad` | SD directory pagination, offset-based file reads and Wi-Fi chunk behavior. |
 | [Package corpus](https://github.com/vedderb/vesc_pkg/tree/aa9e737dcd568ee9c61acd92f8c1aea28eb4f6e2) | `aa9e737dcd568ee9c61acd92f8c1aea28eb4f6e2` | Real LispBM and QML compatibility inputs. |
 

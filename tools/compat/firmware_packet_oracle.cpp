@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Drives the original firmware packet implementation with its default payload limit.
+// Drives the original firmware packet implementation at its compiled payload limit.
 
 extern "C" {
 #include "packet.h"
@@ -35,19 +35,24 @@ void printReceived(unsigned char *bytes, unsigned int length) {
 int main() {
     std::string line;
     while (std::getline(std::cin, line)) {
+#ifdef PACKET_HANDLERS
+        const int handler = 0;
+#else
         PACKET_STATE_t state;
-        packet_init(printFrame, printReceived, &state);
+        auto *handler = &state;
+#endif
+        packet_init(printFrame, printReceived, handler);
         std::istringstream input(line);
         std::string mode, word;
         input >> mode;
         if (mode == "E") {
             input >> word;
             auto payload = fromHex(word);
-            packet_send_packet(payload.data(), static_cast<unsigned int>(payload.size()), &state);
+            packet_send_packet(payload.data(), static_cast<unsigned int>(payload.size()), handler);
         } else {
             while (input >> word) {
                 for (auto byte : fromHex(word)) {
-                    packet_process_byte(byte, &state);
+                    packet_process_byte(byte, handler);
                 }
                 std::cout << '|';
             }

@@ -21,7 +21,8 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Define architecture, platform adaptations, licensing, and parity gates.
 - [x] Compare framing against the pinned Qt host and firmware packet implementations.
 - [x] Record repeatable codec benchmarks and add compatibility checks to CI.
-- [ ] Expand firmware-side oracles to multiple released firmware versions and board limits.
+- [x] Compare framing against the pinned development firmware and released firmware 3.55, 5.03 and 6.00. Verify each default 512-byte limit and exercise 128-byte and 1,024-byte builds of the pinned firmware.
+- [ ] Extend command and hardware-limit fixtures across additional firmware and board families. Qualify packet limits on representative controllers.
 - [x] Build the pinned upstream Linux application and record a reproducible release baseline for window mapping, idle resources and executable size.
 
 ### 1. Read-only link and application shell

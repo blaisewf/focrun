@@ -54,12 +54,16 @@ jobs:
           git -C target/upstream-tool fetch --depth 1 https://github.com/vedderb/vesc_tool.git 6ef2e7a325dc322f9c39d25938be318b775e2861
           git -C target/upstream-tool checkout --detach FETCH_HEAD
           git init target/upstream-firmware
-          git -C target/upstream-firmware fetch --depth 1 https://github.com/vedderb/bldc.git 4f42b961f5394781e1c2f188c684c4102e1a27b9
+          git -C target/upstream-firmware fetch --depth 1 https://github.com/vedderb/bldc.git \
+            4f42b961f5394781e1c2f188c684c4102e1a27b9 \
+            e09bc7ce22498cd0b139147c58b95bc12d856e55 \
+            92efab4896850ae18d26c56dbe39a683a5083d99 \
+            4b822f0f944918957c55391ca0672925153f3fde
       - name: Verify the source inventory and codecs
         run: |
           python3 tools/compat/census.py target/upstream-tool > target/upstream-surface.tsv
           diff -u docs/upstream-surface.tsv target/upstream-surface.tsv
-          python3 tools/compat/check.py target/upstream-tool --firmware target/upstream-firmware
+          python3 tools/compat/check.py target/upstream-tool --firmware target/upstream-firmware --firmware-releases
           python3 tools/compat/check_config.py target/upstream-tool
           python3 tools/compat/check_firmware.py target/upstream-tool
           python3 tools/compat/check_diagnostics.py target/upstream-firmware
