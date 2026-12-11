@@ -21,6 +21,7 @@ export type FirmwareBackup = {
 };
 
 const capacity = 8 * 1024 * 1024;
+const archiveFormat = "controller-studio-configuration-backup";
 
 function equal(left: ArrayLike<number>, right: ArrayLike<number>) {
   if (left.length !== right.length) return false;
@@ -48,7 +49,7 @@ export async function captureFirmwareBackup(worker: WorkspaceWorker, read: Devic
   }
   const version = identityVersion(identity);
   const captured: { configuration: Snapshot; command: ConfigCommand }[] = [];
-  let total = 0;
+  let total = identityReply.byteLength;
 
   async function snapshot(command: ConfigCommand, kind: ConfigKind, path?: string, schema?: Uint8Array, customIndex?: number) {
     const reply = await query(command);
@@ -75,6 +76,82 @@ export async function captureFirmwareBackup(worker: WorkspaceWorker, read: Devic
   return { created: Date.now(), source, canId, identity, identityReply, configurations: captured.map(({ configuration }) => configuration) };
 }
 
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid controller backup record.");
+  return value as Record<string, unknown>;
+}
+
+function decodeBase64(value: unknown, label: string) {
+  if (typeof value !== "string" || !value || value.length > Math.ceil(capacity / 3) * 4) {
+    throw new Error(`Invalid ${label} in the controller backup.`);
+  }
+  try { return Uint8Array.from(atob(value), character => character.charCodeAt(0)); }
+  catch { throw new Error(`Invalid ${label} in the controller backup.`); }
+}
+
+export async function readFirmwareBackup(worker: WorkspaceWorker, file: File, signal: AbortSignal): Promise<FirmwareBackup> {
+  // JSON escaping can expand strings beyond the in-memory snapshot limit.
+  if (file.size > capacity * 3 + 1024 * 1024) throw new Error("Controller backup file exceeds 25 MiB.");
+  signal.throwIfAborted();
+  const contents = await file.text();
+  signal.throwIfAborted();
+  let parsed: unknown;
+  try { parsed = JSON.parse(contents); }
+  catch { throw new Error("Controller backup file contains invalid JSON."); }
+  const archive = record(parsed);
+  if (archive.format !== archiveFormat || archive.version !== 1) throw new Error("Unsupported controller backup format.");
+
+  const created = typeof archive.captured_at === "string" ? Date.parse(archive.captured_at) : NaN;
+  const source = archive.source;
+  const canId = archive.can_id;
+  if (!Number.isFinite(created) || typeof source !== "string" || !source || source.length > 4096
+    || (canId !== null && (typeof canId !== "number" || !Number.isInteger(canId) || canId < 0 || canId >= 255))) {
+    throw new Error("Controller backup has invalid capture details.");
+  }
+  const identityReply = decodeBase64(archive.identity_reply_base64, "identity reply");
+  const identity = await worker.call("identify", { payload: identityReply });
+  const details = record(archive.identity);
+  const uuidMatches = identity.uuid === null ? details.uuid === null : Array.isArray(details.uuid) && equal(identity.uuid, details.uuid);
+  if (!uuidMatches || details.major !== identity.major || details.minor !== identity.minor
+    || details.hardware_name !== identity.hardware_name || details.hardware_type !== identity.hardware_type
+    || details.custom_configs !== identity.custom_configs) {
+    throw new Error("Controller identity metadata does not match the saved reply.");
+  }
+  if (identity.hardware_type !== null && identity.hardware_type !== 0) {
+    throw new Error("Configuration archives require a motor controller.");
+  }
+  const entries = archive.configurations;
+  if (!Array.isArray(entries) || entries.length !== 2 + (identity.custom_configs ?? 0)) {
+    throw new Error("Controller backup is missing configurations or contains unexpected slots.");
+  }
+
+  const configurations: Snapshot[] = [];
+  let total = identityReply.byteLength;
+  for (const [index, raw] of entries.entries()) {
+    signal.throwIfAborted();
+    const entry = record(raw);
+    const kind = index === 0 ? "motor" : index === 1 ? "application" : "custom";
+    const customIndex = kind === "custom" ? index - 2 : undefined;
+    if (entry.kind !== kind || entry.slot !== customIndex || typeof entry.xml !== "string"
+      || (kind !== "custom" && entry.schema_qz_base64 !== undefined)) {
+      throw new Error("Controller backup contains an invalid configuration entry.");
+    }
+    const schema = kind === "custom" ? decodeBase64(entry.schema_qz_base64, "custom schema") : undefined;
+    const reply = decodeBase64(entry.wire_reply_base64, "configuration reply");
+    total += reply.byteLength + (schema?.byteLength ?? 0) + entry.xml.length * 2;
+    if (total > capacity) throw new Error("Controller configurations exceed the 8 MiB backup limit.");
+    const path = kind === "custom" ? undefined : schemaAsset(identityVersion(identity), kind);
+    const { xml, signature } = await worker.call("decodeBackupConfig", { kind, path, bytes: schema, reply, customIndex });
+    if (xml !== entry.xml || signature !== entry.signature) {
+      const label = customIndex === undefined ? kind : `custom slot ${customIndex + 1}`;
+      throw new Error(`Saved ${label} XML or schema signature does not match the original configuration reply.`);
+    }
+    configurations.push({ kind, xml, signature, reply, schema, customIndex });
+  }
+  signal.throwIfAborted();
+  return { created, source, canId, identity, identityReply, configurations };
+}
+
 function base64(bytes: Uint8Array) {
   const chunks: string[] = [];
   // Use blocks smaller than the JavaScript argument limit and aligned to three bytes.
@@ -86,7 +163,7 @@ function base64(bytes: Uint8Array) {
 
 function firmwareBackupJson(backup: FirmwareBackup) {
   return JSON.stringify({
-    format: "controller-studio-configuration-backup", version: 1,
+    format: archiveFormat, version: 1,
     captured_at: new Date(backup.created).toISOString(), source: backup.source, can_id: backup.canId,
     identity: backup.identity, identity_reply_base64: base64(backup.identityReply),
     configurations: backup.configurations.map(({ kind, customIndex, signature, xml, reply, schema }) => ({

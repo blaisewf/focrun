@@ -807,7 +807,7 @@ export function Workbench() {
             mappingMessage={mappingStageMessage} onStageMapping={stageMapping} />
           : view === "firmware" ? <div className="space-y-5">
             <FirmwarePanel worker={client.current} />
-            <FirmwareBackupPanel key={connectionGeneration} source={liveSource} ready={!busy && Boolean(client.current)} capture={backupFirmwareTarget} />
+            <FirmwareBackupPanel key={connectionGeneration} source={liveSource} ready={!busy && Boolean(client.current)} capture={backupFirmwareTarget} worker={client.current} />
           </div>
           : view === "logs" ? <LogPanel worker={client.current} pendingFile={deviceLog} onConsume={consumeDeviceLog} />
           : view === "can" ? <CanBusPanel source={liveSource} activeNode={link.current?.canId ?? null} busy={busy} onScan={scanCanBus} onSelect={selectCanTarget} />

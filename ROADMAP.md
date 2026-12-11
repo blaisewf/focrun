@@ -86,6 +86,7 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 
 - [x] Inspect BIN, Intel HEX and staged images. Verify application packing against the original CRC and Heatshrink formats.
 - [x] Back up the selected motor controller before firmware work. Verify identity, schema signatures and repeated reads, and save motor, application and advertised custom settings together. Test direct and legacy CAN-forwarded targets and reject changing settings without saving partial data.
+- [x] Import a Controller Studio archive offline with the same Rust decoder. Check the original replies against the exported XML and signatures, reopen motor or application settings as a draft, and preserve the custom slots for re-export. Verify that a conflicting archive leaves local storage empty.
 - [ ] Port catalog selection, hardware/image matching and backup preflight across multiple CAN nodes. Qualify the read-only backup on physical controllers.
 - [x] Simulate staged erase, chunk transfer, acknowledgement offsets, timeout recovery and verified reboot/reconnect for application images.
 - [x] Cover the staged header in the erase extent and test recovery from stale or uncorrelated firmware acknowledgements.

@@ -635,11 +635,60 @@ try {
   assert.equal(await page.getByLabel("Dashboard refresh interval").inputValue(), "100");
   assert.deepEqual(errors, []);
   assert.deepEqual([...routes], [origin]);
+  await testFirmwareBackupImport(browser, origin, controllerBackup);
   await testBrowserTransports(browser, origin);
-  console.log("Static export passed live dashboard, virtual and manual motor setup, navigation focus, firmware updates, CAN routing, log playback, virtual SD management, LispBM backup, and mocked device links.");
+  console.log("Static export passed live dashboard, motor setup, navigation, firmware simulation and offline backup import, CAN routing, log playback, virtual SD management, LispBM backup, and mocked device links.");
 } finally {
   await browser?.close();
   await new Promise((resolve) => server.close(resolve));
+}
+
+async function testFirmwareBackupImport(browser, origin, archive) {
+  const context = await browser.newContext({ acceptDownloads: true });
+  try {
+    const page = await context.newPage();
+    await page.goto(origin);
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await context.setOffline(true);
+    await navigateView(page, "Firmware");
+    const importButton = page.getByRole("button", { name: "Import controller backup" });
+    await importButton.and(page.locator("button:enabled")).waitFor();
+    const input = page.getByLabel("Controller backup file");
+    const upload = backup => input.setInputFiles({
+      name: "studio.controller-backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
+    });
+
+    const invalid = structuredClone(archive);
+    invalid.configurations[1].xml += "\n";
+    await upload(invalid);
+    await page.getByRole("alert").filter({ hasText: "Saved application XML or schema signature does not match" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Download controller backup" }).count(), 0);
+    await navigateView(page, "Configuration");
+    await draftTool(page, "Backups");
+    const backups = page.getByRole("dialog", { name: "Local backups" });
+    await backups.getByText("No backups saved on this device.", { exact: true }).waitFor();
+    await backups.getByRole("button", { name: "Close backups" }).click();
+
+    await navigateView(page, "Firmware");
+    await assertInlineHelp(importButton, /draft review without connecting/);
+    await upload(archive);
+    await page.getByRole("status").filter({ hasText: "Controller backup imported" }).waitFor();
+    const [backupFile] = await Promise.all([
+      page.waitForEvent("download"), page.getByRole("button", { name: "Download controller backup" }).click(),
+    ]);
+    assert.deepEqual(JSON.parse(await readFile(await backupFile.path(), "utf8")), archive);
+
+    await navigateView(page, "Configuration");
+    await draftTool(page, "Backups");
+    await backups.waitFor();
+    assert.equal(await backups.getByRole("listitem").count(), 2);
+    await backups.getByRole("listitem").filter({ hasText: "Motor · 8.00" })
+      .getByRole("button", { name: "Restore as draft" }).click();
+    await page.getByRole("heading", { name: "Change review" }).waitFor();
+    await page.getByText("Backup restored as a draft.", { exact: true }).waitFor();
+  } finally {
+    await context.close();
+  }
 }
 
 async function testBrowserTransports(browser, origin) {
