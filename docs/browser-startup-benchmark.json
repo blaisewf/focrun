@@ -1,0 +1,138 @@
+{
+  "platform": "linux 7.3.7-arch1-1 x64",
+  "chromium": "159.0.8154.6",
+  "repeats": 9,
+  "viewport": "1360x900",
+  "fresh_browser_context": true,
+  "service_workers": "blocked",
+  "results": {
+    "studio_baseline": {
+      "samples": [
+        {
+          "dashboard_ready_ms": 200.59999999403954,
+          "configuration_open_ms": 24.599999994039536,
+          "dashboard_js_bytes": 709433,
+          "dashboard_js_files": 8
+        },
+        {
+          "dashboard_ready_ms": 199.59999999403954,
+          "configuration_open_ms": 25.299999997019768,
+          "dashboard_js_bytes": 709433,
+          "dashboard_js_files": 8
+        },
+        {
+          "dashboard_ready_ms": 190.29999999701977,
+          "configuration_open_ms": 24.400000005960464,
+          "dashboard_js_bytes": 709433,
+          "dashboard_js_files": 8
+        },
+        {
+          "dashboard_ready_ms": 199.19999998807907,
+          "configuration_open_ms": 25.099999994039536,
+          "dashboard_js_bytes": 709433,
+          "dashboard_js_files": 8
+        },
+        {
+          "dashboard_ready_ms": 194.8999999910593,
+          "configuration_open_ms": 25.099999994039536,
+          "dashboard_js_bytes": 709433,
+          "dashboard_js_files": 8
+        },
+        {
+          "dashboard_ready_ms": 187.1000000089407,
+          "configuration_open_ms": 24.700000002980232,
+          "dashboard_js_bytes": 709433,
+          "dashboard_js_files": 8
+        },
+        {
+          "dashboard_ready_ms": 194.30000001192093,
+          "configuration_open_ms": 26.5,
+          "dashboard_js_bytes": 709433,
+          "dashboard_js_files": 8
+        },
+        {
+          "dashboard_ready_ms": 202.90000000596046,
+          "configuration_open_ms": 24.700000002980232,
+          "dashboard_js_bytes": 709433,
+          "dashboard_js_files": 8
+        },
+        {
+          "dashboard_ready_ms": 193.20000000298023,
+          "configuration_open_ms": 26.700000002980232,
+          "dashboard_js_bytes": 709433,
+          "dashboard_js_files": 8
+        }
+      ],
+      "median": {
+        "dashboard_ready_ms": 194.8999999910593,
+        "configuration_open_ms": 25.099999994039536,
+        "dashboard_js_bytes": 709433,
+        "dashboard_js_files": 8
+      }
+    },
+    "studio": {
+      "samples": [
+        {
+          "dashboard_ready_ms": 185.90000000596046,
+          "configuration_open_ms": 29.099999994039536,
+          "dashboard_js_bytes": 650934,
+          "dashboard_js_files": 9
+        },
+        {
+          "dashboard_ready_ms": 194.20000000298023,
+          "configuration_open_ms": 29.799999997019768,
+          "dashboard_js_bytes": 650934,
+          "dashboard_js_files": 9
+        },
+        {
+          "dashboard_ready_ms": 184.6000000089407,
+          "configuration_open_ms": 29.899999991059303,
+          "dashboard_js_bytes": 650934,
+          "dashboard_js_files": 9
+        },
+        {
+          "dashboard_ready_ms": 195.1000000089407,
+          "configuration_open_ms": 29.100000008940697,
+          "dashboard_js_bytes": 650934,
+          "dashboard_js_files": 9
+        },
+        {
+          "dashboard_ready_ms": 198.1000000089407,
+          "configuration_open_ms": 28.5,
+          "dashboard_js_bytes": 650934,
+          "dashboard_js_files": 9
+        },
+        {
+          "dashboard_ready_ms": 196.90000000596046,
+          "configuration_open_ms": 29.700000002980232,
+          "dashboard_js_bytes": 650934,
+          "dashboard_js_files": 9
+        },
+        {
+          "dashboard_ready_ms": 199.40000000596046,
+          "configuration_open_ms": 29.299999997019768,
+          "dashboard_js_bytes": 650934,
+          "dashboard_js_files": 9
+        },
+        {
+          "dashboard_ready_ms": 194.79999999701977,
+          "configuration_open_ms": 29.5,
+          "dashboard_js_bytes": 650934,
+          "dashboard_js_files": 9
+        },
+        {
+          "dashboard_ready_ms": 199.30000001192093,
+          "configuration_open_ms": 28.400000005960464,
+          "dashboard_js_bytes": 650934,
+          "dashboard_js_files": 9
+        }
+      ],
+      "median": {
+        "dashboard_ready_ms": 195.1000000089407,
+        "configuration_open_ms": 29.299999997019768,
+        "dashboard_js_bytes": 650934,
+        "dashboard_js_files": 9
+      }
+    }
+  }
+}

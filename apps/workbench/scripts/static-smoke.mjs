@@ -71,7 +71,10 @@ try {
   const power = page.getByRole("region", { name: "Battery power" });
   const consumption = page.getByRole("region", { name: "Live consumption" });
   const trace = page.locator("figure[aria-label='Current history']");
-  await speed.locator("[data-reading]").waitFor();
+  await speed.locator('[data-reading="0"]').waitFor();
+  await page.getByRole("status").filter({ hasText: "Simulator parked" }).waitFor();
+  await page.getByRole("button", { name: "Start automatic demo" }).click();
+  await page.getByRole("status").filter({ hasText: /^Live$/ }).waitFor();
   const throttle = page.getByRole("slider", { name: "Virtual throttle" });
   await throttle.press("End");
   await amps.locator('[data-reading="25"]').waitFor();

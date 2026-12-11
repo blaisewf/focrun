@@ -1,4 +1,4 @@
-# Linux release benchmark
+# Controller Studio release benchmarks
 
 This reference run compares the VESC Tool 8.00 desktop release build at the pinned revision and the Controller Studio Tauri 2 release build. Both executables ran on the same x86-64 Arch Linux workstation in an isolated Xvfb session with software rendering, a private D-Bus session and networking disabled. Each result is the median of five launches after warmup. The [raw observations](linux-release-benchmark.json) include executable hashes. The Studio build used for this run predates the CLI SD feature.
 
@@ -10,6 +10,31 @@ This reference run compares the VESC Tool 8.00 desktop release build at the pinn
 | Stripped executable size | 23.9 MiB | 9.6 MiB |
 
 The harness polls for a visible window title. Client-side schema initialization and readiness can continue after that point. Each launch uses a fresh application profile with upstream onboarding pre-completed. CPU sampling spans two seconds after eight seconds of settling and uses Linux process ticks. Process-tree PSS includes the WebKit subprocesses and apportions shared pages. Executable sizes include embedded assets and exclude system libraries, browser engines installed by the OS, optional runtimes, and installer overhead. The two apps currently cover different feature sets.
+
+## Packet framing
+
+The harness validates each stream against the pinned Qt Packet implementation and compares released firmware framing for 3.55, 5.03, 6.00 and the pinned development firmware. The timed Qt and Rust workloads use identical payloads, chunking and iteration counts. They verify frame counts and output checksums before recording a timing. These measurements isolate codec work.
+
+| Workload | VESC Tool Qt | Studio before | Studio after |
+| --- | ---: | ---: | ---: |
+| Encode 64 B | 180 ns | 126 ns | 43 ns |
+| Encode 512 B | 1,000 ns | 1,050 ns | 356 ns |
+| Decode 64 B in 20 B chunks | 330 ns | 146 ns | 53 ns |
+| Decode 512 B in 20 B chunks | 1,936 ns | 1,117 ns | 433 ns |
+| Decode 512 B in a single chunk | 1,646 ns | 1,029 ns | 343 ns |
+| Decode 4,096 B in 1,024 B chunks | 12,631 ns | 8,367 ns | 2,822 ns |
+
+The codec now combines four CRC lookups per block. It uses the same CRC-16/XMODEM polynomial, byte order, and framing validation. The seven-repeat medians came from one pinned CPU on a Ryzen 5 5600, with Rust 1.99.1, GCC 16.2.1 and Qt 6.12.1. The Studio baseline is commit `3faad5f`. [Raw packet timings](framing-benchmark.json).
+
+## Browser start and first Configuration open
+
+| Metric | Studio before | Studio after |
+| --- | ---: | ---: |
+| Navigation to first simulated vehicle speed | 194.9 ms | 195.1 ms |
+| Click Configuration to enabled parameter search | 25.1 ms | 29.3 ms |
+| JavaScript requested by first dashboard reading | 692.8 KiB | 635.7 KiB |
+
+Tools outside the Dashboard load on demand, and the Configuration workspace parses help as it is needed. The dashboard requested about 8.2% less JavaScript. First reading was steady and the initial Configuration open took about 4 ms longer. The test uses nine alternating launches in fresh Chromium contexts with service workers blocked to isolate demand-loaded code. The installable site still pre-caches the full app and firmware catalog so every included workspace is available offline. The browser figures compare Studio builds because VESC Tool runs in Qt. [Raw browser timings](browser-startup-benchmark.json).
 
 ## Reproduce
 
@@ -32,4 +57,14 @@ XDG_RUNTIME_DIR="$runtime" xvfb-run -a -s '-screen 0 1440x1000x24 -nolisten tcp'
   python3 tools/compat/bench_apps.py ../upstream-build/vesc_tool_8.00 \
   apps/workbench/src-tauri/target/release/controller-workbench \
   --upstream-revision 6ef2e7a325dc322f9c39d25938be318b775e2861
+```
+
+Pass `--studio-baseline PATH` to include a prior Tauri executable in the same trials. The packet and browser comparisons take a release-built `packet_oracle` and static export from the previous checkout.
+
+```sh
+python3 tools/compat/check.py ../upstream-tool \
+  --benchmark-json target/framing-benchmark.json \
+  --baseline-packet-oracle /path/to/previous/packet_oracle --repeats 7
+node apps/workbench/scripts/bench-startup.mjs \
+  /path/to/previous/out apps/workbench/out 9 > target/browser-startup-benchmark.json
 ```

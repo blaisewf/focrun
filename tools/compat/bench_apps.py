@@ -19,6 +19,7 @@ CLOCK_TICKS = os.sysconf("SC_CLK_TCK")
 TITLE = {
     "upstream": r"[Vv][Ee][Ss][Cc] [Tt][Oo][Oo][Ll]",
     "studio": r"^Controller Studio$",
+    "studio_baseline": r"^Controller Studio$",
 }
 
 
@@ -145,7 +146,7 @@ def run_trial(executables, work, samples, settle_seconds, idle_seconds):
             env = profile_environment(root, label)
             result = measure(executables[label], TITLE[label], env, root, settle_seconds, idle_seconds)
             results[label]["samples"].append(result)
-        order.reverse()
+        order = order[1:] + order[:1]
     for data in results.values():
         data["median"] = {
             field: statistics.median(sample[field] for sample in data["samples"])
@@ -158,6 +159,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path, help="release VESC Tool executable")
     parser.add_argument("studio", type=Path, help="release Controller Studio executable")
+    parser.add_argument("--studio-baseline", type=Path, help="include a prior Controller Studio release build")
     parser.add_argument("--samples", type=int, default=5)
     parser.add_argument("--idle-seconds", type=float, default=2)
     parser.add_argument("--settle-seconds", type=float, default=8)
@@ -168,10 +170,10 @@ def main():
     if not os.environ.get("DISPLAY"):
         parser.error("launch this benchmark under an isolated Xvfb display")
     with tempfile.TemporaryDirectory(prefix="controller-app-bench-") as work:
-        result = run_trial(
-            {"upstream": args.upstream.resolve(strict=True), "studio": args.studio.resolve(strict=True)},
-            Path(work), args.samples, args.settle_seconds, args.idle_seconds,
-        )
+        executables = {"upstream": args.upstream.resolve(strict=True), "studio": args.studio.resolve(strict=True)}
+        if args.studio_baseline:
+            executables["studio_baseline"] = args.studio_baseline.resolve(strict=True)
+        result = run_trial(executables, Path(work), args.samples, args.settle_seconds, args.idle_seconds)
     print(json.dumps({
         "platform": platform.platform(),
         "upstream_revision": args.upstream_revision,

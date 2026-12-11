@@ -14,12 +14,12 @@ const STOP: u8 = 3;
 const TRAILER_LEN: usize = 3;
 const MAX_FRAME: usize = MAX_PAYLOAD + LONG_HEADER as usize + TRAILER_LEN;
 
-const CRC_TABLE: [u16; 256] = crc_table();
+const CRC_TABLES: [[u16; 256]; 4] = crc_tables();
 
-const fn crc_table() -> [u16; 256] {
-    let mut table = [0; 256];
+const fn crc_tables() -> [[u16; 256]; 4] {
+    let mut tables = [[0; 256]; 4];
     let mut index = 0;
-    while index < table.len() {
+    while index < tables[0].len() {
         let mut crc = (index as u16) << 8;
         let mut bit = 0;
         while bit < 8 {
@@ -30,16 +30,37 @@ const fn crc_table() -> [u16; 256] {
             };
             bit += 1;
         }
-        table[index] = crc;
+        tables[0][index] = crc;
         index += 1;
     }
-    table
+    let mut position = 1;
+    while position < tables.len() {
+        index = 0;
+        while index < tables[position].len() {
+            let crc = tables[position - 1][index];
+            tables[position][index] = tables[0][(crc >> 8) as usize] ^ (crc << 8);
+            index += 1;
+        }
+        position += 1;
+    }
+    tables
 }
 
 /// CRC-16/XMODEM calculated over the payload only.
 pub fn crc16(payload: &[u8]) -> u16 {
-    payload.iter().fold(0, |crc, &byte| {
-        CRC_TABLE[usize::from(((crc >> 8) as u8) ^ byte)] ^ (crc << 8)
+    let (blocks, tail) = payload.as_chunks::<4>();
+    let mut crc = 0u16;
+    // CRC is linear. Each table includes the effect of the zero bytes after
+    // its position in the block, so the four lookups are independent.
+    for &[first, second, third, fourth] in blocks {
+        let [high, low] = crc.to_be_bytes();
+        crc = CRC_TABLES[3][usize::from(first ^ high)]
+            ^ CRC_TABLES[2][usize::from(second ^ low)]
+            ^ CRC_TABLES[1][usize::from(third)]
+            ^ CRC_TABLES[0][usize::from(fourth)];
+    }
+    tail.iter().fold(crc, |crc, &byte| {
+        CRC_TABLES[0][usize::from(((crc >> 8) as u8) ^ byte)] ^ (crc << 8)
     })
 }
 

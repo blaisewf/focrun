@@ -4,6 +4,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      prepare_draft:
+        description: Assemble an unpublished prerelease from this commit
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -97,9 +102,13 @@ jobs:
       - uses: ./.github/actions/setup-web
       - run: npm run build
         working-directory: apps/workbench
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
         working-directory: apps/workbench
       - run: npm run test:static
+        working-directory: apps/workbench
+      - run: npm run test:mobile-web
+        working-directory: apps/workbench
+      - run: npm run test:mobile-web -- --webkit
         working-directory: apps/workbench
       - run: python tools/release/package.py web dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -109,36 +118,70 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  source:
+    name: Corresponding source archive
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python tools/release/package.py source dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-source
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+
   draft:
     name: Create the draft GitHub release
-    if: github.ref_type == 'tag'
-    needs: [desktop, web]
+    if: github.ref_type == 'tag' || inputs.prepare_draft
+    needs: [desktop, web, source]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    concurrency: release-draft-${{ github.repository }}
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: release-*
           path: dist
           merge-multiple: true
+      - run: python tools/release/package.py verify dist
+      - name: Read the release tag
+        id: version
+        run: |
+          version=$(python tools/release/package.py version)
+          printf 'tag=v%s\n' "$version" >> "$GITHUB_OUTPUT"
       - name: Checksum and attach the release assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
         working-directory: dist
         run: |
           LC_ALL=C sha256sum -- controller-* > SHA256SUMS.txt
-          if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+          if existing=$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish --jq '[.isDraft,.targetCommitish] | @tsv' 2>/dev/null); then
+            IFS=$'\t' read -r draft target <<< "$existing"
             if [[ "$draft" != true ]]; then
               printf '%s\n' 'Refusing to overwrite an existing published release.' >&2
               exit 1
             fi
+            if [[ "$GITHUB_REF_TYPE" != tag && "$target" != "$GITHUB_SHA" ]]; then
+              printf '%s\n' 'An existing draft targets a different commit.' >&2
+              exit 1
+            fi
             gh release upload "$RELEASE_TAG" --clobber -- controller-* SHA256SUMS.txt
           else
-            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Controller Studio $RELEASE_TAG" \
-              --notes 'Development preview. Desktop installers are unsigned. Controller writes and automatic motor detection are simulator-only. See the roadmap for platform and firmware coverage.' \
+            target=(--verify-tag)
+            if [[ "$GITHUB_REF_TYPE" != tag ]]; then target=(--target "$GITHUB_SHA"); fi
+            gh release create "$RELEASE_TAG" "${target[@]}" --draft --prerelease --title "Controller Studio $RELEASE_TAG" \
+              --notes-file ../docs/public-preview.md \
               -- controller-* SHA256SUMS.txt
           fi

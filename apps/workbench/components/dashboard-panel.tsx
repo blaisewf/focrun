@@ -14,8 +14,10 @@ const speedUnits = {
   imperial: { symbol: "mph", factor: 3600 / 1609.344, scale: 50, distance: "mi", metresPerUnit: 1609.344 },
 } as const;
 
+const numberFormats = [0, 1, 2, 3].map(maximumFractionDigits => new Intl.NumberFormat(undefined, { maximumFractionDigits }).format);
+
 function display(value: number | null | undefined, digits = 1) {
-  return value == null ? "—" : value.toLocaleString(undefined, { maximumFractionDigits: digits });
+  return value == null ? "—" : numberFormats[digits](value);
 }
 
 const currentExtent = 60;
@@ -35,16 +37,20 @@ function InstrumentDial({ name, value, units, min = 0, max, primary, power, chil
   const start = (0 - min) / (max - min) * 270;
   const magnitude = available ? (primary ? Math.abs(value) : value) : null;
   const position = magnitude == null ? start : (Math.min(max, Math.max(min, magnitude)) - min) / (max - min) * 270;
-  const style = {
-    "--dial-start": Math.min(start, position) + "deg",
-    "--dial-end": Math.max(start, position) + "deg",
-    "--needle": position - 135 + "deg",
-  } as CSSProperties;
+  const sweep = Math.abs(position - start);
+  const style = { "--needle": position - 135 + "deg" } as CSSProperties;
   return <section aria-label={name} className={"studio-instrument" + (primary ? " studio-instrument-primary" : "")}>
     <h2 className="studio-instrument-label">{name}</h2>
     <div className="studio-dial" style={style}>
-      <div aria-hidden="true" className="studio-dial-arc" />
-      <div aria-hidden="true" className="studio-dial-ticks" />
+      <svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" className="studio-dial-face" fill="none">
+        <g transform="rotate(135 50 50)">
+          <circle cx="50" cy="50" r="41" pathLength="360" stroke="#3d3d3d" strokeWidth="2.2" strokeDasharray="270 90" />
+          {sweep > 0 ? <circle cx="50" cy="50" r="41" pathLength="360" stroke="#ddd" strokeWidth="2.2"
+            strokeDasharray={`${sweep} 360`} strokeDashoffset={-Math.min(start, position)} /> : null}
+        </g>
+        <path d="M16.06 83.94 A48 48 0 1 1 83.94 83.94" pathLength="270"
+          stroke="#929292" strokeWidth="3" strokeDasharray="0.7 8.3" />
+      </svg>
       {available ? <div aria-hidden="true" className="studio-dial-needle" /> : null}
       <div className="studio-dial-value">
         <p data-reading={available ? value : undefined} data-reading-power={power && available ? value : undefined}>{display(available ? value : null, power ? 0 : 1)}</p>
@@ -137,12 +143,13 @@ function RideDetails({ values, unit, topSpeed, peakPower, consumption }: {
   </section>;
 }
 
-export function DashboardPanel({ source, interval, read, enabled, legacy, units, onUnitsChange, virtualThrottle, setVirtualThrottle }: {
+export function DashboardPanel({ source, interval, read, enabled, legacy, parked, units, onUnitsChange, virtualThrottle, setVirtualThrottle }: {
   source: string;
   interval: number;
   read: () => Promise<DashboardTelemetry>;
   enabled: boolean;
   legacy: boolean;
+  parked: boolean;
   units: Preferences["speedUnits"];
   onUnitsChange: (units: Preferences["speedUnits"]) => void;
   virtualThrottle: number | null;
@@ -183,7 +190,7 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, units,
           peakPower: power == null ? previous.peakPower : Math.max(previous.peakPower ?? 0, power),
         }));
         setLastReading(Date.now());
-        timer = setTimeout(() => void sample(), Math.max(0, interval - (performance.now() - start)));
+        if (!parked) timer = setTimeout(() => void sample(), Math.max(0, interval - (performance.now() - start)));
       } catch (reason) {
         if (!active) return;
         setError(reason instanceof Error ? reason.message : String(reason));
@@ -192,7 +199,7 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, units,
     }
     void sample();
     return () => { active = false; clearTimeout(timer); };
-  }, [live, enabled, interval]);
+  }, [live, enabled, interval, parked]);
 
   async function changeThrottle(percent: number | null) {
     try {
@@ -215,7 +222,7 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, units,
   const consumption = energy != null && recovered != null && distance != null && distance > 0
     ? (energy - recovered) / distance : null;
   const range = reserve != null && reserve >= 0 && consumption != null && consumption > 0 ? reserve / consumption : null;
-  const state = !enabled ? copy.waitingForController : !live ? copy.paused : values ? copy.live : copy.waitingForReadings;
+  const state = !enabled ? copy.waitingForController : !live ? copy.paused : !values ? copy.waitingForReadings : parked ? copy.parked : copy.live;
 
   return <section aria-labelledby="dashboard-title" className="studio-dashboard">
     <header className="studio-dashboard-heading">
@@ -224,7 +231,7 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, units,
     </header>
     <div className="studio-instrument-panel">
       <div className="studio-instrument-toolbar">
-        <p role="status" className="studio-sampling-state" data-live={live && enabled && Boolean(values)}>{state}</p>
+        <p role="status" className="studio-sampling-state" data-live={live && enabled && !parked && Boolean(values)}>{state}</p>
         <p className="mt-1 wrap-anywhere text-xs leading-relaxed text-muted-foreground">{source}</p>
         {!live && lastReading ? <p className="mt-1 text-xs text-muted-foreground">{copy.lastReading.replace("{time}", new Date(lastReading).toLocaleTimeString())}</p> : null}
       </div>
@@ -272,9 +279,13 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, units,
             <ControlHelp id="dashboard-units-help">{copy.speedUnitsHelp}</ControlHelp>
           </div>
           <DescribedButton variant="outline" className="rounded-lg" disabled={!enabled}
-            description={live ? copy.pauseHelp : copy.resumeHelp}
-            onClick={() => { setError(""); setLive(!live); }}>
-            {live ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}{live ? copy.pause : copy.resume}
+            description={parked ? copy.resetThrottleHelp : live ? copy.pauseHelp : copy.resumeHelp}
+            onClick={() => {
+              setError("");
+              if (parked) { setLive(true); void changeThrottle(null); }
+              else setLive(!live);
+            }}>
+            {live && !parked ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}{parked ? copy.startDemo : live ? copy.pause : copy.resume}
           </DescribedButton>
         </div>
       </div>
@@ -288,7 +299,7 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, units,
         aria-describedby="virtual-throttle-help" className="studio-throttle"
         onChange={event => { void changeThrottle(Number(event.currentTarget.value)); }} />
       <ControlHelp id="virtual-throttle-help">{copy.virtualThrottleHelp}</ControlHelp>
-      {virtualThrottle !== null ? <DescribedButton className="mt-3" variant="outline" description={copy.resetThrottleHelp}
+      {!parked && virtualThrottle !== null ? <DescribedButton className="mt-3" variant="outline" description={copy.resetThrottleHelp}
         onClick={() => void changeThrottle(null)}>{copy.resetThrottle}</DescribedButton> : null}
     </div> : null}
     <RideDetails values={values} unit={unit} peakPower={peakPower} topSpeed={topSpeed} consumption={consumption} />

@@ -3,6 +3,7 @@
 import { Select } from "@/components/ui/select";
 import { WorkspaceHeading } from "@/components/workspace-heading";
 import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, DatabaseBackup, FileCode2, Search, SlidersHorizontal } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { BackupsPanel } from "@/components/backups-panel";
@@ -14,17 +15,9 @@ import { DashboardPanel } from "@/components/dashboard-panel";
 import { DeviceSetupPanel } from "@/components/device-setup-panel";
 import { ControlHelp, DescribedButton } from "@/components/control-help";
 import { detectHostPlatform, openLink, readDevice, simulatorLink, type DeviceLink, type HostPlatform, type Route } from "@/lib/device-link";
-import { TelemetryPanel } from "@/components/telemetry-panel";
-import { DiagnosticsPanel } from "@/components/diagnostics-panel";
-import { LogPanel } from "@/components/log-panel";
-import { DeviceFilesPanel } from "@/components/device-files-panel";
 import { DeviceQmlPanel } from "@/components/device-qml-panel";
 import { CanBusPanel } from "@/components/can-bus-panel";
-import { PackagePanel } from "@/components/package-panel";
-import { LispPanel } from "@/components/lisp-panel";
-import { FirmwarePanel } from "@/components/firmware-panel";
 import { FirmwareBackupPanel } from "@/components/firmware-backup-panel";
-import { SetupPanel } from "@/components/setup-panel";
 import { ParameterField } from "@/components/parameter-field";
 import { ParameterDescription } from "@/components/parameter-description";
 import { StudioShell, type StudioView } from "@/components/studio-shell";
@@ -42,6 +35,19 @@ import { helpExcerpt, parseParameterHelp, type ParameterHelp } from "@/lib/param
 import { defaultPreferences, readPreferences, writePreferences, type Preferences } from "@/lib/preferences";
 import { deleteProfile, savedBackups, savedDraft, savedProfiles, saveBackup, saveDraft, saveProfileConfiguration, type Backup, type ProfileKind, type VehicleProfile } from "@/lib/drafts";
 import { formattedValue, identityVersion, schemaAsset, WorkspaceWorker, type ConfigCommand, type ConfigKind, type DiagnosticKind, type Draft, type Group, type GroupItem, type Identity, type InputMapping, type NewMotorSetup, type OpenWorkspace, type Parameter, type SetupInput } from "@/lib/workspace";
+
+function LoadingWorkspace() {
+  return <p role="status" className="text-sm text-muted-foreground">Loading workspace…</p>;
+}
+
+const TelemetryPanel = dynamic(() => import("@/components/telemetry-panel").then(module => module.TelemetryPanel), { loading: LoadingWorkspace });
+const DiagnosticsPanel = dynamic(() => import("@/components/diagnostics-panel").then(module => module.DiagnosticsPanel), { loading: LoadingWorkspace });
+const LogPanel = dynamic(() => import("@/components/log-panel").then(module => module.LogPanel), { loading: LoadingWorkspace });
+const DeviceFilesPanel = dynamic(() => import("@/components/device-files-panel").then(module => module.DeviceFilesPanel), { loading: LoadingWorkspace });
+const PackagePanel = dynamic(() => import("@/components/package-panel").then(module => module.PackagePanel), { loading: LoadingWorkspace });
+const LispPanel = dynamic(() => import("@/components/lisp-panel").then(module => module.LispPanel), { loading: LoadingWorkspace });
+const FirmwarePanel = dynamic(() => import("@/components/firmware-panel").then(module => module.FirmwarePanel), { loading: LoadingWorkspace });
+const SetupPanel = dynamic(() => import("@/components/setup-panel").then(module => module.SetupPanel), { loading: LoadingWorkspace });
 
 const DEFAULT_VERSION = "8.00";
 const CONTROLS = [
@@ -83,7 +89,7 @@ export function Workbench() {
   const link = useRef<DeviceLink | null>(null);
   const pendingMeasurement = useRef<Promise<Uint8Array> | null>(null);
   const motorSetup = useRef<MotorSetupSession | null>(null);
-  const [virtualThrottle, setVirtualThrottle] = useState<Record<number, number | null>>({});
+  const [virtualThrottle, setVirtualThrottle] = useState<Partial<Record<number, number | null>>>({});
   const throttleRequests = useRef(new Map<number, number>());
   const [liveSource, setLiveSource] = useState("Virtual controller");
   const [sampleInterval, setSampleInterval] = useState(100);
@@ -218,10 +224,20 @@ export function Workbench() {
   }, [focusSearch, view]);
 
   const schema = workspace?.schema;
-  const parameters = useMemo(() => new Map(schema?.parameters.map((parameter) => [parameter.key, parameter])), [schema]);
-  const help = useMemo(() => new Map(schema?.parameters.map(parameter => [parameter.key, parseParameterHelp(parameter.description)])), [schema]);
-  const searchIndex = useMemo(() => schema?.parameters.map(parameter => searchEntry(parameter, help.get(parameter.key))) ?? [], [schema, help]);
-  const groups = useMemo(() => groupsFor(schema?.groups ?? [], schema?.parameters ?? []), [schema]);
+  const editorSchema = view === "configuration" ? schema : undefined;
+  const parameters = useMemo(() => new Map(editorSchema?.parameters.map((parameter) => [parameter.key, parameter])), [editorSchema]);
+  const [helpCache] = useState(() => new WeakMap<Parameter, ParameterHelp>());
+  const helpFor = useCallback((parameter: Parameter) => {
+    let help = helpCache.get(parameter);
+    if (!help) {
+      help = parseParameterHelp(parameter.description);
+      helpCache.set(parameter, help);
+    }
+    return help;
+  }, [helpCache]);
+  const searchIndex = useMemo(() => searching && editorSchema
+    ? editorSchema.parameters.map(parameter => searchEntry(parameter, helpFor(parameter))) : [], [editorSchema, helpFor, searching]);
+  const groups = useMemo(() => groupsFor(editorSchema?.groups ?? [], editorSchema?.parameters ?? []), [editorSchema]);
   const currentGroup = groups.find(({ name }) => name === group) ?? groups[0];
   const tokens = deferredSearch.split(/\s+/);
   const matches = ({ terms }: ReturnType<typeof searchEntry>) => tokens.every(token => terms.includes(token));
@@ -383,7 +399,7 @@ export function Workbench() {
     });
   }
 
-  async function readMeasurement(command: ConfigCommand) {
+  async function readMeasurement(command: ConfigCommand, parkSimulator = false) {
     const instance = client.current;
     if (!instance) throw new Error("The workspace has closed");
     const target = link.current;
@@ -392,7 +408,11 @@ export function Workbench() {
     const next = (async () => {
       await previous?.catch(() => undefined);
       if (client.current !== instance || link.current !== target) throw new Error("The selected device changed during the read");
-      return readDevice(target ?? simulatorLink(instance), command);
+      const active = target ?? simulatorLink(instance);
+      if (parkSimulator && active.simulated && !throttleRequests.current.has(active.canId ?? -1)) {
+        return instance.call("simulatorRead", { command, canId: active.canId, park: true });
+      }
+      return readDevice(active, command);
     })();
     pendingMeasurement.current = next;
     try { return { instance, payload: await next }; }
@@ -460,9 +480,10 @@ export function Workbench() {
   const motorConnected = connectedIdentity?.hardware_type == null || connectedIdentity.hardware_type === 0;
   const simulatedDashboard = link.current?.simulated ?? true;
   const virtualCan = link.current?.canId ?? null;
+  const parkedDashboard = simulatedDashboard && virtualThrottle[virtualCan ?? -1] === undefined;
 
   async function readDashboard() {
-    const { instance, payload } = await readMeasurement(legacyDashboard ? "motor_telemetry" : "setup_telemetry");
+    const { instance, payload } = await readMeasurement(legacyDashboard ? "motor_telemetry" : "setup_telemetry", parkedDashboard);
     return instance.call("dashboardTelemetry", { payload, legacy: legacyDashboard });
   }
 
@@ -477,7 +498,8 @@ export function Workbench() {
     try { await instance.call("simulatorThrottle", { canId, percent }); }
     catch (reason) {
       if (throttleRequests.current.get(key) === request) {
-        setVirtualThrottle(previous => ({ ...previous, [key]: virtualThrottle[key] ?? null }));
+        if (virtualThrottle[key] === undefined) throttleRequests.current.delete(key);
+        setVirtualThrottle(previous => ({ ...previous, [key]: virtualThrottle[key] }));
       }
       throw reason;
     }
@@ -804,7 +826,7 @@ export function Workbench() {
       }
       const parameter = parameters.get(value);
       return parameter && <ParameterField key={parameter.key} parameter={parameter} value={workspace?.draft.values[value]} changed={edited.has(value)}
-        catalog={kind !== "custom"} help={help.get(value)} disabled={busy} onCommit={commit} />;
+        catalog={kind !== "custom"} help={helpFor(parameter)} disabled={busy} onCommit={commit} />;
     });
   }
 
@@ -834,8 +856,9 @@ export function Workbench() {
         <div hidden={view !== "dashboard"}>
           <DashboardPanel key={connectionGeneration} source={liveSource} interval={Math.max(sampleInterval, preferences.dashboardInterval)} read={readDashboard}
             enabled={view === "dashboard" && !busy && !showConnect && !showSetup && motorConnected} legacy={legacyDashboard}
+            parked={parkedDashboard}
             units={preferences.speedUnits} onUnitsChange={speedUnits => changePreferences({ ...preferences, speedUnits })}
-            virtualThrottle={virtualThrottle[virtualCan ?? -1] ?? null}
+            virtualThrottle={parkedDashboard ? 0 : virtualThrottle[virtualCan ?? -1] ?? null}
             setVirtualThrottle={simulatedDashboard ? changeVirtualThrottle : undefined} />
         </div>
         {view === "dashboard" ? null
@@ -1002,20 +1025,21 @@ export function Workbench() {
                   <ul>
                     {workspace.changes.map(({ key, before, after }) => {
                       const checks = kind === "custom" ? undefined : parameterGuidance(key)?.checks;
+                      const parameter = parameters.get(key);
                       return (
                         <li key={key} className="space-y-2 border-b border-border px-4 py-3 text-sm last:border-0 sm:px-5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-medium">{parameters.get(key)?.label ?? key}</span>
+                            <span className="font-medium">{parameter?.label ?? key}</span>
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
                               <span className="sr-only">Starting value</span>
-                              <span className="break-all text-muted-foreground">{formattedValue(parameters.get(key), before)}</span>
+                              <span className="break-all text-muted-foreground">{formattedValue(parameter, before)}</span>
                               <ArrowRight size={15} aria-hidden="true" />
                               <span className="sr-only">Draft value</span>
-                              <span className="break-all">{formattedValue(parameters.get(key), after)}</span>
+                              <span className="break-all">{formattedValue(parameter, after)}</span>
                             </div>
                           </div>
-                          <ParameterDescription help={help.get(key)} compact
-                            selected={after?.type === "choice" ? parameters.get(key)?.options[after.value] : undefined} />
+                          <ParameterDescription help={parameter && helpFor(parameter)} compact
+                            selected={after?.type === "choice" ? parameter?.options[after.value] : undefined} />
                           {checks ? <div className="studio-option-note"><p className="font-semibold">Before changing</p><p className="studio-prose">{checks}</p></div> : null}
                         </li>
                       );

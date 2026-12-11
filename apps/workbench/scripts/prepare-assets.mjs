@@ -17,6 +17,7 @@ try {
 }
 await cp(join(root, "resources", "schemas"), join(app, "public", "schemas"), { recursive: true });
 await cp(join(root, "LICENSE"), join(app, "public", "LICENSE.txt"));
+await cp(join(app, "node_modules", "@fontsource-variable", "inter", "LICENSE"), join(app, "public", "Inter-OFL.txt"));
 
 const installIcons = join(app, "public", "install-icons");
 const nativeIcons = join(app, "src-tauri", "icons");

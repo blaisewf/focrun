@@ -21,6 +21,7 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Define architecture, platform adaptations, licensing, and parity gates.
 - [x] Compare framing against the pinned Qt host and firmware packet implementations.
 - [x] Record repeatable codec benchmarks and add compatibility checks to CI.
+- [x] Measure the optimized framing codec against both the pinned Qt host and the previous Studio build, with output validation on every timed trial.
 - [x] Compare framing against the pinned development firmware and released firmware 3.55, 5.03 and 6.00. Verify each default 512-byte limit and exercise 128-byte and 1,024-byte builds of the pinned firmware.
 - [ ] Extend command and hardware-limit fixtures across additional firmware and board families. Qualify packet limits on representative controllers.
 - [x] Build the pinned upstream Linux application and record a reproducible release baseline for window mapping, idle resources and executable size.
@@ -81,6 +82,7 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Implement TCP and UDP read clients and loopback virtual peers.
 - [ ] Port production TCP/UDP bridging, LAN discovery and Hub compatibility. Qualify an optional local gateway for browser constraints.
 - [x] Compare Linux release window mapping, idle CPU and PSS, and stripped executable size with the original app.
+- [x] Measure first dashboard reading, first Configuration open and demand-loaded JavaScript across Studio releases. Publish raw browser trials alongside the native and codec results.
 - [ ] Compare time to usable UI, install sizes, sustained CPU and memory, data loss and chart frame times across platforms.
 
 ### 4. Firmware and programming
@@ -125,7 +127,8 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [ ] Publish a verified parity matrix for Windows, Linux, macOS, Android, iOS and web by workflow, route, hardware and firmware.
 - [ ] Verify offline behavior, accessible input and charts, safe write and recovery flows, and legacy import/export.
 - [x] Apply the Controller Studio product name to the browser and native shell.
-- [ ] Finalize independent release assets, source distributions, license notices and platform packaging.
+- [x] Assemble preview installers, CLI and web archives, corresponding source, checksums, and attribution. Provide an unpublished prerelease workflow and readme for preview users.
+- [ ] Qualify the signed public desktop and phone packages and publish the verified release matrix.
 
 ## Compatibility harness
 

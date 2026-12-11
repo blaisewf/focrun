@@ -141,9 +141,15 @@ export function createWorkspaceRuntime() {
         workspace.apply_simulated(simulator, simulated);
         revision += 1;
         return state();
-      case "simulatorRead":
-        simulator ??= new Simulator();
-        return simulator.request(JSON.stringify(params.command), params.canId ?? undefined);
+      case "simulatorRead": {
+        const peer = simulator ??= new Simulator();
+        const canId = params.canId ?? undefined;
+        const command = JSON.stringify(params.command);
+        if (!params.park) return peer.request(command, canId);
+        peer.set_throttle(canId, 0);
+        try { return peer.request(command, canId); }
+        finally { peer.set_throttle(canId, undefined); }
+      }
       case "simulatorFileMutation":
         simulator ??= new Simulator();
         if (params.type === "write") {

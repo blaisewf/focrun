@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tomllib
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -56,6 +57,7 @@ def desktop(target, output):
     with ZipFile(output / f"controller-cli-{release}-{name}.zip", "x", ZIP_DEFLATED) as archive:
         archive.write(cli, cli_name)
         archive.write(ROOT / "LICENSE", "LICENSE")
+        archive.write(WORKBENCH / "public" / "NOTICES.txt", "NOTICES.txt")
         archive.write(ROOT / "README.md", "README.md")
     for source, destination in installers:
         shutil.copyfile(source, destination)
@@ -63,13 +65,34 @@ def desktop(target, output):
 
 def web(output):
     export = WORKBENCH / "out"
-    for path in ("index.html", "offline-worker.js", "wasm/controller_wasm_bg.wasm", "LICENSE.txt"):
+    for path in ("index.html", "offline-worker.js", "wasm/controller_wasm_bg.wasm", "LICENSE.txt", "Inter-OFL.txt", "NOTICES.txt"):
         if not (export / path).is_file():
             raise SystemExit(f"Static export is missing {path}")
     with ZipFile(output / f"controller-studio-{version()}-web.zip", "x", ZIP_DEFLATED) as archive:
         for path in sorted(export.rglob("*")):
             if path.is_file():
                 archive.write(path, path.relative_to(export))
+
+
+def source(output):
+    prefix = f"controller-studio-{version()}"
+    archive = output / f"{prefix}-source.tar.gz"
+    with archive.open("xb") as stream:
+        subprocess.run(["git", "archive", "--format=tar.gz", f"--prefix={prefix}/", "HEAD"],
+                       cwd=ROOT, stdout=stream, check=True)
+
+
+def verify(output):
+    release = version()
+    prefix = f"controller-studio-{release}"
+    names = {f"{prefix}-source.tar.gz", f"{prefix}-web.zip"}
+    for platform, bundles in DESKTOP.values():
+        names.add(f"controller-cli-{release}-{platform}.zip")
+        names.update(f"{prefix}-{platform}{suffix}" for suffix in bundles.values())
+    actual = {file.name for file in output.glob("controller-*") if file.is_file() and file.stat().st_size}
+    if names != actual:
+        raise SystemExit(f"Release assets differ from the build matrix. Missing {sorted(names - actual)}. Unexpected {sorted(actual - names)}.")
+    print(f"Verified all {len(names)} expected release assets are present and nonempty")
 
 
 def main():
@@ -79,8 +102,8 @@ def main():
     desktop_command = commands.add_parser("desktop")
     desktop_command.add_argument("target", choices=DESKTOP)
     desktop_command.add_argument("output", type=Path)
-    web_command = commands.add_parser("web")
-    web_command.add_argument("output", type=Path)
+    for command in ("web", "source", "verify"):
+        commands.add_parser(command).add_argument("output", type=Path)
     args = parser.parse_args()
     if args.command == "version":
         print(version())
@@ -88,8 +111,12 @@ def main():
         args.output.mkdir(parents=True, exist_ok=True)
         if args.command == "desktop":
             desktop(args.target, args.output)
-        else:
+        elif args.command == "web":
             web(args.output)
+        elif args.command == "source":
+            source(args.output)
+        else:
+            verify(args.output)
 
 
 if __name__ == "__main__":

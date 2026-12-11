@@ -3,11 +3,12 @@ import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const directory = fileURLToPath(new URL("../out/", import.meta.url)).replace(/[/\\]$/, "");
+const defaultDirectory = fileURLToPath(new URL("../out/", import.meta.url));
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript",
   ".webmanifest": "application/manifest+json", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml" };
 
-export function serveStaticExport() {
+export function serveStaticExport(root = defaultDirectory) {
+  const directory = resolve(root);
   const server = createServer(async (request, response) => {
     try {
       let path = resolve(directory, "." + decodeURIComponent(new URL(request.url, "http://localhost").pathname));

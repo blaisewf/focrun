@@ -34,7 +34,7 @@ npm ci
 npm run build
 ```
 
-The static export is in `apps/workbench/out`. From `apps/workbench`, run `python -m http.server 3000 --bind 127.0.0.1 --directory out` and open [the local app](http://127.0.0.1:3000). The Dashboard starts with a virtual controller and displays speed, signed battery current, and recent current samples. Use the sidebar to switch workspaces. On a phone, the menu button opens the same groups. Select **New Device Setup** in the sidebar to start the four-step wizard. Use **Ctrl+K** or **⌘K** to jump to parameter search.
+The static export is in `apps/workbench/out`. From `apps/workbench`, run `python -m http.server 3000 --bind 127.0.0.1 --directory out` and open [the local app](http://127.0.0.1:3000). The Dashboard opens with the virtual controller parked. Move **Virtual throttle** or select **Start automatic demo** to see speed, battery current, and recent samples update. Use the sidebar to switch workspaces. On a phone, the menu button opens the same groups. Select **New Device Setup** in the sidebar to start the four-step wizard. Use **Ctrl+K** or **⌘K** to jump to parameter search.
 
 For a native development window, run `npm run tauri -- dev` from `apps/workbench`. To build the local native executable without an installer, run `npm run tauri -- build --no-bundle -- --locked`.
 
@@ -161,9 +161,10 @@ The [release workflow](.github/workflows/release.yml) builds these artifacts.
 | Windows x64 | NSIS installer and CLI ZIP |
 | macOS Intel and Apple silicon | DMG and CLI ZIP for each architecture |
 | Web | Static ZIP with the WebAssembly build and schema catalog |
+| Source | Versioned tarball with build instructions, dependency locks and notices |
 
-A manual run produces private workflow artifacts. A matching version tag such as `v0.1.0` produces a **draft** GitHub release with SHA-256 checksums after all builds and tests pass. Desktop installers are unsigned development previews. Native mobile preview builds use a [separate workflow](.github/workflows/mobile-preview.yml). Store distribution and physical-device qualification remain on the [roadmap](ROADMAP.md).
+A manual run assembles downloadable workflow artifacts. Enable **Prepare draft** in that run, or push a matching version tag such as `v0.1.0`, to prepare a **draft prerelease** after the builds and tests pass. Each draft includes SHA-256 checksums and the complete asset set. See the [preview release notes](docs/public-preview.md) for what to try and current limits. Native mobile preview builds use a [separate workflow](.github/workflows/mobile-preview.yml).
 
 ## License and attribution
 
-Controller Studio is licensed under the [GPL-3.0-or-later](LICENSE). It uses the official configuration schema assets and implements formats from VESC® Tool and VESC firmware, copyright Benjamin Vedder and contributors. See the [pinned upstream revisions and notices](docs/upstream-inventory.md). VESC® is a registered trademark of Benjamin Vedder.
+Controller Studio is licensed under the [GPL-3.0-or-later](LICENSE). It uses the official configuration schema assets and implements formats from VESC® Tool and VESC firmware, copyright Benjamin Vedder and contributors. Release packages carry the [distribution notices](apps/workbench/public/NOTICES.txt) and the font license where applicable. VESC® is a registered trademark of Benjamin Vedder. [Pinned upstream revisions](docs/upstream-inventory.md).

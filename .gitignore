@@ -21,6 +21,7 @@ Thumbs.db
 /apps/workbench/public/schemas/
 /apps/workbench/public/wasm/
 /apps/workbench/public/LICENSE.txt
+/apps/workbench/public/Inter-OFL.txt
 /apps/workbench/public/install-icons/
 /apps/workbench/src-tauri/target/
 /apps/workbench/src-tauri/gen/schemas/

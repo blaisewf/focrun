@@ -194,7 +194,7 @@ type Operation = {
   prepareSimulatedWrite: [undefined, { revision: number; xml: string }];
   applySimulatedWrite: [{ revision: number }, Draft];
   simulatorFileMutation: [SimulatedFileMutation, undefined];
-  simulatorRead: [{ command: ConfigCommand; canId: number | null }, Uint8Array];
+  simulatorRead: [{ command: ConfigCommand; canId: number | null; park?: boolean }, Uint8Array];
   identify: [{ payload: Uint8Array }, Identity];
   telemetry: [{ payload: Uint8Array }, MotorTelemetry];
   dashboardTelemetry: [{ payload: Uint8Array; legacy: boolean }, DashboardTelemetry];

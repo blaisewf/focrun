@@ -4,6 +4,7 @@
 
 import argparse
 import binascii
+import hashlib
 import json
 import os
 import platform
@@ -153,30 +154,34 @@ def compare(upstream, rust, cases, name):
     print(f"{len(cases)} differential cases passed against {name}")
 
 
-def benchmark(qt, rust, repeats):
+def benchmark(qt, rust, repeats, baseline=None):
+    binaries = [("qt", qt), ("rust", rust)]
+    if baseline:
+        binaries.append(("studio_baseline", baseline))
     results = []
     for mode, size, chunk, count in [("encode", 64, 0, 900_000), ("encode", 512, 0, 300_000),
                                      ("decode", 64, 20, 900_000), ("decode", 512, 20, 300_000),
                                      ("decode", 512, 1024, 300_000), ("decode", 4096, 1024, 60_000)]:
-        timings = {"qt": [], "rust": []}
+        timings = {name: [] for name, _ in binaries}
         arg = ["bench", mode, str(size), str(chunk), str(count)]
         for repeat in range(repeats):
-            ordering = [("qt", qt), ("rust", rust)]
-            if repeat % 2:
-                ordering.reverse()
+            start = repeat % len(binaries)
+            ordering = binaries[start:] + binaries[:start]
             validation = []
             for name, binary in ordering:
                 elapsed, seen, checksum = map(int, run([binary, *arg]).split())
                 validation.append((seen, checksum))
                 timings[name].append(elapsed / count)
-            if validation[0] != validation[1] or validation[0][0] != count:
+            if any(observed != validation[0] for observed in validation) or validation[0][0] != count:
                 raise SystemExit(f"workload correctness check failed for {arg}")
         results.append({"operation": mode, "payload_bytes": size, "chunk_bytes": chunk,
                         "frames_per_run": count, "ns_per_frame": timings,
                         "median_ns_per_frame": {name: statistics.median(values) for name, values in timings.items()}})
     return {"upstream": PIN, "platform": platform.platform(), "qt": run(["pkg-config", "--modversion", "Qt6Core"]),
             "compiler": run([os.environ.get("CXX", "c++"), "--version"]).splitlines()[0],
-            "rustc": run(["rustc", "--version"]), "repeats": repeats, "workloads": results}
+            "rustc": run(["rustc", "--version"]), "repeats": repeats,
+            "binary_sha256": {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in binaries},
+            "workloads": results}
 
 
 def main():
@@ -185,12 +190,15 @@ def main():
     parser.add_argument("--firmware", type=Path, help="also compare against the pinned controller firmware")
     parser.add_argument("--firmware-releases", action="store_true", help="compare released firmware and configured payload limits")
     parser.add_argument("--benchmark-json", type=Path)
+    parser.add_argument("--baseline-packet-oracle", type=Path, help="include an earlier release-built Rust packet_oracle in timings")
     parser.add_argument("--repeats", type=int, default=5)
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("--repeats must be at least one")
     if args.firmware_releases and not args.firmware:
         parser.error("--firmware-releases requires --firmware")
+    if args.baseline_packet_oracle and not args.benchmark_json:
+        parser.error("--baseline-packet-oracle requires --benchmark-json")
     with tempfile.TemporaryDirectory(prefix="controller-oracle-") as temp:
         qt, rust = build(args.upstream.resolve(), Path(temp))
         compare(qt, rust, workload(), "Qt Packet")
@@ -210,7 +218,8 @@ def main():
                     check_firmware_limit(firmware, limit)
         if args.benchmark_json:
             args.benchmark_json.parent.mkdir(parents=True, exist_ok=True)
-            args.benchmark_json.write_text(json.dumps(benchmark(qt, rust, args.repeats), indent=2) + "\n")
+            baseline = args.baseline_packet_oracle.resolve(strict=True) if args.baseline_packet_oracle else None
+            args.benchmark_json.write_text(json.dumps(benchmark(qt, rust, args.repeats, baseline), indent=2) + "\n")
 
 
 if __name__ == "__main__":

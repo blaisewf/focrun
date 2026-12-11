@@ -565,31 +565,17 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
 }
 .studio-cluster-main .studio-dial { width: min(100%, 13rem); }
 .studio-cluster-main .studio-instrument-primary .studio-dial { width: min(100%, 19rem); }
-.studio-dial-arc, .studio-dial-ticks {
+.studio-dial-face {
   position: absolute;
-  inset: 0 0 auto;
-  aspect-ratio: 1;
-  clip-path: circle(50%);
-}
-.studio-dial-arc {
-  inset: 8% 8% auto;
-  background: conic-gradient(from 225deg,
-    #3d3d3d 0 var(--dial-start), #ddd var(--dial-start) var(--dial-end),
-    #3d3d3d var(--dial-end) 270deg, transparent 270deg);
-  mask: radial-gradient(farthest-side, transparent 94%, #000 95%);
-}
-.studio-dial-ticks {
-  background: repeating-conic-gradient(from 225deg, #929292 0deg 0.7deg, transparent 0.7deg 9deg);
-  mask: radial-gradient(farthest-side, transparent 91%, #000 92% 98%, transparent),
-    conic-gradient(from 225deg, #000 0deg 271deg, transparent 271deg);
-  mask-composite: intersect;
+  inset: 0;
+  width: 100%;
 }
 .studio-dial-needle {
   position: absolute;
   inset: 4% 48% 45%;
   transform: rotate(var(--needle));
   transform-origin: center bottom;
-  transition: transform 160ms ease-out;
+  transition: transform 80ms ease-out;
 }
 .studio-dial-needle::before {
   content: "";
@@ -651,7 +637,7 @@ html:has(.studio-dialog[open]) { overflow: hidden; }
   .studio-instrument-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
 }
 @media (forced-colors: active) {
-  .studio-dial-arc, .studio-dial-ticks, .studio-dial-needle { visibility: hidden; }
+  .studio-dial-face, .studio-dial-needle { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .studio-dial-needle { transition: none; }

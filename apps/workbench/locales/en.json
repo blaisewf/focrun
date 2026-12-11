@@ -61,6 +61,8 @@
     "waitingForSamples": "Waiting for samples",
     "waitingForController": "Waiting for a motor controller",
     "waitingForReadings": "Waiting for readings",
+    "parked": "Simulator parked",
+    "startDemo": "Start automatic demo",
     "paused": "Paused",
     "live": "Live",
     "lastReading": "Last reading at {time}",
