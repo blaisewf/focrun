@@ -453,6 +453,22 @@ try {
   await assertInlineHelp(page.getByRole("button", { name: "Simulate update" }), /against the virtual bootloader/);
   await page.getByRole("button", { name: "Simulate update" }).click();
   await page.getByText("Virtual bootloader verified 2 application bytes after 1 write requests.").waitFor();
+  await page.getByRole("button", { name: "Create controller backup" }).click();
+  await page.getByText("Verified controller backup saved on this device.", { exact: true }).waitFor();
+  const [backupFile] = await Promise.all([
+    page.waitForEvent("download"), page.getByRole("button", { name: "Download controller backup" }).click(),
+  ]);
+  assert.equal(backupFile.suggestedFilename(), "SIM-LOCAL-8.00.controller-backup.json");
+  const controllerBackup = JSON.parse(await readFile(await backupFile.path(), "utf8"));
+  assert.equal(controllerBackup.version, 1);
+  assert.equal(controllerBackup.can_id, null);
+  assert.equal(Buffer.from(controllerBackup.identity_reply_base64, "base64")[0], 0);
+  assert.deepEqual(controllerBackup.configurations.map(item => item.kind), ["motor", "application", "custom"]);
+  assert.deepEqual(controllerBackup.configurations.map(item => Buffer.from(item.wire_reply_base64, "base64")[0]), [14, 17, 93]);
+  assert.ok(Buffer.from(controllerBackup.configurations[2].schema_qz_base64, "base64").length > 400);
+  assert.match(controllerBackup.configurations[0].xml, /<MCConfiguration>/);
+  await navigateView(page, "Configuration");
+  await page.getByText("Custom configuration 1", { exact: true }).waitFor();
 
   await navigateView(page, "LispBM");
   await page.getByRole("button", { name: "Read stored program" }).click();
@@ -560,6 +576,10 @@ try {
   await page.getByRole("button", { name: "Read CAN node 7" }).click();
   await page.getByText("SIM-CAN", { exact: true }).waitFor();
   assert.equal(await page.getByLabel("Firmware schema").inputValue(), "3.55");
+  await navigateView(page, "Firmware");
+  await page.getByRole("button", { name: "Create controller backup" }).click();
+  await page.getByText("Verified controller backup saved on this device.", { exact: true }).waitFor();
+  await page.getByText(/SIM-CAN · Firmware 3\.55 · CAN node 7/).waitFor();
   await navigateView(page, "CAN bus");
   await page.getByRole("region", { name: "CAN bus", exact: true }).getByText(/Virtual controller.*SIM-CAN.*CAN node 7/).waitFor();
   await page.getByRole("button", { name: "Read direct controller" }).click();
@@ -571,6 +591,16 @@ try {
   await page.getByRole("button", { name: "Stop recording" }).click();
   await page.getByText("Recording saved in Logs.").waitFor();
   await page.reload();
+  await navigateView(page, "Firmware");
+  await page.getByText(/SIM-CAN · Firmware 3\.55 · CAN node 7/).waitFor();
+  await navigateView(page, "Configuration");
+  await draftTool(page, "Backups");
+  const archiveDialog = page.getByRole("dialog", { name: "Local backups" });
+  const priorBackup = archiveDialog.getByRole("listitem").filter({ hasText: "Motor · 8.00" })
+    .getByRole("button", { name: "Download full snapshot" });
+  const [retainedArchive] = await Promise.all([page.waitForEvent("download"), priorBackup.click()]);
+  assert.deepEqual(JSON.parse(await readFile(await retainedArchive.path(), "utf8")), controllerBackup);
+  await archiveDialog.getByRole("button", { name: "Close backups" }).click();
   await navigateView(page, "Logs");
   await page.getByRole("button", { name: /^Analyze saved recording telemetry-/ }).click();
   await page.getByRole("heading", { name: /^telemetry-.*\.csv$/ }).waitFor();
@@ -630,10 +660,16 @@ async function testBrowserTransports(browser, origin) {
       const id = request[position];
       window.studioRequests.push(id);
       const fields = new DataView(request.buffer, request.byteOffset, request.byteLength);
-      const command = id === 130
+      const command = id === 92
+        ? { custom_schema: { index: fields.getUint8(position + 1), length: fields.getUint32(position + 2), offset: fields.getUint32(position + 6) } }
+        : id === 93 ? { custom_config: { index: fields.getUint8(position + 1), defaults: false } }
+        : id === 130
         ? { lisp_code: { length: fields.getUint32(position + 1), offset: fields.getUint32(position + 5) } }
-        : { 0: "firmware_version", 4: "motor_telemetry", 14: "motor_config", 47: "setup_telemetry" }[id];
+        : { 0: "firmware_version", 4: "motor_telemetry", 14: "motor_config", 17: "application_config", 47: "setup_telemetry" }[id];
       const payload = simulator.request(JSON.stringify(command), forwarded ? request[3] : undefined);
+      if (id === 17 && typeof window.backupAppReads === "number" && ++window.backupAppReads === 2) {
+        payload[payload.length - 1] ^= 1;
+      }
       let crc = 0;
       for (const byte of payload) {
         crc ^= byte << 8;
@@ -731,6 +767,15 @@ async function testBrowserTransports(browser, origin) {
   await navigateView(page, "Device files");
   assert.equal(await page.getByLabel("Virtual SD upload file").count(), 0);
   assert.deepEqual(await page.evaluate(() => window.studioRequests), [0]);
+  await page.evaluate(() => { window.backupAppReads = 0; });
+  await navigateView(page, "Firmware");
+  await page.getByRole("button", { name: "Create controller backup" }).click();
+  await page.getByRole("alert").filter({ hasText: "Controller settings changed during backup" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Download controller backup" }).count(), 0);
+  assert.equal(await page.evaluate(() => window.backupAppReads), 2);
+  await navigateView(page, "Configuration");
+  await draftTool(page, "Backups");
+  await page.getByText("No backups saved on this device.", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   await page.close();
 }

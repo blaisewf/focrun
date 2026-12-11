@@ -17,7 +17,7 @@ A local-first workstation for VESC®-compatible motor controllers. Watch live sp
 | Configuration | Search firmware-specific parameters, read inline documentation, import and export XML, manage backups and vehicle profiles, and compare a draft with its starting settings. |
 | Diagnostics and CAN | Read BMS, IMU, ride statistics, GNSS and input signals. Capture PPM and ADC ranges, discover forwarded CAN nodes, and select the active read target. |
 | Logs and device files | Record motor telemetry locally, play or scrub CSV logs, and browse and download files from a controller’s SD card. The simulator also supports uploads with readback, folder creation and deletion. |
-| Firmware and packages | Inspect BIN, Intel HEX, staged images and VESC package files. Exercise application updates in a virtual bootloader. |
+| Firmware and packages | Verify a backup of the selected controller’s settings, inspect BIN, Intel HEX, staged images and VESC packages, and exercise updates in a virtual bootloader. |
 | LispBM | Read a stored program from a supported controller, preview its source and save the complete `.lbm` backup with embedded imports. |
 
 Use the [platform status matrix](docs/platform-status.md) for verified hardware and platform coverage. The [upstream inventory](docs/upstream-inventory.md) records the VESC Tool behaviors and formats that the rewrite tracks.

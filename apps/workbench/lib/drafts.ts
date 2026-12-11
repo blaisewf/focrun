@@ -1,10 +1,11 @@
-import type { ConfigKind } from "@/lib/workspace";
+import type { FirmwareBackup } from "@/lib/firmware-backup";
+import { identityVersion, type ConfigKind } from "@/lib/workspace";
 
 let database: Promise<IDBDatabase> | undefined;
 
 export function openDatabase() {
   database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open("controller-workbench", 4);
+    const request = indexedDB.open("controller-workbench", 5);
     let blocked = false;
     request.onupgradeneeded = () => {
       const db = request.result;
@@ -13,6 +14,7 @@ export function openDatabase() {
       if (!db.objectStoreNames.contains("profiles")) db.createObjectStore("profiles", { keyPath: "id", autoIncrement: true });
       if (!db.objectStoreNames.contains("recordings")) db.createObjectStore("recordings", { keyPath: "id", autoIncrement: true });
       if (!db.objectStoreNames.contains("recording_chunks")) db.createObjectStore("recording_chunks", { keyPath: ["id", "sequence"] });
+      if (!db.objectStoreNames.contains("firmware_backups")) db.createObjectStore("firmware_backups", { keyPath: "id", autoIncrement: true });
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -68,6 +70,7 @@ export type Backup = {
   signature: number;
   source: string;
   xml: string;
+  firmwareBackupId?: number;
 };
 
 export async function saveBackup(backup: Omit<Backup, "id">) {
@@ -85,6 +88,61 @@ export async function savedBackups() {
   return new Promise<Backup[]>((resolve, reject) => {
     const request = db.transaction("backups").objectStore("backups").getAll();
     request.onsuccess = () => resolve((request.result as Backup[]).reverse());
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function saveFirmwareBackup(backup: FirmwareBackup, signal: AbortSignal) {
+  const db = await openDatabase();
+  signal.throwIfAborted();
+  return new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(["backups", "firmware_backups"], "readwrite");
+    const cancel = () => {
+      try { transaction.abort(); } catch { /* The transaction has already settled. */ }
+    };
+    signal.addEventListener("abort", cancel, { once: true });
+    transaction.oncomplete = () => { signal.removeEventListener("abort", cancel); resolve(); };
+    transaction.onabort = () => {
+      signal.removeEventListener("abort", cancel);
+      reject(transaction.error ?? signal.reason ?? new Error("Could not save the controller backup"));
+    };
+    try {
+      const archive = transaction.objectStore("firmware_backups").add(backup);
+      archive.onsuccess = () => {
+        try {
+          const backups = transaction.objectStore("backups");
+          for (const { kind, signature, xml } of backup.configurations) {
+            if (kind === "custom") continue;
+            const entry: Omit<Backup, "id"> = { kind, signature, xml, created: backup.created,
+              version: identityVersion(backup.identity), source: backup.source, firmwareBackupId: Number(archive.result) };
+            backups.add(entry);
+          }
+        } catch (reason) {
+          cancel();
+          reject(reason);
+        }
+      };
+    } catch (reason) {
+      cancel();
+      reject(reason);
+    }
+  });
+}
+
+export async function savedFirmwareBackup(id: number) {
+  const db = await openDatabase();
+  return new Promise<FirmwareBackup | undefined>((resolve, reject) => {
+    const request = db.transaction("firmware_backups").objectStore("firmware_backups").get(id);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function latestFirmwareBackup() {
+  const db = await openDatabase();
+  return new Promise<FirmwareBackup | null>((resolve, reject) => {
+    const request = db.transaction("firmware_backups").objectStore("firmware_backups").openCursor(null, "prev");
+    request.onsuccess = () => resolve(request.result?.value ?? null);
     request.onerror = () => reject(request.error);
   });
 }

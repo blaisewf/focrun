@@ -22,6 +22,7 @@ import { CanBusPanel } from "@/components/can-bus-panel";
 import { PackagePanel } from "@/components/package-panel";
 import { LispPanel } from "@/components/lisp-panel";
 import { FirmwarePanel } from "@/components/firmware-panel";
+import { FirmwareBackupPanel } from "@/components/firmware-backup-panel";
 import { SetupPanel } from "@/components/setup-panel";
 import { ParameterField } from "@/components/parameter-field";
 import { ParameterDescription } from "@/components/parameter-description";
@@ -33,6 +34,8 @@ import { Modal } from "@/components/ui/modal";
 import { DraftToolsPopover } from "@/components/ui/popover";
 import { NoticeToast } from "@/components/ui/toast";
 import type { SimulatedDeviceWrite } from "@/lib/device-files";
+import { captureFirmwareBackup } from "@/lib/firmware-backup";
+import { readCustomSchema } from "@/lib/read-custom-schema";
 import { missingParameterDescription, parameterGuidance } from "@/lib/parameter-guidance";
 import { helpExcerpt, parseParameterHelp, type ParameterHelp } from "@/lib/parameter-help";
 import { defaultPreferences, readPreferences, writePreferences, type Preferences } from "@/lib/preferences";
@@ -369,23 +372,13 @@ export function Workbench() {
     const current = link.current;
     if (!current || !await canReplace()) return;
     await perform(async (instance) => {
-      await instance.call("startCustomSchema", { index });
-      try {
-        for (;;) {
-          const request = await instance.call("nextCustomSchema", undefined);
-          if (!request) break;
-          const reply = await readDevice(current, request);
-          await instance.call("pushCustomSchema", { reply });
-        }
-        const bytes = await instance.call("finishCustomSchema", undefined);
-        const reply = await readDevice(current, { custom_config: { index, defaults: false } });
-        const next = await instance.call("open", { kind: "custom", bytes, reply, customIndex: index });
-        accept(next, "custom", "Custom configuration " + String(index + 1));
-        setLocalVersion(null);
-        setIsSimulatedSnapshot(false);
-      } finally {
-        await instance.call("closeCustomSchema", undefined);
-      }
+      const read = createFileReader();
+      const bytes = await readCustomSchema(instance, read, index);
+      const reply = await read({ custom_config: { index, defaults: false } });
+      const next = await instance.call("open", { kind: "custom", bytes, reply, customIndex: index });
+      accept(next, "custom", "Custom configuration " + String(index + 1));
+      setLocalVersion(null);
+      setIsSimulatedSnapshot(false);
     });
   }
 
@@ -414,6 +407,20 @@ export function Workbench() {
       if (client.current !== worker || link.current !== target) throw new Error("The selected device changed during the read");
       return readDevice(device, command);
     };
+  }
+
+  async function backupFirmwareTarget(signal: AbortSignal) {
+    const instance = client.current;
+    if (!instance || busy) throw new Error("Wait for the current operation before creating a backup.");
+    const read = createFileReader();
+    const node = link.current?.canId ?? null;
+    setBusy(true);
+    try {
+      await pendingMeasurement.current?.catch(() => undefined);
+      return await captureFirmwareBackup(instance, read, signal, liveSource, node, connectedIdentity);
+    } finally {
+      setBusy(false);
+    }
   }
 
   function createSimulatedFileWriter(): SimulatedDeviceWrite {
@@ -798,7 +805,10 @@ export function Workbench() {
           source={liveSource} interval={sampleInterval} suspended={showSetup || showConnect || busy} />
           : view === "diagnostics" ? <DiagnosticsPanel key={"diagnostics-" + connectionGeneration} read={readDiagnostics} source={liveSource} suspended={showSetup || showConnect || busy}
             mappingMessage={mappingStageMessage} onStageMapping={stageMapping} />
-          : view === "firmware" ? <FirmwarePanel worker={client.current} />
+          : view === "firmware" ? <div className="space-y-5">
+            <FirmwarePanel worker={client.current} />
+            <FirmwareBackupPanel key={connectionGeneration} source={liveSource} ready={!busy && Boolean(client.current)} capture={backupFirmwareTarget} />
+          </div>
           : view === "logs" ? <LogPanel worker={client.current} pendingFile={deviceLog} onConsume={consumeDeviceLog} />
           : view === "can" ? <CanBusPanel source={liveSource} activeNode={link.current?.canId ?? null} busy={busy} onScan={scanCanBus} onSelect={selectCanTarget} />
           : view === "device-files" ? <DeviceFilesPanel key={liveSource} worker={client.current} source={liveSource}

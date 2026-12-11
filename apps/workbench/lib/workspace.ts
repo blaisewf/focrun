@@ -175,6 +175,7 @@ export type SimulatedFileMutation =
 type Operation = {
   catalog: [undefined, Catalog];
   readSchema: [{ path: string; kind: Exclude<ConfigKind, "custom"> }, Schema];
+  decodeBackupConfig: [{ kind: ConfigKind; path?: string; bytes?: Uint8Array; reply: Uint8Array; customIndex?: number }, { signature: number; xml: string }];
   open: [{ kind: ConfigKind; path?: string; bytes?: Uint8Array; reply?: Uint8Array; xml?: string; simulated?: boolean; customIndex?: number; expectedSignature?: number; motorSetup?: NewMotorSetup }, OpenWorkspace];
   readMotorSetup: [{ path: string; reply: Uint8Array }, MotorSetupTarget["geometry"]];
   previewMotorSetup: [{ path: string; reply: Uint8Array; input: NewMotorSetup }, OpenWorkspace];
@@ -207,11 +208,11 @@ type Operation = {
   openPackage: [{ input: Uint8Array }, PackageSummary];
   packageField: [{ name: string }, Uint8Array | null];
   closePackage: [undefined, undefined];
-  startCustomSchema: [{ index: number }, undefined];
-  nextCustomSchema: [undefined, ConfigCommand | null];
-  pushCustomSchema: [{ reply: Uint8Array }, undefined];
-  finishCustomSchema: [undefined, Uint8Array];
-  closeCustomSchema: [undefined, undefined];
+  startCustomSchema: [{ index: number }, number];
+  nextCustomSchema: [{ id: number }, ConfigCommand | null];
+  pushCustomSchema: [{ id: number; reply: Uint8Array }, undefined];
+  finishCustomSchema: [{ id: number }, Uint8Array];
+  closeCustomSchema: [{ id: number }, undefined];
   startDeviceFiles: [DeviceFileRequest, number];
   nextDeviceFiles: [{ id: number }, ConfigCommand | null];
   pushDeviceFiles: [{ id: number; reply: Uint8Array }, DeviceFileEntry[] | Uint8Array];

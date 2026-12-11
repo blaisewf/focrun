@@ -69,6 +69,10 @@ impl Workspace {
         json(&self.schema)
     }
 
+    pub fn schema_signature(&self) -> u32 {
+        self.schema.signature()
+    }
+
     pub fn state_json(&self) -> Result<String, String> {
         json(&DraftState {
             draft: &self.draft,

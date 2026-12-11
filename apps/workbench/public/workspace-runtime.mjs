@@ -8,7 +8,8 @@ export function createWorkspaceRuntime() {
   let workspace;
   let logFile;
   let packageFile;
-  let customReceiver;
+  const customReceivers = new Map();
+  let nextCustomReceiver = 0;
   let revision = 0;
   let simulated;
   let queue = Promise.resolve();
@@ -39,6 +40,16 @@ export function createWorkspaceRuntime() {
         const candidate = new Workspace(await bundledSchema(params.path), params.kind);
         try {
           return JSON.parse(candidate.schema_json());
+        } finally {
+          candidate.free();
+        }
+      }
+      case "decodeBackupConfig": {
+        const candidate = new Workspace(params.bytes ?? await bundledSchema(params.path), params.kind);
+        try {
+          if (params.customIndex !== undefined) candidate.use_custom_config(params.reply, params.customIndex);
+          else candidate.use_wire_config(params.reply, false);
+          return { signature: candidate.schema_signature(), xml: candidate.export_xml() };
         } finally {
           candidate.free();
         }
@@ -202,20 +213,21 @@ export function createWorkspaceRuntime() {
         logFile?.free();
         logFile = undefined;
         return;
-      case "startCustomSchema":
-        customReceiver?.free();
-        customReceiver = new CustomSchemaReceiver(params.index);
-        return;
+      case "startCustomSchema": {
+        const id = nextCustomReceiver++;
+        customReceivers.set(id, new CustomSchemaReceiver(params.index));
+        return id;
+      }
       case "nextCustomSchema":
-        return JSON.parse(customReceiver.next_request());
+        return JSON.parse(customReceivers.get(params.id).next_request());
       case "pushCustomSchema":
-        customReceiver.accept(params.reply);
+        customReceivers.get(params.id).accept(params.reply);
         return;
       case "finishCustomSchema":
-        return customReceiver.finish();
+        return customReceivers.get(params.id).finish();
       case "closeCustomSchema":
-        customReceiver?.free();
-        customReceiver = undefined;
+        customReceivers.get(params.id)?.free();
+        customReceivers.delete(params.id);
         return;
       case "startDeviceFiles": {
         const { type, path, size } = params;
@@ -280,11 +292,12 @@ export function createWorkspaceRuntime() {
     if (closed) return;
     closed = true;
     void queue.then(() => {
-      for (const resource of [workspace, simulator, logFile, packageFile, customReceiver, ...exchanges.values()]) resource?.free();
+      for (const resource of [workspace, simulator, logFile, packageFile, ...customReceivers.values(), ...exchanges.values()]) resource?.free();
       for (const { task } of fileOperations.values()) task.free();
       exchanges.clear();
+      customReceivers.clear();
       fileOperations.clear();
-      workspace = simulator = logFile = packageFile = customReceiver = undefined;
+      workspace = simulator = logFile = packageFile = undefined;
     });
   }
 
