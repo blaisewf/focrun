@@ -88,13 +88,26 @@ controller-cli telemetry-serial /dev/ttyACM0 --can 7
 | Commands | Output on success |
 | --- | --- |
 | `firmware-version`, `firmware-version-udp`, `firmware-version-serial`, `can-version` | Identity text by default. `--json` emits an identity object with `null` for absent optional fields. |
-| `serial-ports`, `can-scan`, `sd-list` | JSON array of port records, node IDs or directory entries respectively. A successful empty list is `[]`. |
+| `serial-ports`, `can-scan`, `sd-list`, `legacy-backups` | JSON arrays for ports, node IDs, directory entries, and legacy backup metadata. A successful empty list is `[]`. `legacy-backups --extract` emits XML instead. |
 | `telemetry`, `telemetry-serial`, `diagnostics`, `config-diff`, `battery-cutoff`, `drivetrain`, `package-info` | One JSON document. `config-diff` uses a successful exit for both changed and unchanged inputs. Check `changes` and `unknown_xml_changes` for differences. |
 | `read-config`, `read-custom-config` | Configuration XML on stdout. |
 | `sd-download`, `read-lisp`, `read-qml`, `pack-firmware`, `pack-lisp`, `build-package` | A new output file. Existing output paths are rejected. |
 | `simulate`, `simulate-udp`, `simulate-update` | The first two print their loopback address and keep serving until stopped. `simulate-update` reports verified bytes and exits after testing the virtual bootloader. |
 
 Exit code `0` indicates success, `1` indicates a failed operation, and `2` indicates invalid command usage. Errors go to stderr. Automation should check the exit code before consuming stdout or a generated file.
+
+### Recover VESC Tool backups
+
+Select the matching firmware schema in **Configuration**, then open **Draft tools → Backups → Open VESC Tool settings**. Choose an entry and restore it into the current draft. The review shows the recovered changes and any fields outside the schema. For a custom configuration, open the matching custom schema first.
+
+`legacy-backups` reads the `configurationBackups` array in a VESC Tool Qt INI settings file. On a Linux installation with the default settings directory, that file is usually `~/.config/VESC/VESC Tool.conf`. The command lists backup indices, names and UUIDs. Use an index to extract the original `motor`, `app` or `custom` XML.
+
+```sh
+controller-cli legacy-backups ~/.config/VESC/'VESC Tool.conf'
+controller-cli legacy-backups ~/.config/VESC/'VESC Tool.conf' --extract 1 motor > recovered-motor.xml
+```
+
+The legacy file stores a configuration format version. Use the original controller's firmware version and custom schema to interpret the settings. Direct Windows Registry and macOS preferences migration are tracked in the [roadmap](ROADMAP.md).
 
 ### QML package descriptors
 

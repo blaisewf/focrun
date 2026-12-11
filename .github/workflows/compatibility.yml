@@ -65,6 +65,7 @@ jobs:
           diff -u docs/upstream-surface.tsv target/upstream-surface.tsv
           python3 tools/compat/check.py target/upstream-tool --firmware target/upstream-firmware --firmware-releases
           python3 tools/compat/check_config.py target/upstream-tool
+          python3 tools/compat/check_legacy_backups.py target/upstream-tool
           python3 tools/compat/check_firmware.py target/upstream-tool
           python3 tools/compat/check_diagnostics.py target/upstream-firmware --firmware-releases
 

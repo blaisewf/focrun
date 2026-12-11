@@ -160,6 +160,7 @@ export type LogRange = { start: number; end: number };
 export type LogSeries = { points: LogPoint[]; latest: number | null };
 
 export type FirmwareSimulation = { verified_bytes: number; staging_bytes: number; chunk_requests: number };
+export type LegacyBackupEntry = { index: number; uuid: string; name: string; has_custom: boolean };
 export type PackageSummary = {
   name: string | null;
   fields: { name: string; bytes: number }[];
@@ -205,6 +206,9 @@ type Operation = {
   inspectFirmware: [{ input: Uint8Array; format: FirmwareFormat }, FirmwareSummary];
   stageFirmware: [{ input: Uint8Array; format: FirmwareFormat }, Uint8Array];
   simulateFirmware: [{ input: Uint8Array; format: FirmwareFormat }, FirmwareSimulation];
+  openLegacyBackups: [{ input: Uint8Array }, { id: number; entries: LegacyBackupEntry[] }];
+  legacyBackupXml: [{ id: number; index: number; kind: ConfigKind }, string];
+  closeLegacyBackups: [{ id: number }, undefined];
   openPackage: [{ input: Uint8Array }, PackageSummary];
   packageField: [{ name: string }, Uint8Array | null];
   closePackage: [undefined, undefined];

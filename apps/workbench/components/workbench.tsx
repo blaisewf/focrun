@@ -6,6 +6,7 @@ import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, DatabaseBackup, FileCode2
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { BackupsPanel } from "@/components/backups-panel";
+import { LegacyBackupsPanel } from "@/components/legacy-backups-panel";
 import { ProfilesPanel } from "@/components/profiles-panel";
 import { PreferencesPanel } from "@/components/preferences-panel";
 import { ConnectionPanel } from "@/components/connection-panel";
@@ -738,6 +739,16 @@ export function Workbench() {
     });
   }
 
+  async function restoreLegacyBackup(xml: string) {
+    await perform(async instance => {
+      await applyDraft(await instance.call("importXml", { xml }));
+      setBackups(null);
+      setSearch("");
+      setReview(true);
+      setStatus("VESC Tool backup recovered into the draft.");
+    });
+  }
+
   async function applyToSimulator() {
     await perform(async (instance) => {
       const { revision, xml } = await instance.call("prepareSimulatedWrite", undefined);
@@ -872,6 +883,8 @@ export function Workbench() {
         {backups ? <Modal title="Local backups" description="Select a saved baseline to load into a draft." closeLabel="Close backups"
           onClose={() => setBackups(null)} busy={busy}>
           {dialogFeedback}
+          {client.current ? <LegacyBackupsPanel worker={client.current} kind={kind}
+            schema={kind === "custom" ? source : `${kind === "motor" ? "Motor" : "Application"} · ${version}`} busy={busy} onImport={restoreLegacyBackup} /> : null}
           <BackupsPanel backups={backups} busy={busy} onRestore={backup => void restoreBackup(backup)}
             onRestoreCustom={(backup, index) => void restoreCustomBackup(backup, index)} />
         </Modal> : null}

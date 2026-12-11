@@ -14,6 +14,7 @@ pub mod device_files;
 pub mod diagnostics;
 pub mod firmware;
 pub mod input_mapping;
+pub mod legacy_backups;
 pub mod lisp;
 pub mod log;
 pub mod package;

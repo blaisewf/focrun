@@ -9,6 +9,7 @@ use controller_core::device_files::{DirectoryListing, FileDownload, FileMutation
 use controller_core::diagnostics::DiagnosticSnapshot;
 use controller_core::frame::{encode, Decoder};
 use controller_core::input_mapping::InputMapping;
+use controller_core::legacy_backups::{self, LegacyBackup};
 use controller_core::read_command::ReadCommand;
 use controller_core::setup::{NewMotorSetup, SetupInput};
 use controller_core::telemetry::{MotorTelemetry, SetupTelemetry, MOTOR_VALUES, SETUP_VALUES};
@@ -31,16 +32,20 @@ struct DraftState<'a> {
     changes: Vec<Change<'a>>,
 }
 
+fn parse_kind(kind: &str) -> Result<ConfigKind, String> {
+    match kind {
+        "motor" => Ok(ConfigKind::Motor),
+        "application" => Ok(ConfigKind::Application),
+        "custom" => Ok(ConfigKind::Custom),
+        _ => Err("unknown configuration kind".into()),
+    }
+}
+
 #[wasm_bindgen]
 impl Workspace {
     #[wasm_bindgen(constructor)]
     pub fn new(schema: &[u8], kind: &str) -> Result<Self, String> {
-        let kind = match kind {
-            "motor" => ConfigKind::Motor,
-            "application" => ConfigKind::Application,
-            "custom" => ConfigKind::Custom,
-            _ => return Err("unknown configuration kind".into()),
-        };
+        let kind = parse_kind(kind)?;
         let schema = if schema.starts_with(b"\xef\xbb\xbf")
             || schema
                 .iter()
@@ -253,6 +258,32 @@ impl Simulator {
             return Err("invalid virtual throttle value or unavailable virtual motor".into());
         }
         Ok(())
+    }
+}
+
+#[wasm_bindgen]
+pub struct LegacyBackupFile(Vec<LegacyBackup>);
+
+#[wasm_bindgen]
+impl LegacyBackupFile {
+    #[wasm_bindgen(constructor)]
+    pub fn new(input: &[u8]) -> Result<Self, String> {
+        let text = std::str::from_utf8(input).map_err(message)?;
+        Ok(Self(legacy_backups::read_settings(text).map_err(message)?))
+    }
+
+    pub fn entries_json(&self) -> Result<String, String> {
+        json(&self.0.iter().map(LegacyBackup::summary).collect::<Vec<_>>())
+    }
+
+    pub fn xml(&self, index: usize, kind: &str) -> Result<String, String> {
+        let kind = parse_kind(kind)?;
+        self.0
+            .iter()
+            .find(|backup| backup.index == index)
+            .and_then(|backup| backup.xml(kind))
+            .map(str::to_owned)
+            .ok_or_else(|| "The selected backup does not contain this configuration".into())
     }
 }
 

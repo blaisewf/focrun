@@ -646,19 +646,40 @@ try {
   assert.deepEqual([...routes], [origin]);
   await testFirmwareBackupImport(browser, origin, controllerBackup);
   await testBrowserTransports(browser, origin);
-  console.log("Static export passed live dashboard, motor setup, navigation, firmware simulation, CAN backups, offline custom drafts, log playback, virtual SD management, LispBM backup, and mocked device links.");
+  console.log("Static export passed live dashboard, motor setup, navigation, firmware simulation, CAN backups, offline legacy recovery and custom drafts, log playback, virtual SD management, LispBM backup, and mocked device links.");
 } finally {
   await browser?.close();
   await new Promise((resolve) => server.close(resolve));
 }
 
 async function testFirmwareBackupImport(browser, origin, archive) {
-  const context = await browser.newContext({ acceptDownloads: true });
+  const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 390, height: 844 } });
   try {
     const page = await context.newPage();
     await page.goto(origin);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     await context.setOffline(true);
+    await navigateView(page, "Configuration");
+    await draftTool(page, "Backups");
+    const backups = page.getByRole("dialog", { name: "Local backups" });
+    const lzoLiteral = xml => {
+      const bytes = Buffer.from(xml);
+      return Buffer.from([17 + bytes.length, ...bytes, 17, 0, 0]).toString("base64");
+    };
+    const legacy = [
+      "[configurationBackups]", "size=1", '1\\name="Workshop, legacy"', "1\\uuid=000102030405060708090A0B",
+      `1\\mcconf="${lzoLiteral("<mcconf><ConfigVersion>4</ConfigVersion><l_current_max>39</l_current_max></mcconf>")}"`,
+      `1\\appconf="${lzoLiteral("<appconf><ConfigVersion>4</ConfigVersion></appconf>")}"`,
+    ].join("\n");
+    await backups.getByLabel("VESC Tool settings file").setInputFiles({ name: "legacy.conf", mimeType: "text/plain", buffer: Buffer.from(legacy) });
+    await backups.getByRole("option", { name: "1 · Workshop, legacy" }).waitFor({ state: "attached" });
+    await backups.getByRole("button", { name: "Restore VESC Tool backup" }).click();
+    await page.getByText("VESC Tool backup recovered into the draft.", { exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Change review" }).waitFor();
+    const [recovered] = await Promise.all([page.waitForEvent("download"), draftTool(page, "Export XML")]);
+    assert.match(await readFile(await recovered.path(), "utf8"), /<l_current_max>39(?:\.0+)?<\/l_current_max>/);
+    await resetDraft(page);
+
     await navigateView(page, "Firmware");
     const importButton = page.getByRole("button", { name: "Import controller backup" });
     await importButton.and(page.locator("button:enabled")).waitFor();
@@ -674,7 +695,6 @@ async function testFirmwareBackupImport(browser, origin, archive) {
     assert.equal(await page.getByRole("button", { name: "Download controller backup" }).count(), 0);
     await navigateView(page, "Configuration");
     await draftTool(page, "Backups");
-    const backups = page.getByRole("dialog", { name: "Local backups" });
     await backups.getByText("No backups saved on this device.", { exact: true }).waitFor();
     await backups.getByRole("button", { name: "Close backups" }).click();
 

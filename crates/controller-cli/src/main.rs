@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, UdpSocket};
 use std::path::Path;
 use std::process::ExitCode;
@@ -11,6 +11,7 @@ use controller_core::custom_config::CustomSchemaDownload;
 use controller_core::device_code::{decode_qml_source, CodeRead, QmlSlot};
 use controller_core::diagnostics::{DiagnosticKind, DiagnosticSnapshot};
 use controller_core::firmware::{HexImage, StagedApplication};
+use controller_core::legacy_backups::{self, SETTINGS_LIMIT};
 use controller_core::read_command::ReadCommand;
 use controller_core::setup::{CellCutoff, Gearing, SetupInput};
 use controller_core::telemetry::MotorTelemetry;
@@ -33,6 +34,7 @@ const HELP: &str = "Usage:
   controller-cli read-config ADDRESS:PORT <motor|app> SCHEMA [--can NODE]
   controller-cli read-custom-config ADDRESS:PORT SLOT [--can NODE]
   controller-cli config-diff <motor|app|custom> SCHEMA BEFORE.xml AFTER.xml
+  controller-cli legacy-backups SETTINGS [--extract INDEX <motor|app|custom>]
   controller-cli telemetry ADDRESS:PORT [--can NODE]
   controller-cli telemetry-serial DEVICE [--baud RATE] [--can NODE]
   controller-cli diagnostics ADDRESS:PORT <bms|imu|stats|gnss|ppm|adc|nunchuk> [--can NODE]
@@ -61,6 +63,7 @@ firmware-version-serial  Query firmware identity over serial. Default baud rate 
 read-config       Export live configuration to XML on stdout using SCHEMA (.xml or .qz).
 read-custom-config  Read a zero-based custom schema slot and export its values.
 config-diff       Compare two fully materialized configuration XML files and emit JSON.
+legacy-backups    List VESC Tool INI backups as JSON or extract a numbered entry's XML.
 telemetry         Emit a single motor telemetry sample as JSON.
 telemetry-serial  Emit the same motor telemetry JSON over native serial.
 diagnostics       Emit a battery, IMU, ride, location or control input snapshot as JSON.
@@ -232,6 +235,33 @@ fn config_diff(kind: ConfigKind, schema: &Path, before: &Path, after: &Path) -> 
         "changes": before.diff(&after, &schema),
         "unknown_xml_changes": xml_changes,
     }))
+}
+
+fn legacy_backups(path: &Path, extract: Option<(usize, ConfigKind)>) -> CommandResult {
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(SETTINGS_LIMIT as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() > SETTINGS_LIMIT {
+        return Err(legacy_backups::LegacyBackupError::TooLarge.into());
+    }
+    let backups = legacy_backups::read_settings(std::str::from_utf8(&bytes)?)?;
+    if let Some((index, kind)) = extract {
+        let backup = backups
+            .iter()
+            .find(|backup| backup.index == index)
+            .ok_or("backup index is out of range")?;
+        let xml = backup
+            .xml(kind)
+            .ok_or("the backup has no custom configuration")?;
+        io::stdout().lock().write_all(xml.as_bytes())?;
+        return Ok(());
+    }
+    let entries: Vec<_> = backups
+        .iter()
+        .map(legacy_backups::LegacyBackup::summary)
+        .collect();
+    print_json(&entries)
 }
 
 fn read_custom_config(address: SocketAddr, can_id: Option<u8>, index: u8) -> CommandResult {
@@ -641,6 +671,19 @@ fn main() -> ExitCode {
                 _ => return usage_error("configuration kind must be motor, app or custom"),
             };
             config_diff(kind, Path::new(schema), Path::new(before), Path::new(after))
+        }
+        ["legacy-backups", path] => legacy_backups(Path::new(path), None),
+        ["legacy-backups", path, "--extract", index, kind] => {
+            let Ok(index) = index.parse::<std::num::NonZeroUsize>() else {
+                return usage_error("backup INDEX must be a positive integer");
+            };
+            let kind = match *kind {
+                "motor" => ConfigKind::Motor,
+                "app" => ConfigKind::Application,
+                "custom" => ConfigKind::Custom,
+                _ => return usage_error("configuration kind must be motor, app or custom"),
+            };
+            legacy_backups(Path::new(path), Some((index.get(), kind)))
         }
         _ => return usage_error("invalid arguments"),
     };

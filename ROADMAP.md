@@ -53,7 +53,8 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Implement XML import/export, offline draft persistence, snapshots, diffs, local backups and restore to a draft. Verify reviewed writes and readback in the simulator.
 - [x] Preserve unedited configuration wire bytes and verify parameter limits at the encoded precision before building a write.
 - [x] Store local vehicle profiles with firmware-specific motor and application settings. Load either for comparison against a compatible snapshot or its schema defaults.
-- [ ] Port legacy settings migration. Qualify hardware write commands, per-route preflight, and controller backup/restore.
+- [x] Recover legacy VESC Tool backups from Qt INI settings in the app and CLI. Exercise offline draft review, and compare CLI recovery of motor, application and custom files with a fixture from Qt and the pinned LZO encoder.
+- [ ] Port native Windows Registry and macOS preferences migration. Qualify hardware write commands, per-route preflight, and controller backup/restore.
 - [x] Port the battery cutoff preset and drivetrain gearing calculations. Support custom cutoff voltages, signed speed estimates and offline CLI output. Stage calculated motor settings at the selected firmware’s precision for review.
 - [x] Read PPM pulse width, both ADC channels and the Nunchuk axis in the simulator. Match the pinned firmware’s input reply layouts and exercise monitoring in the app.
 - [x] Capture PPM and ADC endpoints and choose a measured neutral or midpoint. Stage both ADC channels when selected and check all ranges at firmware wire precision. Verify capture and review with the simulator.

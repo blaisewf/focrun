@@ -1,4 +1,4 @@
-import init, { CustomSchemaReceiver, DeviceCode, DeviceDirectory, DeviceFile, LogFile, PackageFile, Simulator, Workspace, WireExchange, calculate_setup, can_scan_json, diagnostics_json, firmware_json, lisp_source_json, qml_source, telemetry_json, inspect_firmware, stage_firmware, simulate_firmware } from "./wasm/controller_wasm.js";
+import init, { CustomSchemaReceiver, DeviceCode, DeviceDirectory, DeviceFile, LegacyBackupFile, LogFile, PackageFile, Simulator, Workspace, WireExchange, calculate_setup, can_scan_json, diagnostics_json, firmware_json, lisp_source_json, qml_source, telemetry_json, inspect_firmware, stage_firmware, simulate_firmware } from "./wasm/controller_wasm.js";
 
 let wasm;
 const asset = path => new URL(path, import.meta.url);
@@ -17,6 +17,8 @@ export function createWorkspaceRuntime() {
   let nextExchange = 0;
   const fileOperations = new Map();
   let nextFileOperation = 0;
+  const legacyArchives = new Map();
+  let nextLegacyArchive = 0;
   const state = (current = workspace) => ({ ...JSON.parse(current.state_json()), xml: current.export_xml() });
 
   async function bundledSchema(path) {
@@ -185,6 +187,27 @@ export function createWorkspaceRuntime() {
         return stage_firmware(params.input, params.format);
       case "simulateFirmware":
         return JSON.parse(simulate_firmware(params.input, params.format));
+      case "openLegacyBackups": {
+        const archive = new LegacyBackupFile(params.input);
+        try {
+          const entries = JSON.parse(archive.entries_json());
+          const id = nextLegacyArchive++;
+          legacyArchives.set(id, archive);
+          return { id, entries };
+        } catch (reason) {
+          archive.free();
+          throw reason;
+        }
+      }
+      case "legacyBackupXml": {
+        const archive = legacyArchives.get(params.id);
+        if (!archive) throw new Error("Open the VESC Tool settings file again");
+        return archive.xml(params.index, params.kind);
+      }
+      case "closeLegacyBackups":
+        legacyArchives.get(params.id)?.free();
+        legacyArchives.delete(params.id);
+        return;
       case "openPackage": {
         const loaded = new PackageFile(params.input);
         packageFile?.free();
@@ -292,11 +315,12 @@ export function createWorkspaceRuntime() {
     if (closed) return;
     closed = true;
     void queue.then(() => {
-      for (const resource of [workspace, simulator, logFile, packageFile, ...customReceivers.values(), ...exchanges.values()]) resource?.free();
+      for (const resource of [workspace, simulator, logFile, packageFile, ...customReceivers.values(), ...exchanges.values(), ...legacyArchives.values()]) resource?.free();
       for (const { task } of fileOperations.values()) task.free();
       exchanges.clear();
       customReceivers.clear();
       fileOperations.clear();
+      legacyArchives.clear();
       workspace = simulator = logFile = packageFile = undefined;
     });
   }

@@ -6,8 +6,10 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+base64 = "0.22"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 heatshrink-lib = "1"
+lzo = "0.1.4"
 roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
