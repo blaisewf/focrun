@@ -108,6 +108,7 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Add an installable web manifest and verify the phone-sized website, shared WASM core, and offline reload in browser automation.
 - [x] Add a local WASM runtime for the iPhone app and verify its startup and native command path with mocked Tauri IPC.
 - [x] Verify the Android APK for ARM64 and x86-64 and inspect the unsigned iPhone archive from the native mobile preview workflow. [Android build](https://github.com/blaisewf/controller-studio/actions/runs/48677143396/job/149618081988), [iPhone build](https://github.com/blaisewf/controller-studio/actions/runs/48676786715/job/149616844079).
+- [x] Cold-start the APK in an Android 16 emulator, exercise the virtual throttle, and read a simulator's identity through native TCP. [Repeat the Android smoke test](docs/mobile-and-web.md#check-the-android-app-in-an-emulator).
 - [ ] Boot native builds on supported Android and iPhone versions. Qualify local network permissions, BLE, Android USB host, app resume, and storage.
 - [ ] Sign phone builds for development devices and verify TestFlight and Play Store packaging.
 - [ ] Publish a verified parity matrix for Windows, Linux, macOS, Android, iOS and web by workflow, route, hardware and firmware.

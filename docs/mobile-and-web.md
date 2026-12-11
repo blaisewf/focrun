@@ -41,6 +41,23 @@ npm run tauri -- android build --ci --debug --apk --target aarch64 x86_64 -- --l
 
 The debug APK is intended for sideloading to ARM64 Android phones or an x86-64 emulator. A Play Store build needs release signing and an Android App Bundle. [Tauri Google Play packaging](https://v2.tauri.app/distribute/google-play/).
 
+### Check the Android app in an emulator
+
+Start an Android 16 x86-64 emulator with Android System WebView. Use `adb devices` to find its serial and install the debug APK on that emulator. Start the CLI simulator from the repository root in a separate terminal.
+
+```sh
+cargo run --locked -p controller-cli -- simulate
+```
+
+Run the smoke test from the repository root with the emulator serial and the path to the downloaded or locally built debug APK.
+
+```sh
+adb -s emulator-5554 install -r ./controller-studio-android-debug.apk
+npm --prefix apps/workbench run test:android -- emulator-5554
+```
+
+The test restarts the app, checks the bundled dashboard at phone width, moves the virtual throttle and reads the CLI simulator's identity over native TCP. The Android emulator routes `10.0.2.2` to the host's loopback interface. [Android Emulator network addresses](https://developer.android.com/studio/run/emulator-networking-address).
+
 ## iPhone development preview
 
 Use macOS with Xcode and the [Tauri iOS prerequisites](https://v2.tauri.app/start/prerequisites/#ios). From the repository root:
