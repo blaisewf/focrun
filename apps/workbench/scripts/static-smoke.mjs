@@ -580,6 +580,8 @@ try {
   await page.getByRole("button", { name: "Create controller backup" }).click();
   await page.getByText("Verified controller backup saved on this device.", { exact: true }).waitFor();
   await page.getByText(/SIM-CAN · Firmware 3\.55 · CAN node 7/).waitFor();
+  await page.getByRole("button", { name: "Back up CAN controllers" }).click();
+  await page.getByRole("status").filter({ hasText: "CAN backup saved for 2 motor controllers" }).waitFor();
   await navigateView(page, "CAN bus");
   await page.getByRole("region", { name: "CAN bus", exact: true }).getByText(/Virtual controller.*SIM-CAN.*CAN node 7/).waitFor();
   await page.getByRole("button", { name: "Read direct controller" }).click();
@@ -596,10 +598,17 @@ try {
   await navigateView(page, "Configuration");
   await draftTool(page, "Backups");
   const archiveDialog = page.getByRole("dialog", { name: "Local backups" });
-  const priorBackup = archiveDialog.getByRole("listitem").filter({ hasText: "Motor · 8.00" })
+  const priorBackup = archiveDialog.getByRole("listitem").filter({ hasText: "Motor · 8.00", hasNotText: "Direct controller" })
     .getByRole("button", { name: "Download full snapshot" });
   const [retainedArchive] = await Promise.all([page.waitForEvent("download"), priorBackup.click()]);
   assert.deepEqual(JSON.parse(await readFile(await retainedArchive.path(), "utf8")), controllerBackup);
+  for (const [label, canId] of [["Direct controller", null], ["CAN node 7", 7]]) {
+    const snapshot = archiveDialog.getByRole("listitem").filter({ hasText: `SIM-${canId === null ? "LOCAL" : "CAN"} · ${label}`,
+      hasNotText: /firmware (3\.55|8\.00)/i })
+      .getByRole("button", { name: "Download full snapshot" });
+    const [download] = await Promise.all([page.waitForEvent("download"), snapshot.click()]);
+    assert.equal(JSON.parse(await readFile(await download.path(), "utf8")).can_id, canId);
+  }
   await archiveDialog.getByRole("button", { name: "Close backups" }).click();
   await navigateView(page, "Logs");
   await page.getByRole("button", { name: /^Analyze saved recording telemetry-/ }).click();
@@ -637,7 +646,7 @@ try {
   assert.deepEqual([...routes], [origin]);
   await testFirmwareBackupImport(browser, origin, controllerBackup);
   await testBrowserTransports(browser, origin);
-  console.log("Static export passed live dashboard, motor setup, navigation, firmware simulation and offline backup import, CAN routing, log playback, virtual SD management, LispBM backup, and mocked device links.");
+  console.log("Static export passed live dashboard, motor setup, navigation, firmware simulation, CAN backups, offline custom drafts, log playback, virtual SD management, LispBM backup, and mocked device links.");
 } finally {
   await browser?.close();
   await new Promise((resolve) => server.close(resolve));
@@ -686,6 +695,16 @@ async function testFirmwareBackupImport(browser, origin, archive) {
       .getByRole("button", { name: "Restore as draft" }).click();
     await page.getByRole("heading", { name: "Change review" }).waitFor();
     await page.getByText("Backup restored as a draft.", { exact: true }).waitFor();
+
+    await draftTool(page, "Backups");
+    await backups.getByRole("listitem").filter({ hasText: "Motor · 8.00" }).getByRole("button", { name: "Custom settings" }).click();
+    assert.equal(await backups.getByLabel("Archived custom configuration").inputValue(), "0");
+    await backups.getByRole("button", { name: "Restore custom draft" }).click();
+    await page.getByText("Custom settings restored as a draft.", { exact: true }).waitFor();
+    await page.getByText("Restored custom slot 1", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Write to simulator" }).count(), 0);
+    const [customXml] = await Promise.all([page.waitForEvent("download"), draftTool(page, "Export XML")]);
+    assert.equal(await readFile(await customXml.path(), "utf8"), archive.configurations[2].xml);
   } finally {
     await context.close();
   }
@@ -714,9 +733,22 @@ async function testBrowserTransports(browser, origin) {
         : id === 93 ? { custom_config: { index: fields.getUint8(position + 1), defaults: false } }
         : id === 130
         ? { lisp_code: { length: fields.getUint32(position + 1), offset: fields.getUint32(position + 5) } }
-        : { 0: "firmware_version", 4: "motor_telemetry", 14: "motor_config", 17: "application_config", 47: "setup_telemetry" }[id];
-      const payload = simulator.request(JSON.stringify(command), forwarded ? request[3] : undefined);
+        : { 0: "firmware_version", 4: "motor_telemetry", 14: "motor_config", 17: "application_config", 47: "setup_telemetry", 62: "can_scan" }[id];
+      let payload;
+      if (forwarded && request[3] === 9) {
+        if (id !== 0) throw new Error("A BMS should only be identified during a motor configuration backup");
+        payload = new Uint8Array([0, 8, 0, ...new TextEncoder().encode("SIM-BMS"), 0, ...Array(12).fill(9), 0, 1, 1]);
+      } else {
+        payload = simulator.request(JSON.stringify(command), forwarded ? request[3] : undefined);
+      }
+      if (id === 62 && typeof window.canScanCount === "number") {
+        window.canScanCount += 1;
+        if (window.canScanCount > 1 || window.stableBmsNode) payload = new Uint8Array([...payload, 9]);
+      }
       if (id === 17 && typeof window.backupAppReads === "number" && ++window.backupAppReads === 2) {
+        payload[payload.length - 1] ^= 1;
+      }
+      if (id === 17 && forwarded && typeof window.forwardedAppReads === "number" && ++window.forwardedAppReads === 2) {
         payload[payload.length - 1] ^= 1;
       }
       let crc = 0;
@@ -825,6 +857,32 @@ async function testBrowserTransports(browser, origin) {
   await navigateView(page, "Configuration");
   await draftTool(page, "Backups");
   await page.getByText("No backups saved on this device.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Close backups" }).click();
+  await page.evaluate(() => { delete window.backupAppReads; window.forwardedAppReads = 0; });
+  await navigateView(page, "Firmware");
+  await page.getByRole("button", { name: "Back up CAN controllers" }).click();
+  await page.getByRole("alert").filter({ hasText: /CAN node 7.*Controller settings changed during backup/ }).waitFor();
+  assert.equal(await page.evaluate(() => window.forwardedAppReads), 2);
+  assert.equal(await page.getByRole("button", { name: "Download controller backup" }).count(), 0);
+  await navigateView(page, "Configuration");
+  await draftTool(page, "Backups");
+  await page.getByText("No backups saved on this device.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Close backups" }).click();
+
+  await page.evaluate(() => { delete window.forwardedAppReads; window.canScanCount = 0; });
+  await navigateView(page, "Firmware");
+  await page.getByRole("button", { name: "Back up CAN controllers" }).click();
+  await page.getByRole("alert").filter({ hasText: "The CAN node list changed during backup" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Download controller backup" }).count(), 0);
+
+  await page.evaluate(() => { window.canScanCount = 0; window.stableBmsNode = true; });
+  await page.getByRole("button", { name: "Back up CAN controllers" }).click();
+  await page.getByRole("status").filter({ hasText: "CAN backup saved for 2 motor controllers. Skipped 1 device" }).waitFor();
+  await navigateView(page, "Configuration");
+  await draftTool(page, "Backups");
+  const saved = page.getByRole("dialog", { name: "Local backups" });
+  await saved.getByRole("listitem").nth(3).waitFor();
+  assert.equal(await saved.getByRole("listitem").count(), 4);
   assert.deepEqual(errors, []);
   await page.close();
 }

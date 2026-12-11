@@ -34,7 +34,7 @@ import { Modal } from "@/components/ui/modal";
 import { DraftToolsPopover } from "@/components/ui/popover";
 import { NoticeToast } from "@/components/ui/toast";
 import type { SimulatedDeviceWrite } from "@/lib/device-files";
-import { captureFirmwareBackup } from "@/lib/firmware-backup";
+import { captureCanBackups, captureFirmwareBackup, type FirmwareBackup } from "@/lib/firmware-backup";
 import { readCustomSchema } from "@/lib/read-custom-schema";
 import { missingParameterDescription, parameterGuidance } from "@/lib/parameter-guidance";
 import { helpExcerpt, parseParameterHelp, type ParameterHelp } from "@/lib/parameter-help";
@@ -409,18 +409,32 @@ export function Workbench() {
     };
   }
 
-  async function backupFirmwareTarget(signal: AbortSignal) {
+  async function readBackupTargets<T>(capture: (instance: WorkspaceWorker, readAt: DeviceLink["readAt"], target: DeviceLink) => Promise<T>) {
     const instance = client.current;
     if (!instance || busy) throw new Error("Wait for the current operation before creating a backup.");
-    const read = createFileReader();
-    const node = link.current?.canId ?? null;
+    const active = link.current;
+    const target = active ?? simulatorLink(instance);
+    const readAt: DeviceLink["readAt"] = (command, canId) => {
+      if (client.current !== instance || link.current !== active) throw new Error("The selected device changed during backup.");
+      return target.readAt(command, canId);
+    };
     setBusy(true);
     try {
       await pendingMeasurement.current?.catch(() => undefined);
-      return await captureFirmwareBackup(instance, read, signal, liveSource, node, connectedIdentity);
+      return await capture(instance, readAt, target);
     } finally {
       setBusy(false);
     }
+  }
+
+  function backupFirmwareTarget(signal: AbortSignal) {
+    return readBackupTargets((instance, readAt, target) =>
+      captureFirmwareBackup(instance, command => readAt(command, target.canId), signal, liveSource, target.canId, connectedIdentity));
+  }
+
+  function backupCanTargets(signal: AbortSignal) {
+    return readBackupTargets((instance, readAt, target) =>
+      captureCanBackups(instance, readAt, signal, target.source, target.canId, connectedIdentity));
   }
 
   function createSimulatedFileWriter(): SimulatedDeviceWrite {
@@ -708,6 +722,22 @@ export function Workbench() {
     });
   }
 
+  async function restoreCustomBackup(backup: FirmwareBackup, index: number) {
+    if (!await canReplace()) return;
+    await perform(async instance => {
+      const slot = backup.configurations.find(entry => entry.kind === "custom" && entry.customIndex === index);
+      if (!slot?.schema) throw new Error("The backup does not contain this custom schema.");
+      const snapshot = await instance.call("open", { kind: "custom", bytes: slot.schema, reply: slot.reply,
+        customIndex: index, expectedSignature: slot.signature });
+      accept(snapshot, "custom", `Restored custom slot ${index + 1}`);
+      setVersion(identityVersion(backup.identity));
+      setLocalVersion(null);
+      setIsSimulatedSnapshot(false);
+      setBackups(null);
+      setStatus("Custom settings restored as a draft.");
+    });
+  }
+
   async function applyToSimulator() {
     await perform(async (instance) => {
       const { revision, xml } = await instance.call("prepareSimulatedWrite", undefined);
@@ -807,7 +837,8 @@ export function Workbench() {
             mappingMessage={mappingStageMessage} onStageMapping={stageMapping} />
           : view === "firmware" ? <div className="space-y-5">
             <FirmwarePanel worker={client.current} />
-            <FirmwareBackupPanel key={connectionGeneration} source={liveSource} ready={!busy && Boolean(client.current)} capture={backupFirmwareTarget} worker={client.current} />
+            <FirmwareBackupPanel key={connectionGeneration} source={liveSource} ready={!busy && Boolean(client.current)}
+              capture={backupFirmwareTarget} captureCan={backupCanTargets} worker={client.current} />
           </div>
           : view === "logs" ? <LogPanel worker={client.current} pendingFile={deviceLog} onConsume={consumeDeviceLog} />
           : view === "can" ? <CanBusPanel source={liveSource} activeNode={link.current?.canId ?? null} busy={busy} onScan={scanCanBus} onSelect={selectCanTarget} />
@@ -841,7 +872,8 @@ export function Workbench() {
         {backups ? <Modal title="Local backups" description="Select a saved baseline to load into a draft." closeLabel="Close backups"
           onClose={() => setBackups(null)} busy={busy}>
           {dialogFeedback}
-          <BackupsPanel backups={backups} busy={busy} onRestore={(backup) => void restoreBackup(backup)} />
+          <BackupsPanel backups={backups} busy={busy} onRestore={backup => void restoreBackup(backup)}
+            onRestoreCustom={(backup, index) => void restoreCustomBackup(backup, index)} />
         </Modal> : null}
         {profiles ? <Modal title="Vehicle profiles" description="Save and compare local vehicle setups. To save a different configuration type, switch it in Configuration first."
           closeLabel="Close profiles" onClose={() => setProfiles(null)} busy={busy}>

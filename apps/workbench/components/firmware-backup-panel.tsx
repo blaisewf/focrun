@@ -1,17 +1,18 @@
 "use client";
 
-import { ArrowDownToLine, DatabaseBackup, FileUp } from "lucide-react";
+import { ArrowDownToLine, DatabaseBackup, FileUp, Network } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { DescribedButton } from "@/components/control-help";
-import { latestFirmwareBackup, saveFirmwareBackup } from "@/lib/drafts";
+import { latestFirmwareBackup, saveFirmwareBackups } from "@/lib/drafts";
 import { downloadFirmwareBackup, readFirmwareBackup, type FirmwareBackup } from "@/lib/firmware-backup";
 import { identityVersion, type WorkspaceWorker } from "@/lib/workspace";
 
-export function FirmwareBackupPanel({ source, ready, capture, worker }: {
+export function FirmwareBackupPanel({ source, ready, capture, captureCan, worker }: {
   source: string;
   ready: boolean;
   capture: (signal: AbortSignal) => Promise<FirmwareBackup>;
+  captureCan: (signal: AbortSignal) => Promise<{ backups: FirmwareBackup[]; skipped: number }>;
   worker: WorkspaceWorker | null;
 }) {
   const [backup, setBackup] = useState<FirmwareBackup | null>(null);
@@ -31,7 +32,9 @@ export function FirmwareBackupPanel({ source, ready, capture, worker }: {
     return () => { active = false; operation.current?.abort(); };
   }, []);
 
-  async function save(read: (signal: AbortSignal) => Promise<FirmwareBackup>, success: string) {
+  type BackupResult = { backups: FirmwareBackup[]; notice: string };
+
+  async function save(read: (signal: AbortSignal) => Promise<BackupResult>) {
     if (!ready || operation.current) return;
     const controller = new AbortController();
     operation.current = controller;
@@ -39,17 +42,30 @@ export function FirmwareBackupPanel({ source, ready, capture, worker }: {
     setStatus("");
     setError("");
     try {
-      const saved = await read(controller.signal);
-      await saveFirmwareBackup(saved, controller.signal);
+      const { backups, notice } = await read(controller.signal);
+      await saveFirmwareBackups(backups, controller.signal);
       if (controller.signal.aborted) return;
-      setBackup(saved);
-      setStatus(success);
+      setBackup(backups.at(-1) ?? null);
+      setStatus(notice);
     } catch (reason) {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       operation.current = null;
       setBusy(false);
     }
+  }
+
+  function saveOne(read: (signal: AbortSignal) => Promise<FirmwareBackup>, notice: string) {
+    return save(async signal => ({ backups: [await read(signal)], notice }));
+  }
+
+  async function saveCan() {
+    await save(async signal => {
+      const { backups, skipped } = await captureCan(signal);
+      const count = backups.length === 1 ? "1 motor controller" : `${backups.length} motor controllers`;
+      const skippedNotice = skipped ? ` Skipped ${skipped} ${skipped === 1 ? "device" : "devices"} without motor settings.` : "";
+      return { backups, notice: `CAN backup saved for ${count}.${skippedNotice} Find the individual snapshots in Configuration → Backups.` };
+    });
   }
 
   return <section aria-labelledby="firmware-backup-title" className="space-y-4 rounded-lg border border-border bg-card p-4">
@@ -61,12 +77,16 @@ export function FirmwareBackupPanel({ source, ready, capture, worker }: {
       onChange={event => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
-        if (file && worker) void save(signal => readFirmwareBackup(worker, file, signal), "Controller backup imported. Open Configuration → Backups to review or restore a draft.");
+        if (file && worker) void saveOne(signal => readFirmwareBackup(worker, file, signal), "Controller backup imported. Open Configuration → Backups to review or restore a draft.");
       }} />
     <div className="flex flex-wrap gap-3">
-      <DescribedButton variant="outline" disabled={!ready || busy} onClick={() => void save(capture, "Verified controller backup saved on this device.")}
+      <DescribedButton variant="outline" disabled={!ready || busy} onClick={() => void saveOne(capture, "Verified controller backup saved on this device.")}
         description="Read motor, application and advertised custom settings twice. Save the verified snapshot locally before preparing a firmware update.">
         <DatabaseBackup aria-hidden="true" />Create controller backup
+      </DescribedButton>
+      <DescribedButton variant="outline" disabled={!ready || busy} onClick={() => void saveCan()}
+        description="Scan through the direct connection and check every motor controller found. Save the snapshots together only if all reads verify. Your selected controller stays active.">
+        <Network aria-hidden="true" />Back up CAN controllers
       </DescribedButton>
       <DescribedButton variant="outline" disabled={!ready || !worker || busy} onClick={() => fileInput.current?.click()}
         description="Open a Controller Studio archive and check that its XML and schema signatures match the saved replies. Import saves a local copy for draft review without connecting to a controller.">
@@ -82,7 +102,7 @@ export function FirmwareBackupPanel({ source, ready, capture, worker }: {
       <p className="break-words text-sm text-muted-foreground">{backup.identity.hardware_name} · Firmware {identityVersion(backup.identity)}
         {backup.canId === null ? " · Direct controller" : ` · CAN node ${backup.canId}`} · {new Date(backup.created).toLocaleString()}</p>
       <DescribedButton variant="outline" onClick={() => downloadFirmwareBackup(backup)} disabled={busy}
-        description="Export the complete snapshot with schema signatures, original replies and custom schema data. Motor and application XML can also be opened from Configuration → Backups.">
+        description="Export the complete snapshot with schema signatures, original replies and custom schema data. Open any saved settings from Configuration → Backups.">
         <ArrowDownToLine aria-hidden="true" />Download controller backup
       </DescribedButton>
     </div> : null}

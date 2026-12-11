@@ -21,6 +21,7 @@ export type FirmwareBackup = {
 };
 
 const capacity = 8 * 1024 * 1024;
+const fleetCapacity = 8 * capacity;
 const archiveFormat = "controller-studio-configuration-backup";
 
 function equal(left: ArrayLike<number>, right: ArrayLike<number>) {
@@ -29,51 +30,126 @@ function equal(left: ArrayLike<number>, right: ArrayLike<number>) {
   return true;
 }
 
-export async function captureFirmwareBackup(worker: WorkspaceWorker, read: DeviceRead, signal: AbortSignal,
-  source: string, canId: number | null, expected: Identity | null): Promise<FirmwareBackup> {
-  async function query(command: ConfigCommand) {
+function cancellableRead(read: DeviceRead, signal: AbortSignal): DeviceRead {
+  return async command => {
     signal.throwIfAborted();
     const reply = await read(command);
     signal.throwIfAborted();
     return reply;
-  }
+  };
+}
 
+type BackupTarget = Pick<FirmwareBackup, "source" | "canId" | "identity" | "identityReply">;
+
+async function identifyTarget(worker: WorkspaceWorker, query: DeviceRead, source: string, canId: number | null,
+  expected: Identity | null): Promise<BackupTarget> {
   const identityReply = await query("firmware_version");
   const identity = await worker.call("identify", { payload: identityReply });
   if (expected && (identity.hardware_name !== expected.hardware_name || identity.hardware_type !== expected.hardware_type
     || identityVersion(identity) !== identityVersion(expected) || !equal(identity.uuid ?? [], expected.uuid ?? []))) {
     throw new Error("The controller identity changed. Reconnect before creating a backup.");
   }
-  if (identity.hardware_type !== null && identity.hardware_type !== 0) {
-    throw new Error("Firmware preflight backups require a motor controller.");
-  }
-  const version = identityVersion(identity);
-  const captured: { configuration: Snapshot; command: ConfigCommand }[] = [];
-  let total = identityReply.byteLength;
+  return { source, canId, identity, identityReply };
+}
 
-  async function snapshot(command: ConfigCommand, kind: ConfigKind, path?: string, schema?: Uint8Array, customIndex?: number) {
-    const reply = await query(command);
+function isMotorController(identity: Identity) {
+  return identity.hardware_type === null || identity.hardware_type === 0;
+}
+
+function snapshotCommand(kind: ConfigKind, customIndex: number | undefined): ConfigCommand {
+  if (kind === "motor") return "motor_config";
+  if (kind === "application") return "application_config";
+  if (customIndex === undefined) throw new Error("A custom configuration requires a slot number.");
+  return { custom_config: { index: customIndex, defaults: false } };
+}
+
+async function collectFirmwareBackup(worker: WorkspaceWorker, query: DeviceRead, signal: AbortSignal, target: BackupTarget) {
+  const version = identityVersion(target.identity);
+  const configurations: Snapshot[] = [];
+  let total = target.identityReply.byteLength;
+
+  async function snapshot(kind: ConfigKind, schema?: Uint8Array, customIndex?: number) {
+    const reply = await query(snapshotCommand(kind, customIndex));
+    const path = kind === "custom" ? undefined : schemaAsset(version, kind);
     const { xml, signature } = await worker.call("decodeBackupConfig", { kind, path, bytes: schema, reply, customIndex });
     total += reply.byteLength + (schema?.byteLength ?? 0) + xml.length * 2;
     if (total > capacity) throw new Error("Controller configurations exceed the 8 MiB backup limit.");
-    captured.push({ configuration: { kind, xml, signature, reply, schema, customIndex }, command });
+    configurations.push({ kind, xml, signature, reply, schema, customIndex });
   }
 
-  await snapshot("motor_config", "motor", schemaAsset(version, "motor"));
-  await snapshot("application_config", "application", schemaAsset(version, "application"));
-  for (let index = 0; index < (identity.custom_configs ?? 0); index += 1) {
+  await snapshot("motor");
+  await snapshot("application");
+  for (let index = 0; index < (target.identity.custom_configs ?? 0); index += 1) {
     const schema = await readCustomSchema(worker, query, index, signal);
-    await snapshot({ custom_config: { index, defaults: false } }, "custom", undefined, schema, index);
+    await snapshot("custom", schema, index);
   }
-  for (const { configuration, command } of captured) {
-    if (!equal(configuration.reply, await query(command))) {
+  return { backup: { ...target, created: Date.now(), configurations }, bytes: total };
+}
+
+async function verifyFirmwareBackup(backup: FirmwareBackup, query: DeviceRead) {
+  for (const { kind, reply, customIndex } of backup.configurations) {
+    if (!equal(reply, await query(snapshotCommand(kind, customIndex)))) {
       throw new Error("Controller settings changed during backup. Try again after the settings stop changing.");
     }
   }
-  if (!equal(identityReply, await query("firmware_version"))) {
+  if (!equal(backup.identityReply, await query("firmware_version"))) {
     throw new Error("The controller identity changed during backup. Reconnect before retrying.");
   }
-  return { created: Date.now(), source, canId, identity, identityReply, configurations: captured.map(({ configuration }) => configuration) };
+}
+
+export async function captureFirmwareBackup(worker: WorkspaceWorker, read: DeviceRead, signal: AbortSignal,
+  source: string, canId: number | null, expected: Identity | null): Promise<FirmwareBackup> {
+  const query = cancellableRead(read, signal);
+  const target = await identifyTarget(worker, query, source, canId, expected);
+  if (!isMotorController(target.identity)) throw new Error("Firmware preflight backups require a motor controller.");
+  const { backup } = await collectFirmwareBackup(worker, query, signal, target);
+  await verifyFirmwareBackup(backup, query);
+  return backup;
+}
+
+export async function captureCanBackups(worker: WorkspaceWorker,
+  readAt: (command: ConfigCommand, canId: number | null) => Promise<Uint8Array>, signal: AbortSignal,
+  source: string, activeNode: number | null, activeIdentity: Identity | null) {
+  const reader = (canId: number | null) => cancellableRead(command => readAt(command, canId), signal);
+  const scan = async () => worker.call("canScan", { payload: await reader(null)("can_scan") });
+  const nodes = await scan();
+  if (activeNode !== null && !nodes.includes(activeNode)) throw new Error(`Selected CAN node ${activeNode} did not respond to the scan.`);
+  const backups: FirmwareBackup[] = [];
+  const uuids = new Set<string>();
+  let skipped = 0;
+  let total = 0;
+  for (const canId of [null, ...nodes]) {
+    const query = reader(canId);
+    const route = canId === null ? "Direct controller" : `CAN node ${canId}`;
+    try {
+      const target = await identifyTarget(worker, query, source, canId, canId === activeNode ? activeIdentity : null);
+      if (!isMotorController(target.identity)) {
+        skipped += 1;
+        continue;
+      }
+      const uuid = target.identity.uuid?.join(",");
+      if (uuid && uuids.has(uuid)) throw new Error("Two routes reported the same controller UUID.");
+      if (uuid) uuids.add(uuid);
+      const { backup, bytes } = await collectFirmwareBackup(worker, query, signal,
+        { ...target, source: `${source} · ${target.identity.hardware_name} · ${route}` });
+      total += bytes;
+      if (total > fleetCapacity) throw new Error("The CAN backup exceeds 64 MiB. Back up individual controllers instead.");
+      backups.push(backup);
+    } catch (reason) {
+      signal.throwIfAborted();
+      throw new Error(`${route} · ${reason instanceof Error ? reason.message : String(reason)}`);
+    }
+  }
+  if (!backups.length) throw new Error("No motor controllers were found on the CAN connection.");
+  for (const backup of backups) {
+    try { await verifyFirmwareBackup(backup, reader(backup.canId)); }
+    catch (reason) {
+      signal.throwIfAborted();
+      throw new Error(`${backup.source} · ${reason instanceof Error ? reason.message : String(reason)}`);
+    }
+  }
+  if (!equal(nodes, await scan())) throw new Error("The CAN node list changed during backup. Scan again after the bus is stable.");
+  return { backups, skipped };
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -117,7 +193,7 @@ export async function readFirmwareBackup(worker: WorkspaceWorker, file: File, si
     || details.custom_configs !== identity.custom_configs) {
     throw new Error("Controller identity metadata does not match the saved reply.");
   }
-  if (identity.hardware_type !== null && identity.hardware_type !== 0) {
+  if (!isMotorController(identity)) {
     throw new Error("Configuration archives require a motor controller.");
   }
   const entries = archive.configurations;

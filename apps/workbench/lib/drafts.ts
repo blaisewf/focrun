@@ -71,6 +71,7 @@ export type Backup = {
   source: string;
   xml: string;
   firmwareBackupId?: number;
+  customCount?: number;
 };
 
 export async function saveBackup(backup: Omit<Backup, "id">) {
@@ -92,7 +93,7 @@ export async function savedBackups() {
   });
 }
 
-export async function saveFirmwareBackup(backup: FirmwareBackup, signal: AbortSignal) {
+export async function saveFirmwareBackups(snapshots: FirmwareBackup[], signal: AbortSignal) {
   const db = await openDatabase();
   signal.throwIfAborted();
   return new Promise<void>((resolve, reject) => {
@@ -107,21 +108,25 @@ export async function saveFirmwareBackup(backup: FirmwareBackup, signal: AbortSi
       reject(transaction.error ?? signal.reason ?? new Error("Could not save the controller backup"));
     };
     try {
-      const archive = transaction.objectStore("firmware_backups").add(backup);
-      archive.onsuccess = () => {
-        try {
-          const backups = transaction.objectStore("backups");
-          for (const { kind, signature, xml } of backup.configurations) {
-            if (kind === "custom") continue;
-            const entry: Omit<Backup, "id"> = { kind, signature, xml, created: backup.created,
-              version: identityVersion(backup.identity), source: backup.source, firmwareBackupId: Number(archive.result) };
-            backups.add(entry);
+      const archiveStore = transaction.objectStore("firmware_backups");
+      const backups = transaction.objectStore("backups");
+      for (const backup of snapshots) {
+        const archive = archiveStore.add(backup);
+        archive.onsuccess = () => {
+          try {
+            for (const { kind, signature, xml } of backup.configurations) {
+              if (kind === "custom") continue;
+              const entry: Omit<Backup, "id"> = { kind, signature, xml, created: backup.created,
+                version: identityVersion(backup.identity), source: backup.source, firmwareBackupId: Number(archive.result),
+                customCount: backup.identity.custom_configs ?? 0 };
+              backups.add(entry);
+            }
+          } catch (reason) {
+            cancel();
+            reject(reason);
           }
-        } catch (reason) {
-          cancel();
-          reject(reason);
-        }
-      };
+        };
+      }
     } catch (reason) {
       cancel();
       reject(reason);
