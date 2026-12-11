@@ -15,82 +15,124 @@
       "stripped_executable_bytes": 25068536,
       "samples": [
         {
-          "window_mapped_ms": 1753.643847998319,
-          "idle_pss_kib": 472544,
-          "idle_cpu_percent_one_core": 8.93249260228554,
+          "window_mapped_ms": 1593.5432809928898,
+          "idle_pss_kib": 480794,
+          "idle_cpu_percent_one_core": 7.459312805319303,
           "processes": 1
         },
         {
-          "window_mapped_ms": 1732.300692001445,
-          "idle_pss_kib": 496596,
-          "idle_cpu_percent_one_core": 9.43934721957047,
+          "window_mapped_ms": 1577.0540100056678,
+          "idle_pss_kib": 486573,
+          "idle_cpu_percent_one_core": 7.95805644276176,
           "processes": 1
         },
         {
-          "window_mapped_ms": 1754.6688669972355,
-          "idle_pss_kib": 499049,
-          "idle_cpu_percent_one_core": 8.443086697657566,
+          "window_mapped_ms": 1574.24119800271,
+          "idle_pss_kib": 487735,
+          "idle_cpu_percent_one_core": 7.958363180832515,
           "processes": 1
         },
         {
-          "window_mapped_ms": 1769.4321380004112,
-          "idle_pss_kib": 501413,
-          "idle_cpu_percent_one_core": 9.43773596677822,
+          "window_mapped_ms": 1616.321555004106,
+          "idle_pss_kib": 483034,
+          "idle_cpu_percent_one_core": 7.460708814940025,
           "processes": 1
         },
         {
-          "window_mapped_ms": 1763.5276339970005,
-          "idle_pss_kib": 499368,
-          "idle_cpu_percent_one_core": 8.939272948826378,
+          "window_mapped_ms": 1567.3201870085904,
+          "idle_pss_kib": 485531,
+          "idle_cpu_percent_one_core": 8.456300835069722,
           "processes": 1
         }
       ],
       "median": {
-        "window_mapped_ms": 1754.6688669972355,
-        "idle_pss_kib": 499049,
-        "idle_cpu_percent_one_core": 8.939272948826378,
+        "window_mapped_ms": 1577.0540100056678,
+        "idle_pss_kib": 485531,
+        "idle_cpu_percent_one_core": 7.95805644276176,
         "processes": 1
       }
     },
     "studio": {
-      "sha256": "2d4cf2b18970e4bc8edc07de496a7b75eb093c04515a83b68a6f21e60db309a5",
-      "stripped_executable_bytes": 10076488,
+      "sha256": "76ef98c1b27d1b5f6831256db3df88b1d2e4bf516976455b860b4608e0cb3fc9",
+      "stripped_executable_bytes": 10221848,
       "samples": [
         {
-          "window_mapped_ms": 70.96871500107227,
-          "idle_pss_kib": 538742,
+          "window_mapped_ms": 67.47497300966643,
+          "idle_pss_kib": 580134,
           "idle_cpu_percent_one_core": 0.0,
           "processes": 3
         },
         {
-          "window_mapped_ms": 69.62552400000277,
-          "idle_pss_kib": 541792,
+          "window_mapped_ms": 66.68105599237606,
+          "idle_pss_kib": 594398,
           "idle_cpu_percent_one_core": 0.0,
           "processes": 3
         },
         {
-          "window_mapped_ms": 69.65040000068257,
-          "idle_pss_kib": 560302,
+          "window_mapped_ms": 66.92361600289587,
+          "idle_pss_kib": 590242,
           "idle_cpu_percent_one_core": 0.0,
           "processes": 3
         },
         {
-          "window_mapped_ms": 68.30359300147393,
-          "idle_pss_kib": 556640,
+          "window_mapped_ms": 67.69331799296197,
+          "idle_pss_kib": 590595,
           "idle_cpu_percent_one_core": 0.0,
           "processes": 3
         },
         {
-          "window_mapped_ms": 71.81401600246318,
-          "idle_pss_kib": 536939,
+          "window_mapped_ms": 66.81131299410481,
+          "idle_pss_kib": 597742,
           "idle_cpu_percent_one_core": 0.0,
           "processes": 3
         }
       ],
       "median": {
-        "window_mapped_ms": 69.65040000068257,
-        "idle_pss_kib": 541792,
+        "window_mapped_ms": 66.92361600289587,
+        "idle_pss_kib": 590595,
         "idle_cpu_percent_one_core": 0.0,
+        "processes": 3
+      }
+    },
+    "studio_baseline": {
+      "sha256": "ba3a8d09f2d344392dcaf771191fb62866801e1eda51fc1a34f9f16e37353a56",
+      "stripped_executable_bytes": 10195952,
+      "samples": [
+        {
+          "window_mapped_ms": 67.33253299898934,
+          "idle_pss_kib": 599359,
+          "idle_cpu_percent_one_core": 207.90821036745004,
+          "processes": 3
+        },
+        {
+          "window_mapped_ms": 68.00267499056645,
+          "idle_pss_kib": 602522,
+          "idle_cpu_percent_one_core": 211.69397918731082,
+          "processes": 3
+        },
+        {
+          "window_mapped_ms": 66.88492400280666,
+          "idle_pss_kib": 600973,
+          "idle_cpu_percent_one_core": 212.6647873239801,
+          "processes": 3
+        },
+        {
+          "window_mapped_ms": 69.2700200015679,
+          "idle_pss_kib": 605744,
+          "idle_cpu_percent_one_core": 212.75801318278278,
+          "processes": 3
+        },
+        {
+          "window_mapped_ms": 66.52889699034858,
+          "idle_pss_kib": 604841,
+          "idle_cpu_percent_one_core": 220.4608887904135,
+          "processes": 3
+        }
+      ],
+      "median": {
+        "window_mapped_ms": 67.33253299898934,
+        "idle_pss_kib": 602522,
+        "idle_cpu_percent_one_core": 212.6647873239801,
         "processes": 3
       }
     }

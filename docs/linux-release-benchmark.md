@@ -1,15 +1,19 @@
 # Controller Studio release benchmarks
 
-This reference run compares the VESC Tool 8.00 desktop release build at the pinned revision and the Controller Studio Tauri 2 release build. Both executables ran on the same x86-64 Arch Linux workstation in an isolated Xvfb session with software rendering, a private D-Bus session and networking disabled. Each result is the median of five launches after warmup. The [raw observations](linux-release-benchmark.json) include executable hashes. The Studio build used for this run predates the CLI SD feature.
+## Linux desktop
 
-| Metric | VESC Tool 8.00 | Controller Studio |
-| --- | ---: | ---: |
-| Time to mapped window | 1,755 ms | 70 ms |
-| Idle CPU as a share of one core | 8.9% | Below measurement resolution |
-| Idle process-tree PSS | 487 MiB | 529 MiB |
-| Stripped executable size | 23.9 MiB | 9.6 MiB |
+The VESC Tool 8.00 release build and both Studio release builds ran on the same x86-64 Arch Linux workstation in an isolated Xvfb session with software rendering, a private D-Bus session and networking disabled. Each result is the median of five launches after warmup. Studio before is commit `3faad5f`, and Studio after is `fc8d823`. The [raw observations](linux-release-benchmark.json) include executable hashes.
 
-The harness polls for a visible window title. Client-side schema initialization and readiness can continue after that point. Each launch uses a fresh application profile with upstream onboarding pre-completed. CPU sampling spans two seconds after eight seconds of settling and uses Linux process ticks. Process-tree PSS includes the WebKit subprocesses and apportions shared pages. Executable sizes include embedded assets and exclude system libraries, browser engines installed by the OS, optional runtimes, and installer overhead. The two apps currently cover different feature sets.
+| Metric | VESC Tool 8.00 | Studio before | Studio after |
+| --- | ---: | ---: | ---: |
+| Time to mapped window | 1,577 ms | 67 ms | 67 ms |
+| CPU after launch, as a share of one core | 8.0% | 212.7% | Below measurement resolution |
+| Process-tree PSS after launch | 474 MiB | 588 MiB | 577 MiB |
+| Stripped executable size | 23.9 MiB | 9.7 MiB | 9.7 MiB |
+
+Each app was left in its default state. VESC Tool waited for a connection, the previous Studio build ran its automatic demo, and the current build displayed a single parked-simulator reading. Moving the throttle or starting the demo resumes live sampling. The CPU figures measure those default states and do not compare equivalent active telemetry workloads. Software rendering magnifies redraw costs. The current gauge face uses SVG strokes and a shorter needle transition.
+
+The harness polls for a visible window title. Client-side readiness can continue after that point. Each launch uses a fresh application profile with upstream onboarding pre-completed. CPU sampling spans two seconds after eight seconds of settling. Process-tree PSS includes the WebKit subprocesses and apportions shared pages. Executable size includes embedded assets and excludes system libraries, browser engines installed by the OS, optional runtimes, and installer overhead.
 
 ## Packet framing
 
@@ -34,7 +38,7 @@ The codec now combines four CRC lookups per block. It uses the same CRC-16/XMODE
 | Click Configuration to enabled parameter search | 25.1 ms | 29.3 ms |
 | JavaScript requested by first dashboard reading | 692.8 KiB | 635.7 KiB |
 
-Tools outside the Dashboard load on demand, and the Configuration workspace parses help as it is needed. The dashboard requested about 8.2% less JavaScript. First reading was steady and the initial Configuration open took about 4 ms longer. The test uses nine alternating launches in fresh Chromium contexts with service workers blocked to isolate demand-loaded code. The installable site still pre-caches the full app and firmware catalog so every included workspace is available offline. The browser figures compare Studio builds because VESC Tool runs in Qt. [Raw browser timings](browser-startup-benchmark.json).
+Tools outside the Dashboard load on demand, and the Configuration workspace parses help as it is needed. The dashboard requested about 8.2% less JavaScript. First reading was steady and the initial Configuration open took about 4 ms longer. The test uses nine alternating launches in fresh Chromium contexts with service workers blocked to isolate demand-loaded code. The installable site pre-caches the full app and firmware catalog so every included workspace is available offline. The browser figures compare Studio builds because VESC Tool runs in Qt. [Raw browser timings](browser-startup-benchmark.json).
 
 ## Reproduce
 

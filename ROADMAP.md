@@ -128,6 +128,7 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [ ] Verify offline behavior, accessible input and charts, safe write and recovery flows, and legacy import/export.
 - [x] Apply the Controller Studio product name to the browser and native shell.
 - [x] Assemble preview installers, CLI and web archives, corresponding source, checksums, and attribution. Provide an unpublished prerelease workflow and readme for preview users.
+- [x] Verify the 0.1.0 draft asset checksums, source commit, Linux window launches and offline web package from the actual downloads. [Verification evidence](docs/platform-status.md).
 - [ ] Qualify the signed public desktop and phone packages and publish the verified release matrix.
 
 ## Compatibility harness
