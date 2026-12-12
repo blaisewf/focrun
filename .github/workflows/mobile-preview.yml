@@ -84,15 +84,24 @@ jobs:
         run: |
           npm run tauri -- ios init --ci --skip-targets-install
           npm run tauri -- ios build --ci --no-sign --archive-only -- --locked
-      - name: Verify archive and local network usage description
+      - name: Verify archive, build unsigned IPA, and check local network usage description
         run: |
           archive=$(find apps/workbench/src-tauri/gen/apple -type d -name '*.xcarchive' -print -quit)
           test -n "$archive"
           app=$(find "$archive/Products/Applications" -maxdepth 1 -type d -name '*.app' -print -quit)
           test -n "$app"
           plutil -extract NSLocalNetworkUsageDescription raw "$app/Info.plist"
-          mkdir -p dist
+          mkdir -p dist ipa-stage/Payload
           ditto -c -k --keepParent "$archive" dist/controller-studio-iphone-unsigned.zip
+          cp -R "$app" ipa-stage/Payload/
+          (cd ipa-stage && zip -qry ../dist/controller-studio-iphone-unsigned.ipa Payload)
+          rm -rf ipa-stage
+          unzip -Z1 dist/controller-studio-iphone-unsigned.ipa | grep -q '^Payload/[^/]*\.app/Info\.plist$'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: iphone-unsigned-ipa
+          path: dist/controller-studio-iphone-unsigned.ipa
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: iphone-unsigned-archive
