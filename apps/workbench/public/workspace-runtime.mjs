@@ -1,4 +1,4 @@
-import init, { CustomSchemaReceiver, DeviceCode, DeviceDirectory, DeviceFile, LegacyBackupFile, LogFile, PackageFile, Simulator, Workspace, WireExchange, calculate_setup, can_scan_json, diagnostics_json, firmware_json, lisp_source_json, qml_source, telemetry_json, inspect_firmware, stage_firmware, simulate_firmware } from "./wasm/controller_wasm.js";
+import init, { CodeUploadSession, CustomSchemaReceiver, DeviceCode, DeviceDirectory, DeviceFile, FirmwareFlashSession, LegacyBackupFile, LogFile, PackageFile, RawWireExchange, Simulator, Workspace, WireExchange, build_package_bytes, calculate_setup, can_scan_json, compute_fft_json, decode_can_frame_json, diagnostics_json, encode_can_fwd_frame_payload, encode_code_erase_payload, encode_control_payload, encode_detect_encoder, encode_detect_flux, encode_detect_hall, encode_detect_rl, encode_file_mutation_payload, encode_imu_cal_payload, encode_lisp_running_payload, encode_nrf_pairing, encode_sample_payload, filter_signal_json, firmware_json, inspect_firmware, lisp_print_text, lisp_source_json, lisp_stats_json, model_motor_json, parse_code_bool_ack, parse_dbc_json, parse_detect_encoder_json, parse_detect_flux_json, parse_detect_hall_json, parse_detect_rl_json, parse_imu_cal_json, parse_nrf_pairing_json, parse_samples_json, qml_source, simulate_firmware, stage_firmware, telemetry_json, terminal_print_text, verify_file_mutation_reply } from "./wasm/controller_wasm.js";
 
 let wasm;
 const asset = path => new URL(path, import.meta.url);
@@ -15,6 +15,12 @@ export function createWorkspaceRuntime() {
   let queue = Promise.resolve();
   const exchanges = new Map();
   let nextExchange = 0;
+  const rawExchanges = new Map();
+  let nextRawExchange = 0;
+  const uploadSessions = new Map();
+  let nextUploadSession = 0;
+  const flashSessions = new Map();
+  let nextFlashSession = 0;
   const fileOperations = new Map();
   let nextFileOperation = 0;
   const legacyArchives = new Map();
@@ -141,6 +147,134 @@ export function createWorkspaceRuntime() {
         workspace.apply_simulated(simulator, simulated);
         revision += 1;
         return state();
+      case "prepareDeviceWrite": {
+        const plan = JSON.parse(workspace.prepare_device_write(params.canId ?? undefined));
+        return { ...plan, revision };
+      }
+      case "checkDeviceBaseline":
+        if (params.revision !== revision) throw new Error("The draft changed after review");
+        workspace.check_device_baseline(params.reply);
+        return;
+      case "acceptDeviceWriteAck":
+        if (params.revision !== revision) throw new Error("The draft changed after review");
+        workspace.accept_device_write_ack(params.reply);
+        return;
+      case "verifyDeviceReadback":
+        if (params.revision !== revision) throw new Error("The draft changed after review");
+        workspace.verify_device_readback(params.reply);
+        revision += 1;
+        return state();
+      case "simulatorExchangeRaw": {
+        const peer = simulator ??= new Simulator();
+        return peer.exchange_raw(params.payload, params.expectedReplyId ?? undefined) ?? null;
+      }
+      case "simulatorCollectFrames": {
+        const peer = simulator ??= new Simulator();
+        return JSON.parse(peer.collect_frames(params.payload, params.replyId, params.maxFrames)).map(frame => new Uint8Array(frame));
+      }
+      case "startRawWire": {
+        const request = RawWireExchange.encode_request(params.payload);
+        const exchange = new RawWireExchange(params.expectedReplyId ?? undefined);
+        const id = nextRawExchange++;
+        rawExchanges.set(id, exchange);
+        return { id, request };
+      }
+      case "feedRawWire":
+        return rawExchanges.get(params.id)?.receive(params.bytes) ?? null;
+      case "feedRawWireAll": {
+        const exchange = rawExchanges.get(params.id);
+        if (!exchange) return [];
+        return JSON.parse(exchange.receive_all(params.bytes)).map(frame => new Uint8Array(frame));
+      }
+      case "endRawWire":
+        rawExchanges.get(params.id)?.free();
+        rawExchanges.delete(params.id);
+        return;
+      case "encodeControl":
+        return encode_control_payload(JSON.stringify(params.command), params.canId ?? undefined);
+      case "encodeImuCal":
+        return encode_imu_cal_payload(params.yawDeg, params.canId ?? undefined);
+      case "parseImuCal":
+        return JSON.parse(parse_imu_cal_json(params.reply));
+      case "encodeSample":
+        return encode_sample_payload(params.mode, params.count, params.decimation, params.canId ?? undefined);
+      case "parseSamples":
+        return JSON.parse(parse_samples_json(JSON.stringify(params.frames.map(f => Array.from(f)))));
+      case "encodeDetectRl":
+        return encode_detect_rl(params.canId ?? undefined);
+      case "parseDetectRl":
+        return JSON.parse(parse_detect_rl_json(params.reply));
+      case "encodeDetectFlux":
+        return encode_detect_flux(params.currentA, params.erpmPerSec, params.duty, params.resistanceOhm, params.inductanceH, params.canId ?? undefined);
+      case "parseDetectFlux":
+        return JSON.parse(parse_detect_flux_json(params.reply));
+      case "encodeDetectHall":
+        return encode_detect_hall(params.currentA, params.canId ?? undefined);
+      case "parseDetectHall":
+        return JSON.parse(parse_detect_hall_json(params.reply));
+      case "encodeDetectEncoder":
+        return encode_detect_encoder(params.currentA, params.canId ?? undefined);
+      case "parseDetectEncoder":
+        return JSON.parse(parse_detect_encoder_json(params.reply));
+      case "encodeNrfPairing":
+        return encode_nrf_pairing(params.timeoutMs, params.canId ?? undefined);
+      case "parseNrfPairing":
+        return JSON.parse(parse_nrf_pairing_json(params.reply));
+      case "encodeFileMutation":
+        return encode_file_mutation_payload(params.kind, params.path, params.offset ?? 0, params.total ?? 0, params.data ?? new Uint8Array(), params.canId ?? undefined);
+      case "verifyFileMutation":
+        verify_file_mutation_reply(params.kind, params.path, params.offset ?? 0, params.total ?? 0, params.data ?? new Uint8Array(), params.reply);
+        return;
+      case "encodeLispRunning":
+        return encode_lisp_running_payload(params.running, params.canId ?? undefined);
+      case "encodeCodeErase":
+        return encode_code_erase_payload(params.target, params.canId ?? undefined);
+      case "parseCodeBoolAck":
+        return parse_code_bool_ack(params.expectedCmd, params.reply);
+      case "startCodeUpload": {
+        const session = params.target === "lisp" ? CodeUploadSession.lisp(params.source)
+          : params.target === "lisp_raw" ? CodeUploadSession.lisp_raw(params.bytes)
+          : CodeUploadSession.qml(params.source, Boolean(params.fullscreen));
+        const id = nextUploadSession++;
+        uploadSessions.set(id, session);
+        return id;
+      }
+      case "nextCodeUpload":
+        return uploadSessions.get(params.id)?.next_request(params.canId ?? undefined) ?? null;
+      case "acceptCodeUpload":
+        return uploadSessions.get(params.id).accept(params.reply);
+      case "closeCodeUpload":
+        uploadSessions.get(params.id)?.free();
+        uploadSessions.delete(params.id);
+        return;
+      case "startFirmwareFlash": {
+        const session = new FirmwareFlashSession(params.input, params.format, params.canId ?? undefined);
+        const id = nextFlashSession++;
+        flashSessions.set(id, session);
+        return { id, stagedBytes: session.staged_bytes() };
+      }
+      case "nextFirmwareFlash": {
+        const session = flashSessions.get(params.id);
+        if (!session) throw new Error("Firmware flash session closed");
+        const request = session.next_request() ?? null;
+        return { request, state: JSON.parse(session.state_json()), acknowledgedBytes: session.acknowledged_bytes() };
+      }
+      case "ackFirmwareFlash": {
+        const session = flashSessions.get(params.id);
+        if (!session) throw new Error("Firmware flash session closed");
+        session.acknowledge(params.reply);
+        return { state: JSON.parse(session.state_json()), acknowledgedBytes: session.acknowledged_bytes() };
+      }
+      case "closeFirmwareFlash":
+        flashSessions.get(params.id)?.free();
+        flashSessions.delete(params.id);
+        return;
+      case "buildPackage":
+        return build_package_bytes(params.name, params.descriptionMd, params.lispSource, params.qmlSource, Boolean(params.fullscreen));
+      case "modelMotor":
+        return JSON.parse(model_motor_json(JSON.stringify(params.spec), params.steps ?? 40));
+      case "encodeCanForwardFrame":
+        return encode_can_fwd_frame_payload(params.id, Boolean(params.extended), new Uint8Array(params.data), params.canId ?? undefined);
       case "simulatorRead": {
         const peer = simulator ??= new Simulator();
         const canId = params.canId ?? undefined;
@@ -169,6 +303,44 @@ export function createWorkspaceRuntime() {
         simulator ??= new Simulator();
         simulator.set_throttle(params.canId ?? undefined, params.percent ?? undefined);
         return;
+      case "simulatorControl":
+        simulator ??= new Simulator();
+        simulator.send_control(JSON.stringify(params.command), params.canId ?? undefined);
+        return;
+      case "simulatorCalibrateImu":
+        simulator ??= new Simulator();
+        return JSON.parse(simulator.calibrate_imu(params.yawDeg, params.canId ?? undefined));
+      case "simulatorSampledData":
+        simulator ??= new Simulator();
+        return JSON.parse(simulator.capture_samples(params.mode, params.count, params.decimation, params.canId ?? undefined));
+      case "simulatorUploadLisp":
+        simulator ??= new Simulator();
+        simulator.upload_lisp(params.source, params.canId ?? undefined);
+        return;
+      case "simulatorEraseLisp":
+        simulator ??= new Simulator();
+        simulator.erase_lisp(params.canId ?? undefined);
+        return;
+      case "simulatorLispRunning":
+        simulator ??= new Simulator();
+        return simulator.set_lisp_running(params.running, params.canId ?? undefined);
+      case "simulatorCanFrames":
+        simulator ??= new Simulator();
+        return JSON.parse(simulator.can_status_frames());
+      case "terminalPrint":
+        return terminal_print_text(params.payload);
+      case "lispStats":
+        return JSON.parse(lisp_stats_json(params.payload));
+      case "lispPrint":
+        return lisp_print_text(params.payload);
+      case "computeFft":
+        return JSON.parse(compute_fft_json(new Float64Array(params.samples), params.sampleRateHz));
+      case "filterSignal":
+        return JSON.parse(filter_signal_json(new Float64Array(params.samples), params.cutoff, params.taps, params.hamming));
+      case "parseDbc":
+        return JSON.parse(parse_dbc_json(params.input));
+      case "decodeCanFrame":
+        return JSON.parse(decode_can_frame_json(params.id, params.extended, new Uint8Array(params.data), params.dbcText ?? undefined));
       case "startWire": {
         const exchange = new WireExchange(JSON.stringify(params.command));
         try {
@@ -321,9 +493,12 @@ export function createWorkspaceRuntime() {
     if (closed) return;
     closed = true;
     void queue.then(() => {
-      for (const resource of [workspace, simulator, logFile, packageFile, ...customReceivers.values(), ...exchanges.values(), ...legacyArchives.values()]) resource?.free();
+      for (const resource of [workspace, simulator, logFile, packageFile, ...customReceivers.values(), ...exchanges.values(), ...rawExchanges.values(), ...uploadSessions.values(), ...flashSessions.values(), ...legacyArchives.values()]) resource?.free();
       for (const { task } of fileOperations.values()) task.free();
       exchanges.clear();
+      rawExchanges.clear();
+      uploadSessions.clear();
+      flashSessions.clear();
       customReceivers.clear();
       fileOperations.clear();
       legacyArchives.clear();

@@ -442,3 +442,62 @@ fn firmware_query_works_over_udp_loopback() {
     assert_eq!(identity["minor"], 55);
     assert_eq!(identity["uuid"], serde_json::Value::Null);
 }
+
+#[test]
+fn runs_terminal_lisp_and_dbc_cli_commands() {
+    let mut simulator = Simulator(
+        Command::new(CLI)
+            .args(["simulate", "0"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut ready = String::new();
+    BufReader::new(simulator.0.stdout.take().unwrap())
+        .read_line(&mut ready)
+        .unwrap();
+    let address = ready.split_whitespace().last().unwrap();
+
+    let term = Command::new(CLI)
+        .args(["terminal", address, "hw_status"])
+        .output()
+        .unwrap();
+    assert!(
+        term.status.success(),
+        "{}",
+        String::from_utf8_lossy(&term.stderr)
+    );
+    assert!(String::from_utf8(term.stdout)
+        .unwrap()
+        .contains("SIM-LOCAL"));
+
+    let stats = run_json(&["lisp-stats", address]);
+    assert!(stats["cpu_use_percent"].as_f64().unwrap() > 0.0);
+
+    let repl = Command::new(CLI)
+        .args(["lisp-repl", address, "(+ 10 32)"])
+        .output()
+        .unwrap();
+    assert!(
+        repl.status.success(),
+        "{}",
+        String::from_utf8_lossy(&repl.stderr)
+    );
+    assert_eq!(String::from_utf8(repl.stdout).unwrap().trim(), "> 42");
+
+    let scratch = Scratch::new();
+    let dbc_path = scratch.file("sample.dbc");
+    std::fs::write(
+        &dbc_path,
+        "BO_ 256 PACK: 4 BMS\n SG_ Volts : 0|16@1+ (0.01,0) [0|100] \"V\" Vector__XXX\n",
+    )
+    .unwrap();
+    let decoded = run_json(&[
+        "dbc-decode",
+        dbc_path.to_str().unwrap(),
+        "0x100",
+        "50140000",
+    ]);
+    assert_eq!(decoded["name"], "PACK");
+    assert!((decoded["signals"][0]["value"].as_f64().unwrap() - 52.0).abs() < 1e-6);
+}

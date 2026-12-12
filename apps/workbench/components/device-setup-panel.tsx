@@ -1,12 +1,14 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Cable, Check, ClipboardCheck, Radio } from "lucide-react";
+import { ArrowLeft, ArrowRight, Cable, Check, ClipboardCheck, Radio, ShieldAlert } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 
-import { ControlHelp, DescribedButton } from "@/components/control-help";
+import { ControlHelp } from "@/components/control-help";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import { formattedValue, type MotorMeasurements, type MotorSetupTarget, type NewMotorSetup, type OpenWorkspace } from "@/lib/workspace";
+import { formattedValue, type EncoderDetectionResult, type HallDetectionResult, type MotorMeasurements, type MotorSetupTarget, type NewMotorSetup, type OpenWorkspace } from "@/lib/workspace";
 
 const steps = ["Connection", "Vehicle", "Measurements", "Review"] as const;
 type Geometry = MotorSetupTarget["geometry"];
@@ -28,13 +30,16 @@ function NumberEntry({ name, label, description, initial, min = 0.000001, step =
   </div>;
 }
 
-export function DeviceSetupPanel({ source, ready, onConnect, onClose, readTarget, detect, preview, openReview }: {
+export function DeviceSetupPanel({ connected, source, ready, onConnect, onClose, readTarget, detect, detectHall, detectEncoder, preview, openReview }: {
+  connected: boolean;
   source: string;
   ready: boolean;
   onConnect: () => void;
   onClose: () => void;
   readTarget: () => Promise<MotorSetupTarget>;
-  detect: () => Promise<MotorMeasurements>;
+  detect: (options: { currentA: number; erpmPerSec: number; duty: number }) => Promise<MotorMeasurements>;
+  detectHall?: (currentA: number) => Promise<HallDetectionResult>;
+  detectEncoder?: (currentA: number) => Promise<EncoderDetectionResult>;
   preview: (input: NewMotorSetup) => Promise<OpenWorkspace>;
   openReview: (input: NewMotorSetup) => Promise<void>;
 }) {
@@ -42,7 +47,11 @@ export function DeviceSetupPanel({ source, ready, onConnect, onClose, readTarget
   const [target, setTarget] = useState<MotorSetupTarget | null>(null);
   const [geometry, setGeometry] = useState<Geometry | null>(null);
   const [measurements, setMeasurements] = useState<MotorMeasurements | null>(null);
-  const [mode, setMode] = useState<"simulated" | "measured">("measured");
+  const [mode, setMode] = useState<"detect" | "measured">("detect");
+  const [spinConfirmed, setSpinConfirmed] = useState(false);
+  const [detectCurrent, setDetectCurrent] = useState("10");
+  const [hallResult, setHallResult] = useState<HallDetectionResult | null>(null);
+  const [encoderResult, setEncoderResult] = useState<EncoderDetectionResult | null>(null);
   const [review, setReview] = useState<{ input: NewMotorSetup; result: OpenWorkspace } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -93,7 +102,7 @@ export function DeviceSetupPanel({ source, ready, onConnect, onClose, readTarget
     }));
   }
 
-  return <Modal title="New Device Setup" description="Read the controller, describe the vehicle, and review a field-oriented motor configuration."
+  return <Modal title="New Device Setup" description="Read the connected controller, configure vehicle geometry, detect FOC motor parameters, and review before writing."
     closeLabel="Close device setup" onClose={onClose} busy={pending}>
     <ol aria-label="Setup progress" className="studio-setup-steps">
       {steps.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined}>
@@ -105,81 +114,128 @@ export function DeviceSetupPanel({ source, ready, onConnect, onClose, readTarget
     </ol>
     <div className="studio-setup-content">
       <div className="space-y-1">
-        <h3 ref={heading} tabIndex={-1} className="text-[clamp(1.65rem,3vw,2.4rem)] leading-tight font-semibold tracking-[-0.05em] focus:outline-none">{steps[step]}</h3>
+        <h3 ref={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight focus:outline-none">{steps[step]}</h3>
         {target && step > 0 ? <p className="text-sm text-muted-foreground">{target.label} · firmware {target.version}</p> : null}
       </div>
-      {error ? <p role="alert" className="rounded-lg border border-border p-3 text-sm text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="rounded-lg border border-border bg-background p-3 text-sm text-destructive">{error}</p> : null}
       {step === 0 ? <div className="space-y-4">
         <div className="studio-option-note">
-          <p className="font-semibold">{source}</p>
-          <p className="studio-prose">Read this controller’s identity and current motor settings so the wizard can check its firmware and use its settings as the starting point.</p>
+          <p className="font-semibold">{connected ? source : "No controller connected"}</p>
+          <p className="studio-prose">
+            {connected
+              ? "Read this controller’s firmware identity and current motor settings to begin guided FOC setup."
+              : "Connect a VESC controller first via USB, Bluetooth, or TCP/UDP."}
+          </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <DescribedButton disabled={pending || !ready} description="Read the current motor configuration and start the vehicle step."
-            onClick={() => void perform(async () => {
-              const next = await readTarget();
-              setTarget(next);
-              setGeometry(next.geometry);
-              setMode(next.simulated ? "simulated" : "measured");
-              setMeasurements(null);
-              advance(1);
-            })}><ArrowRight aria-hidden="true" />{pending ? "Reading controller…" : "Read motor settings"}</DescribedButton>
-          <DescribedButton variant="outline" disabled={pending || !ready} description="Choose a controller connection or the simulator."
-            onClick={onConnect}><Cable aria-hidden="true" />Choose connection</DescribedButton>
+          {connected ? (
+            <Button type="button" disabled={pending || !ready}
+              onClick={() => void perform(async () => {
+                const next = await readTarget();
+                setTarget(next);
+                setGeometry(next.geometry);
+                setMeasurements(null);
+                advance(1);
+              })}><ArrowRight aria-hidden="true" />{pending ? "Reading controller…" : "Read motor settings"}</Button>
+          ) : null}
+          <Button type="button" variant={connected ? "outline" : "default"} disabled={pending || !ready} onClick={onConnect}>
+            <Cable aria-hidden="true" />{connected ? "Change connection" : "Connect controller"}
+          </Button>
         </div>
       </div> : null}
+
       {step === 1 && geometry ? <form className="space-y-4" onSubmit={readVehicle}>
-        <p className="text-sm text-muted-foreground">Check the starting values against the motor, wheel, drivetrain and battery on your vehicle.</p>
+        <p className="text-sm text-muted-foreground">Verify the vehicle geometry and battery pack series count.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <NumberEntry name="poles" label="Motor poles" initial={geometry.motor_poles} min={2} step={2}
-            description="Total magnetic poles, twice the number of pole pairs." />
+            description="Total magnetic poles (twice the number of pole pairs)." />
           <NumberEntry name="wheel" label="Rolling wheel diameter (mm)" initial={geometry.wheel_diameter_mm} min={0.001}
-            description="Use the driven tire’s rolling diameter. This affects the displayed road speed and distance." />
+            description="Outside rolling diameter of the driven wheel." />
           <NumberEntry name="ratio" label="Motor revolutions per wheel revolution" initial={geometry.gear_ratio}
-            description="Use 1 for direct drive. For a single-stage drive, divide wheel sprocket teeth by motor sprocket teeth." />
+            description="Use 1 for direct drive, or wheel teeth divided by motor teeth." />
           <NumberEntry name="cells" label="Battery cells in series" initial={geometry.battery_cells} min={1} step={1}
-            description="Enter the series count, such as 12 for a 12S4P pack. The wizard uses this for battery reporting. Review cutoff voltages separately." />
+            description="Series cell count (e.g. 12 for 12S)." />
         </div>
-        <DescribedButton type="submit" description="Keep these values and choose how to provide the FOC motor model.">
-          <ArrowRight aria-hidden="true" />Continue to measurements
-        </DescribedButton>
+        <Button type="submit"><ArrowRight aria-hidden="true" />Continue to measurements</Button>
       </form> : null}
-      {step === 2 && target ? <>
-        <div className="flex flex-wrap gap-3">
-          {target.simulated ? <DescribedButton variant={mode === "simulated" ? "default" : "outline"} aria-pressed={mode === "simulated"}
-            disabled={pending} description="Use the virtual motor’s resistance, inductance and flux measurements." onClick={() => setMode("simulated")}>
-            <Radio aria-hidden="true" />Virtual detection
-          </DescribedButton> : null}
-          <DescribedButton variant={mode === "measured" ? "default" : "outline"} aria-pressed={mode === "measured"}
-            disabled={pending} description="Use measured values from a compatible FOC setup or measurement tool." onClick={() => setMode("measured")}>
-            Enter measured values
-          </DescribedButton>
+
+      {step === 2 && target ? <div className="space-y-4">
+        <div className="studio-tabs" role="tablist" aria-label="Detection method">
+          <button type="button" role="tab" className="studio-tab" aria-selected={mode === "detect"} disabled={pending} onClick={() => setMode("detect")}>
+            Automatic FOC detection
+          </button>
+          <button type="button" role="tab" className="studio-tab" aria-selected={mode === "measured"} disabled={pending} onClick={() => setMode("measured")}>
+            Enter known values
+          </button>
         </div>
-        {target.simulated ? null : <p className="studio-prose">Automatic detection on physical motors requires hardware qualification. Use known FOC values to prepare a draft on this controller.</p>}
-        {mode === "simulated" ? <DescribedButton disabled={pending} description="Get the measurements for the selected virtual motor and preview the settings without writing them."
-          onClick={() => void perform(async () => previewMeasurements(await detect()))}>
-          <Radio aria-hidden="true" />{pending ? "Reading virtual motor…" : "Run virtual detection"}
-        </DescribedButton> : <form className="space-y-4" onSubmit={enterMeasurements}>
+
+        {mode === "detect" ? <div className="space-y-4 rounded-lg border border-border bg-background p-4">
+          <div className="flex items-start gap-2.5 text-sm">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
+            <p className="text-muted-foreground">
+              FOC detection runs <code className="text-foreground">COMM_DETECT_MOTOR_R_L</code> followed by open-loop flux linkage measurement (<code className="text-foreground">COMM_DETECT_MOTOR_FLUX_LINKAGE_OPENLOOP</code>). The motor will beep and spin briefly.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 items-end">
+            <div className="space-y-1.5">
+              <label htmlFor="detect-current" className="text-sm font-medium">Detection current (A)</label>
+              <Input id="detect-current" type="number" min={1} max={100} step="any" value={detectCurrent}
+                onChange={event => setDetectCurrent(event.currentTarget.value)} aria-describedby="detect-current-help" />
+              <ControlHelp id="detect-current-help">Use 5–15 A for typical hub/outrunner motors.</ControlHelp>
+            </div>
+            <label className="flex items-center gap-2.5 pb-2 text-sm font-medium">
+              <Checkbox checked={spinConfirmed} onChange={event => setSpinConfirmed(event.currentTarget.checked)} />
+              Wheel / motor is clear to spin safely
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={pending || !spinConfirmed}
+              onClick={() => void perform(async () => {
+                const currentA = Number(detectCurrent) || 10;
+                const measured = await detect({ currentA, erpmPerSec: 1500, duty: 0.3 });
+                await previewMeasurements(measured);
+              })}>
+              <Radio aria-hidden="true" />{pending ? "Detecting motor…" : "Run FOC R/L & flux detection"}
+            </Button>
+            {detectHall ? (
+              <Button type="button" variant="outline" disabled={pending || !spinConfirmed}
+                onClick={() => void perform(async () => setHallResult(await detectHall(Number(detectCurrent) || 10)))}>
+                Detect Hall sensors
+              </Button>
+            ) : null}
+            {detectEncoder ? (
+              <Button type="button" variant="outline" disabled={pending || !spinConfirmed}
+                onClick={() => void perform(async () => setEncoderResult(await detectEncoder(Number(detectCurrent) || 10)))}>
+                Detect encoder
+              </Button>
+            ) : null}
+          </div>
+          {hallResult ? <p role="status" className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-mono">
+            Hall table ({hallResult.ok ? "OK" : "Failed"}): [{hallResult.table.join(", ")}]
+          </p> : null}
+          {encoderResult ? <p role="status" className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-mono">
+            Encoder: offset {encoderResult.offset.toFixed(2)}° · ratio {encoderResult.ratio.toFixed(2)} · {encoderResult.inverted ? "inverted" : "normal"}
+          </p> : null}
+        </div> : <form className="space-y-4" onSubmit={enterMeasurements}>
           <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-3">
             <NumberEntry name="resistance" label="Motor resistance (mΩ)" initial={measurements?.resistance_mohm}
-              description="Use the resistance reported by a VESC-compatible FOC measurement. A meter across two terminals reports a different value." />
+              description="Phase resistance from VESC FOC measurement." />
             <NumberEntry name="inductance" label="Motor inductance (µH)" initial={measurements?.inductance_uh}
-              description="Use the motor-model inductance reported by the measurement tool, in microhenries." />
+              description="Phase inductance in microhenries." />
             <NumberEntry name="flux" label="Flux linkage (mWb)" initial={measurements?.flux_linkage_mwb}
-              description="Use the measured motor flux linkage, in milliwebers." />
+              description="Permanent magnet flux linkage in milliwebers." />
           </fieldset>
-          <DescribedButton type="submit" disabled={pending} description="Check the inputs against the selected firmware and preview the resulting edit.">
-            <ArrowRight aria-hidden="true" />Preview motor setup
-          </DescribedButton>
+          <Button type="submit" disabled={pending}><ArrowRight aria-hidden="true" />Preview motor setup</Button>
         </form>}
-      </> : null}
-      {step === 3 && review ? <>
-        <p className="studio-prose">These are the settings at the selected firmware’s wire precision. Check the FOC sensor mode, battery cutoffs and current limits in Configuration separately.</p>
+      </div> : null}
+
+      {step === 3 && review ? <div className="space-y-4">
+        <p className="studio-prose">Reviewed settings quantized to firmware {target?.version} wire precision. Open Configuration Review to verify and write to the controller with automatic backup and readback verification.</p>
         {review.result.changes.length ? <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {review.result.changes.map(({ key, before, after }) => {
             const parameter = review.result.schema.parameters.find(parameter => parameter.key === key);
-            return <div key={key} className="min-w-0 space-y-1 rounded-lg border border-border p-3">
-              <dt className="text-sm text-muted-foreground">{parameter?.label ?? key}</dt>
+            return <div key={key} className="min-w-0 space-y-1 rounded-lg border border-border bg-background p-3">
+              <dt className="text-xs text-muted-foreground">{parameter?.label ?? key}</dt>
               <dd className="flex flex-wrap items-center gap-2 text-sm tabular-nums">
                 <span className="text-muted-foreground">{formattedValue(parameter, before)}</span>
                 <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
@@ -187,15 +243,16 @@ export function DeviceSetupPanel({ source, ready, onConnect, onClose, readTarget
               </dd>
             </div>;
           })}
-        </dl> : <p className="text-sm text-muted-foreground">The starting configuration already matches these values.</p>}
-        <DescribedButton disabled={pending} description="Move these values into a configuration draft. The review includes export, backup and simulator write controls."
-          onClick={() => void perform(() => openReview(review.input))}>
+        </dl> : <p className="text-sm text-muted-foreground">The controller configuration already matches these values.</p>}
+        <Button type="button" disabled={pending} onClick={() => void perform(() => openReview(review.input))}>
           <ClipboardCheck aria-hidden="true" />Open configuration review
-        </DescribedButton>
-      </> : null}
+        </Button>
+      </div> : null}
+
       {step > 0 ? <div className="border-t border-border pt-3">
-        <DescribedButton variant="ghost" description={"Return to " + steps[step - 1].toLowerCase() + "."}
-          disabled={pending} onClick={() => advance(step - 1)}><ArrowLeft aria-hidden="true" />Back</DescribedButton>
+        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => advance(step - 1)}>
+          <ArrowLeft aria-hidden="true" />Back
+        </Button>
       </div> : null}
     </div>
   </Modal>;

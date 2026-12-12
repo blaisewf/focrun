@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Controller Studio",
   "short_name": "Controller Studio",
-  "description": "Local motor controller configuration and simulation.",
+  "description": "Local-first VESC motor controller workbench for configuration, telemetry, detection, flashing, and scripting.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

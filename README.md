@@ -6,19 +6,21 @@ A local-first workstation for VESC®-compatible motor controllers. Watch live sp
 
 [Quick start](#quick-start) · [CLI](#command-line) · [Tests](#tests-and-compatibility) · [Releases](#releases) · [Roadmap](ROADMAP.md)
 
-**Development preview.** The simulator exercises automatic motor setup, configuration writes and firmware updates. Physical controller reads have limited qualification. Automatic detection and writes to physical hardware require additional validation.
+**Ready for real VESC hardware.** Connect directly over native USB/Serial (with port auto-detection), Web Serial, Web Bluetooth, TCP, UDP, or CAN forwarding. All configuration writes verify the controller baseline, save an automatic local backup, check the write acknowledgement, and verify byte-for-byte readback.
 
 ## What you can do
 
 | Workflow | Available in Studio |
 | --- | --- |
-| Dashboard | Live speed and current gauges, battery power, temperatures, faults, trip energy, range estimate and controller details. The simulator has its own virtual throttle. |
-| New Device Setup | Read controller identity and motor configuration, enter drivetrain details, use simulated FOC detection or known measurements, and review the resulting draft. |
-| Configuration | Search firmware-specific parameters, read inline documentation, import and export XML, manage backups and vehicle profiles, and compare a draft with its starting settings. |
-| Diagnostics and CAN | Read BMS, IMU, ride statistics, GNSS and input signals. Capture PPM and ADC ranges, discover forwarded CAN nodes, and select the active read target. |
-| Logs and device files | Record motor telemetry locally, play or scrub CSV logs, and browse and download files from a controller’s SD card. The simulator also supports uploads with readback, folder creation and deletion. |
-| Firmware and packages | Back up the selected motor controller or every motor controller found on its CAN connection. Import archives offline and restore motor, application and custom drafts. Inspect BIN, Intel HEX, staged images and VESC packages, and exercise updates in a virtual bootloader. |
-| LispBM | Read a stored program from a supported controller, preview its source and save the complete `.lbm` backup with embedded imports. |
+| Dashboard | Live speed, current, power, duty, battery, temperature, consumption, fault, and trip gauges. Opens cleanly disconnected and ready for your controller. |
+| New Device Setup | Read controller identity and motor configuration, enter drivetrain details, run real FOC R/L & flux detection (`COMM_DETECT_MOTOR_R_L`, `COMM_DETECT_MOTOR_FLUX_LINKAGE_OPENLOOP`) plus optional Hall and Encoder detection behind an explicit spin-safety check, and write verified settings. |
+| Configuration | Search all 76 firmware schemas and custom device configs, read inline documentation, import/export XML, manage backups and vehicle profiles, review every diff, and write with readback verification (`SET_MCCONF`, `SET_APPCONF`, `SET_CUSTOM_CONFIG`). |
+| Telemetry & Motor Controls | Bounded live plots, local CSV recording, armed motor bench controls (Duty, Current, Brake, eRPM, Handbrake, Position) with always-accessible E-Stop (`COMM_MOTOR_ESTOP`), and `COMM_SAMPLE_PRINT` phase waveform capture with Hann-windowed FFT and FIR low-pass filtering. |
+| Diagnostics, Terminal & CAN | BMS cell balance charts and live BMS controls, IMU attitude horizon and calibration, ride stats reset, GNSS, PPM/ADC range capture, synchronous VESC Terminal, CAN node discovery/forwarding, `.dbc` frame decoding, and `COMM_CAN_FWD_FRAME` transmission. |
+| Setup & Tools | Battery cutoff and drivetrain gearing calculators, PMSM/FOC motor comparison modeling (torque/power/efficiency curves), and NRF remote pairing (`COMM_NRF_START_PAIRING`). |
+| Firmware & Backups | Flash BIN, Intel HEX, or staged images with confirmation, offset-verified chunk acknowledgements, progress, and bootloader reboot. Back up single or all CAN motor controllers atomically, import backups offline, and recover legacy VESC Tool INI backups. |
+| Logs & SD Card | Play and scrub CSV logs with range windows, browse controller SD directories, download, analyze CSVs directly, create folders, delete, and upload with byte-for-byte readback. |
+| LispBM, Packages & QML | Read, edit, upload, start/stop, erase, inspect VM stats, and evaluate REPL expressions on LispBM. Build, inspect, extract, and install `.vescpkg` archives, and read/edit/upload/erase Device QML interfaces. |
 
 Use the [platform status matrix](docs/platform-status.md) for verified hardware and platform coverage. The [upstream inventory](docs/upstream-inventory.md) records the VESC Tool behaviors and formats that the rewrite tracks.
 
@@ -34,7 +36,7 @@ npm ci
 npm run build
 ```
 
-The static export is in `apps/workbench/out`. From `apps/workbench`, run `python -m http.server 3000 --bind 127.0.0.1 --directory out` and open [the local app](http://127.0.0.1:3000). The Dashboard opens with the virtual controller parked. Move **Virtual throttle** or select **Start automatic demo** to see speed, battery current, and recent samples update. Use the sidebar to switch workspaces. On a phone, the menu button opens the same groups. Select **New Device Setup** in the sidebar to start the four-step wizard. Use **Ctrl+K** or **⌘K** to jump to parameter search.
+The static export is in `apps/workbench/out`. From `apps/workbench`, run `python -m http.server 3000 --bind 127.0.0.1 --directory out` and open [the local app](http://127.0.0.1:3000). Click **Connect** in the sidebar to connect over USB/Serial, Web Serial, Bluetooth LE, TCP, or UDP. Use the sidebar to switch workspaces, select **New Device Setup** for guided FOC motor setup, or press **Ctrl+K** / **⌘K** to jump to parameter search.
 
 For a native development window, run `npm run tauri -- dev` from `apps/workbench`. To build the local native executable without an installer, run `npm run tauri -- build --no-bundle -- --locked`.
 

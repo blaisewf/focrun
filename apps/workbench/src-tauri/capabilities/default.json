@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-window",
-  "description": "Allow the local workbench webview to read host features and run read-only controller queries.",
+  "description": "Allow the local workbench webview to read host features and communicate with connected controllers.",
   "windows": ["main"],
-  "permissions": ["allow-controller-platform", "allow-controller-read"]
+  "permissions": ["allow-controller-platform", "allow-controller-read", "allow-controller-exchange", "allow-controller-collect"]
 }

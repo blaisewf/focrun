@@ -16,3 +16,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 controller-core = { path = "../../../crates/controller-core" }
 controller-host = { path = "../../../crates/controller-host" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

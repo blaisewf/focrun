@@ -1,4 +1,4 @@
-import { nativeRead, type ConfigCommand, type WorkspaceWorker } from "@/lib/workspace";
+import { nativeCollect, nativeExchange, nativeRead, type ConfigCommand, type WorkspaceWorker } from "@/lib/workspace";
 
 const UART_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 const UART_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
@@ -36,6 +36,8 @@ export type DeviceLink = {
   canId: number | null;
   simulated: boolean;
   readAt(command: ConfigCommand, canId: number | null): Promise<Uint8Array>;
+  exchangeRaw(payload: Uint8Array, expectedReplyId: number | null, timeoutMs?: number): Promise<Uint8Array | null>;
+  collectFrames(payload: Uint8Array, replyId: number, maxFrames: number, timeoutMs?: number): Promise<Uint8Array[]>;
   close(): Promise<void>;
 };
 
@@ -44,8 +46,16 @@ export function readDevice(link: DeviceLink, command: ConfigCommand) {
 }
 
 export function simulatorLink(worker: WorkspaceWorker, canId: number | null = null): DeviceLink {
-  return { source: "Virtual controller", interval: 100, canId, simulated: true,
-    readAt: (command, node) => worker.call("simulatorRead", { command, canId: node }), close: async () => {} };
+  return {
+    source: "Test bench",
+    interval: 100,
+    canId,
+    simulated: true,
+    readAt: (command, node) => worker.call("simulatorRead", { command, canId: node }),
+    exchangeRaw: (payload, expectedReplyId) => worker.call("simulatorExchangeRaw", { payload, expectedReplyId }),
+    collectFrames: (payload, replyId, maxFrames) => worker.call("simulatorCollectFrames", { payload, replyId, maxFrames }),
+    close: async () => {},
+  };
 }
 
 type DataReceiver = (bytes: Uint8Array) => void;
@@ -67,16 +77,50 @@ export async function openLink(worker: WorkspaceWorker, route: Route): Promise<D
       return simulatorLink(worker, route.forwarded ? 7 : null);
     case "tcp":
     case "udp":
-      return { source: route.type.toUpperCase() + " controller", interval: 350, canId: route.canId, simulated: false,
-        readAt: (command, node) => nativeRead(route.address, command, node, route.type === "udp"), close: async () => {} };
+      return {
+        source: route.type.toUpperCase() + " · " + route.address,
+        interval: 350,
+        canId: route.canId,
+        simulated: false,
+        readAt: (command, node) => nativeRead(route.address, command, node, route.type === "udp"),
+        exchangeRaw: (payload, expectedReplyId, timeoutMs = 4000) =>
+          nativeExchange(route.address, payload, expectedReplyId, timeoutMs, route.type === "udp"),
+        collectFrames: (payload, replyId, maxFrames, timeoutMs = 6000) => {
+          if (route.type === "udp") throw new Error("Multi-frame waveform capture requires TCP, USB/Serial, or Bluetooth");
+          return nativeCollect(route.address, payload, replyId, maxFrames, timeoutMs);
+        },
+        close: async () => {},
+      };
     case "native_serial": {
       const { invoke } = await import("@tauri-apps/api/core");
       const generation = await invoke<number>("serial_open", { path: route.path, baudRate: route.baudRate });
       return {
-        source: "USB / serial", interval: 150, canId: route.canId, simulated: false,
+        source: "USB · " + route.path,
+        interval: 150,
+        canId: route.canId,
+        simulated: false,
         async readAt(command, node) {
           const values = await invoke<number[]>("serial_read", { generation, command, canId: node });
           return new Uint8Array(values);
+        },
+        async exchangeRaw(payload, expectedReplyId, timeoutMs = 4000) {
+          const reply = await invoke<number[] | null>("serial_exchange", {
+            generation,
+            payload: Array.from(payload),
+            expectedReplyId,
+            timeoutMs,
+          });
+          return reply ? new Uint8Array(reply) : null;
+        },
+        async collectFrames(payload, replyId, maxFrames, timeoutMs = 6000) {
+          const frames = await invoke<number[][]>("serial_collect", {
+            generation,
+            payload: Array.from(payload),
+            replyId,
+            maxFrames,
+            timeoutMs,
+          });
+          return frames.map(frame => new Uint8Array(frame));
         },
         close: () => invoke<void>("serial_close", { generation }),
       };
@@ -91,7 +135,13 @@ export async function openLink(worker: WorkspaceWorker, route: Route): Promise<D
 function framedLink(worker: WorkspaceWorker, channel: ByteChannel, source: string, canId: number | null): DeviceLink {
   let closed = false;
   let active = false;
-  let pending: { id: number; finish: (value: Uint8Array) => void; fail: (error: Error) => void } | undefined;
+  let pending: {
+    mode: "read" | "raw" | "collect";
+    id: number;
+    finish: (value: Uint8Array) => void;
+    onChunk?: (frames: Uint8Array[]) => void;
+    fail: (error: Error) => void;
+  } | undefined;
 
   async function close(error = new Error("Device connection closed")) {
     if (closed) return;
@@ -103,9 +153,19 @@ function framedLink(worker: WorkspaceWorker, channel: ByteChannel, source: strin
   channel.listen((bytes) => {
     const exchange = pending;
     if (!exchange) return;
-    void worker.call("feedWire", { id: exchange.id, bytes }).then((reply) => {
-      if (reply && pending === exchange) exchange.finish(reply);
-    }, exchange.fail);
+    if (exchange.mode === "read") {
+      void worker.call("feedWire", { id: exchange.id, bytes }).then((reply) => {
+        if (reply && pending === exchange) exchange.finish(reply);
+      }, exchange.fail);
+    } else if (exchange.mode === "raw") {
+      void worker.call("feedRawWire", { id: exchange.id, bytes }).then((reply) => {
+        if (reply && pending === exchange) exchange.finish(reply);
+      }, exchange.fail);
+    } else {
+      void worker.call("feedRawWireAll", { id: exchange.id, bytes }).then((frames) => {
+        if (frames.length && pending === exchange) exchange.onChunk?.(frames);
+      }, exchange.fail);
+    }
   }, (error) => { void close(error).catch(() => undefined); });
 
   return {
@@ -124,7 +184,7 @@ function framedLink(worker: WorkspaceWorker, channel: ByteChannel, source: strin
         id = start.id;
         if (closed) throw new Error("Device connection closed");
         return await new Promise<Uint8Array>((resolve, reject) => {
-          pending = { id: start.id, finish: resolve, fail: reject };
+          pending = { mode: "read", id: start.id, finish: resolve, fail: reject };
           deadline = setTimeout(() => {
             void close(new Error("Controller reply timed out")).catch(() => undefined);
           }, start.timeoutMs);
@@ -137,6 +197,82 @@ function framedLink(worker: WorkspaceWorker, channel: ByteChannel, source: strin
         pending = undefined;
         active = false;
         if (id !== undefined) void worker.call("endWire", { id }).catch(() => undefined);
+      }
+    },
+    async exchangeRaw(payload, expectedReplyId, timeoutMs = 4000) {
+      if (closed) throw new Error("Reconnect this device before trying again");
+      if (active) throw new Error("A device command is already in progress");
+      active = true;
+      let id: number | undefined;
+      let deadline: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const start = await worker.call("startRawWire", { payload, expectedReplyId });
+        id = start.id;
+        if (closed) throw new Error("Device connection closed");
+        if (expectedReplyId === null) {
+          await channel.write(start.request);
+          return null;
+        }
+        return await new Promise<Uint8Array>((resolve, reject) => {
+          pending = { mode: "raw", id: start.id, finish: resolve, fail: reject };
+          deadline = setTimeout(() => {
+            void close(new Error("Controller reply timed out")).catch(() => undefined);
+          }, timeoutMs);
+          void channel.write(start.request).catch((error: unknown) => {
+            void close(error instanceof Error ? error : new Error(String(error))).catch(() => undefined);
+          });
+        });
+      } finally {
+        clearTimeout(deadline);
+        pending = undefined;
+        active = false;
+        if (id !== undefined) void worker.call("endRawWire", { id }).catch(() => undefined);
+      }
+    },
+    async collectFrames(payload, replyId, maxFrames, timeoutMs = 6000) {
+      if (closed) throw new Error("Reconnect this device before trying again");
+      if (active) throw new Error("A device command is already in progress");
+      active = true;
+      let id: number | undefined;
+      let deadline: ReturnType<typeof setTimeout> | undefined;
+      let idleTimer: ReturnType<typeof setTimeout> | undefined;
+      const collected: Uint8Array[] = [];
+      try {
+        const start = await worker.call("startRawWire", { payload, expectedReplyId: replyId });
+        id = start.id;
+        if (closed) throw new Error("Device connection closed");
+        return await new Promise<Uint8Array[]>((resolve, reject) => {
+          const finishCollect = () => {
+            clearTimeout(deadline);
+            clearTimeout(idleTimer);
+            if (!collected.length) reject(new Error("Controller did not return any frames"));
+            else resolve(collected);
+          };
+          pending = {
+            mode: "collect",
+            id: start.id,
+            finish: () => finishCollect(),
+            onChunk: (frames) => {
+              for (const frame of frames) {
+                if (collected.length < maxFrames) collected.push(frame);
+              }
+              clearTimeout(idleTimer);
+              if (collected.length >= maxFrames) finishCollect();
+              else idleTimer = setTimeout(finishCollect, 350);
+            },
+            fail: reject,
+          };
+          deadline = setTimeout(finishCollect, timeoutMs);
+          void channel.write(start.request).catch((error: unknown) => {
+            reject(error instanceof Error ? error : new Error(String(error)));
+          });
+        });
+      } finally {
+        clearTimeout(deadline);
+        clearTimeout(idleTimer);
+        pending = undefined;
+        active = false;
+        if (id !== undefined) void worker.call("endRawWire", { id }).catch(() => undefined);
       }
     },
     close,

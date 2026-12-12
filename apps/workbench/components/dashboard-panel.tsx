@@ -1,9 +1,9 @@
 "use client";
 
-import { Microchip, Pause, Play, Route, Zap } from "lucide-react";
+import { Cable, ClipboardPlus, Microchip, Pause, Play, Route, Zap } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-import { ControlHelp, DescribedButton } from "@/components/control-help";
+import { Button } from "@/components/ui/button";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { useStudioMessages } from "@/lib/studio-language";
 import type { Preferences } from "@/lib/preferences";
@@ -44,12 +44,12 @@ function InstrumentDial({ name, value, units, min = 0, max, primary, power, chil
     <div className="studio-dial" style={style}>
       <svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" className="studio-dial-face" fill="none">
         <g transform="rotate(135 50 50)">
-          <circle cx="50" cy="50" r="41" pathLength="360" stroke="#3d3d3d" strokeWidth="2.2" strokeDasharray="270 90" />
-          {sweep > 0 ? <circle cx="50" cy="50" r="41" pathLength="360" stroke="#ddd" strokeWidth="2.2"
+          <circle cx="50" cy="50" r="41" pathLength="360" stroke="#333338" strokeWidth="2.2" strokeDasharray="270 90" />
+          {sweep > 0 ? <circle cx="50" cy="50" r="41" pathLength="360" stroke="#e4e4e7" strokeWidth="2.2"
             strokeDasharray={`${sweep} 360`} strokeDashoffset={-Math.min(start, position)} /> : null}
         </g>
         <path d="M16.06 83.94 A48 48 0 1 1 83.94 83.94" pathLength="270"
-          stroke="#929292" strokeWidth="3" strokeDasharray="0.7 8.3" />
+          stroke="#71717a" strokeWidth="2.6" strokeDasharray="0.7 8.3" />
       </svg>
       {available ? <div aria-hidden="true" className="studio-dial-needle" /> : null}
       <div className="studio-dial-value">
@@ -70,7 +70,7 @@ function CurrentHistory({ history }: { history: number[] }) {
   ).join(" ");
   return <figure className="studio-trace rounded-lg border border-border bg-card p-4" aria-label={copy.currentHistory}>
     <figcaption className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-      <span>{copy.currentHistory}</span>
+      <span className="font-medium text-foreground">{copy.currentHistory}</span>
       <span>{history.length ? (history.length === 1 ? copy.oneSample : copy.manySamples)
         .replace("{count}", history.length.toLocaleString()) : copy.waitingForSamples}</span>
     </figcaption>
@@ -118,7 +118,7 @@ function RideDetails({ values, unit, topSpeed, peakPower, consumption }: {
       [copy.signedDistance, reading(convertDistance(values?.distance_m), unit.distance, 2)],
       [copy.odometer, reading(convertDistance(values?.odometer_m), unit.distance, 2)],
       [copy.consumption, reading(consumption, "Wh/" + unit.distance)],
-    ], help: copy.rangeHelp },
+    ] },
     { title: copy.controllerGroup, icon: Microchip, rows: [
       [copy.controllerId, reading(values?.controller_id, "", 0)],
       [copy.controllerCount, reading(values?.controller_count, "", 0)],
@@ -127,33 +127,32 @@ function RideDetails({ values, unit, topSpeed, peakPower, consumption }: {
     ] },
   ];
   return <section aria-label={copy.details} className="studio-ride-details rounded-lg">
-    <h2 className="border-b border-border px-4 py-3 text-base font-semibold">{copy.details}</h2>
+    <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">{copy.details}</h2>
     <div className="studio-ride-groups">
-      {groups.map(({ title, rows, icon: Icon, help }) => <div key={title} className="min-w-0 p-4">
-        <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Icon size={16} aria-hidden="true" />{title}</h3>
+      {groups.map(({ title, rows, icon: Icon }) => <div key={title} className="min-w-0 p-4">
+        <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"><Icon size={14} aria-hidden="true" />{title}</h3>
         <dl className="divide-y divide-border text-sm">
           {rows.map(([label, value]) => <div key={label} className="flex items-baseline justify-between gap-2 py-1.5">
             <dt className="text-muted-foreground">{label}</dt>
             <dd className="text-right font-medium tabular-nums" data-available={value !== "—"}>{value}</dd>
           </div>)}
         </dl>
-        {help ? <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{help}</p> : null}
       </div>)}
     </div>
   </section>;
 }
 
-export function DashboardPanel({ source, interval, read, enabled, legacy, parked, units, onUnitsChange, virtualThrottle, setVirtualThrottle }: {
+export function DashboardPanel({ connected, source, interval, read, enabled, legacy, units, onUnitsChange, onConnect, onSetup }: {
+  connected: boolean;
   source: string;
   interval: number;
   read: () => Promise<DashboardTelemetry>;
   enabled: boolean;
   legacy: boolean;
-  parked: boolean;
   units: Preferences["speedUnits"];
   onUnitsChange: (units: Preferences["speedUnits"]) => void;
-  virtualThrottle: number | null;
-  setVirtualThrottle?: (percent: number | null) => Promise<void>;
+  onConnect: () => void;
+  onSetup: () => void;
 }) {
   const { dashboard: copy, views } = useStudioMessages();
   const [{ values, currentHistory, topSpeed, peakPower }, setSample] = useState<{
@@ -169,7 +168,7 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, parked
   useEffect(() => { existingRead.current = read; }, [read]);
 
   useEffect(() => {
-    if (!live || !enabled) return;
+    if (!connected || !live || !enabled) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function sample() {
@@ -190,7 +189,7 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, parked
           peakPower: power == null ? previous.peakPower : Math.max(previous.peakPower ?? 0, power),
         }));
         setLastReading(Date.now());
-        if (!parked) timer = setTimeout(() => void sample(), Math.max(0, interval - (performance.now() - start)));
+        timer = setTimeout(() => void sample(), Math.max(0, interval - (performance.now() - start)));
       } catch (reason) {
         if (!active) return;
         setError(reason instanceof Error ? reason.message : String(reason));
@@ -199,15 +198,7 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, parked
     }
     void sample();
     return () => { active = false; clearTimeout(timer); };
-  }, [live, enabled, interval, parked]);
-
-  async function changeThrottle(percent: number | null) {
-    try {
-      await setVirtualThrottle?.(percent);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    }
-  }
+  }, [connected, live, enabled, interval]);
 
   const unit = speedUnits[units];
   const speed = values?.speed_m_s == null ? null : values.speed_m_s * unit.factor;
@@ -222,18 +213,45 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, parked
   const consumption = energy != null && recovered != null && distance != null && distance > 0
     ? (energy - recovered) / distance : null;
   const range = reserve != null && reserve >= 0 && consumption != null && consumption > 0 ? reserve / consumption : null;
-  const state = !enabled ? copy.waitingForController : !live ? copy.paused : !values ? copy.waitingForReadings : parked ? copy.parked : copy.live;
+  const state = !connected ? copy.waitingForController : !live ? copy.paused : !values ? copy.waitingForReadings : copy.live;
 
   return <section aria-labelledby="dashboard-title" className="studio-dashboard">
-    <header className="studio-dashboard-heading">
-      <h1 id="dashboard-title" className="studio-page-heading">{views.dashboard.title}</h1>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{copy.description}</p>
+    <header className="studio-workspace-heading">
+      <div className="min-w-0 flex-1 space-y-1">
+        <h1 id="dashboard-title" className="studio-page-heading">{views.dashboard.title}</h1>
+        <p className="text-sm text-muted-foreground">{copy.description}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <SegmentedChoice label={copy.speedUnits} value={units} onChange={onUnitsChange}
+          options={[{ value: "metric", label: speedUnits.metric.symbol }, { value: "imperial", label: speedUnits.imperial.symbol }]} />
+        {connected ? (
+          <Button type="button" variant="outline" size="sm" disabled={!enabled}
+            onClick={() => { setError(""); setLive(!live); }}>
+            {live ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+            {live ? copy.pause : copy.resume}
+          </Button>
+        ) : (
+          <Button type="button" size="sm" onClick={onConnect}>
+            <Cable aria-hidden="true" />{copy.connectController}
+          </Button>
+        )}
+      </div>
     </header>
+
     <div className="studio-instrument-panel">
-      <div className="studio-instrument-toolbar">
-        <p role="status" className="studio-sampling-state" data-live={live && enabled && !parked && Boolean(values)}>{state}</p>
-        <p className="mt-1 wrap-anywhere text-xs leading-relaxed text-muted-foreground">{source}</p>
-        {!live && lastReading ? <p className="mt-1 text-xs text-muted-foreground">{copy.lastReading.replace("{time}", new Date(lastReading).toLocaleTimeString())}</p> : null}
+      <div className="studio-instrument-toolbar flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p role="status" className="studio-sampling-state" data-live={connected && live && enabled && Boolean(values)}>{state}</p>
+          <p className="mt-0.5 wrap-anywhere text-xs text-muted-foreground">{connected ? source : copy.disconnectedHint}</p>
+        </div>
+        {!connected ? (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" onClick={onConnect}><Cable aria-hidden="true" />{copy.connectController}</Button>
+            <Button type="button" size="sm" variant="outline" onClick={onSetup}><ClipboardPlus aria-hidden="true" />{views["device-setup"].title}</Button>
+          </div>
+        ) : !live && lastReading ? (
+          <p className="text-xs text-muted-foreground">{copy.lastReading.replace("{time}", new Date(lastReading).toLocaleTimeString())}</p>
+        ) : null}
       </div>
       {error ? <p role="alert" className="border-b border-border p-3 text-sm text-destructive">{error}</p> : null}
       <div className="studio-cluster">
@@ -267,41 +285,12 @@ export function DashboardPanel({ source, interval, read, enabled, legacy, parked
           <div><dt>{copy.tripDistance}</dt><dd>{distance == null ? "—" : display(distance) + " " + unit.distance}</dd></div>
           <div><dt>{copy.uptime}</dt><dd>{formatUptime(values?.uptime_ms)}</dd></div>
         </dl>
-        <p className={values?.fault_code ? "text-sm text-destructive" : "text-xs text-muted-foreground"}>
+        <p className={values?.fault_code ? "text-sm font-medium text-destructive" : "text-xs text-muted-foreground"}>
           {values?.fault_code == null ? copy.faultUnavailable : values.fault_code ? copy.faultCode.replace("{code}", String(values.fault_code)) : copy.noFault}
         </p>
       </div>
-      <div className="studio-instrument-footer">
-        <div className="studio-instrument-controls">
-          <div className="space-y-1.5">
-            <SegmentedChoice label={copy.speedUnits} value={units} onChange={onUnitsChange} helpId="dashboard-units-help"
-              options={[{ value: "metric", label: speedUnits.metric.symbol }, { value: "imperial", label: speedUnits.imperial.symbol }]} />
-            <ControlHelp id="dashboard-units-help">{copy.speedUnitsHelp}</ControlHelp>
-          </div>
-          <DescribedButton variant="outline" className="rounded-lg" disabled={!enabled}
-            description={parked ? copy.resetThrottleHelp : live ? copy.pauseHelp : copy.resumeHelp}
-            onClick={() => {
-              setError("");
-              if (parked) { setLive(true); void changeThrottle(null); }
-              else setLive(!live);
-            }}>
-            {live && !parked ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}{parked ? copy.startDemo : live ? copy.pause : copy.resume}
-          </DescribedButton>
-        </div>
-      </div>
     </div>
     <CurrentHistory history={currentHistory} />
-    {setVirtualThrottle ? <div className="rounded-lg border border-border bg-background p-4">
-      <label className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium" htmlFor="virtual-throttle">
-        {copy.virtualThrottle} <span className="tabular-nums text-muted-foreground">{virtualThrottle == null ? copy.automaticDemo : virtualThrottle + "%"}</span>
-      </label>
-      <input id="virtual-throttle" type="range" min={0} max={100} step={1} value={virtualThrottle ?? 0}
-        aria-describedby="virtual-throttle-help" className="studio-throttle"
-        onChange={event => { void changeThrottle(Number(event.currentTarget.value)); }} />
-      <ControlHelp id="virtual-throttle-help">{copy.virtualThrottleHelp}</ControlHelp>
-      {!parked && virtualThrottle !== null ? <DescribedButton className="mt-3" variant="outline" description={copy.resetThrottleHelp}
-        onClick={() => void changeThrottle(null)}>{copy.resetThrottle}</DescribedButton> : null}
-    </div> : null}
     <RideDetails values={values} unit={unit} peakPower={peakPower} topSpeed={topSpeed} consumption={consumption} />
   </section>;
 }

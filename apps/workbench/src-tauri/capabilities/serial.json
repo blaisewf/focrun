@@ -1,7 +1,7 @@
 {
   "identifier": "desktop-serial",
-  "description": "Enumerate and read a selected serial device in the local webview.",
+  "description": "Enumerate and communicate with a selected serial device in the local webview.",
   "platforms": ["linux", "macOS", "windows"],
   "windows": ["main"],
-  "permissions": ["allow-serial-ports", "allow-serial-open", "allow-serial-read", "allow-serial-close"]
+  "permissions": ["allow-serial-ports", "allow-serial-open", "allow-serial-read", "allow-serial-exchange", "allow-serial-collect", "allow-serial-close"]
 }

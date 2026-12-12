@@ -56,14 +56,17 @@ async function testWebsite(browser, device) {
       assert.equal(loaded, icon.sizes);
     }
 
-    await page.getByRole("region", { name: "Vehicle speed" }).locator("[data-reading]").waitFor();
+    // Production startup starts cleanly disconnected with no simulation controls
+    await page.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
+    await page.getByRole("status").filter({ hasText: "No controller connected" }).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-    const dashboardCorners = await page.locator(".studio-mobile-header, .studio-main, .studio-instrument-panel, .studio-instrument, .studio-ride-details, .studio-segmented label > span, .studio-battery-progress").evaluateAll(elements =>
+    const shellCorners = await page.locator(".studio-mobile-header, .studio-main").evaluateAll(elements =>
       [...new Set(elements.map(element => getComputedStyle(element).borderRadius))]);
-    assert.deepEqual(dashboardCorners, ["8px"]);
+    assert.deepEqual(shellCorners, ["8px"]);
+
     await page.getByRole("button", { name: "Connect", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Connect", exact: true });
-    await dialog.getByText(/This browser offers simulator and offline tools/).waitFor();
+    const dialog = page.getByRole("dialog", { name: "Connect controller", exact: true });
+    await dialog.getByText(/does not expose Web Serial or Web Bluetooth/).waitFor();
     assert.equal(await dialog.evaluate(element => getComputedStyle(element).borderRadius), "8px");
     assert.equal(await dialog.getByRole("button", { name: "Web Serial" }).count(), 0);
     await dialog.getByRole("button", { name: "Close connection panel" }).click();
@@ -81,7 +84,7 @@ async function testWebsite(browser, device) {
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     await context.setOffline(true);
     await page.reload();
-    await page.getByRole("region", { name: "Vehicle speed" }).locator("[data-reading]").waitFor();
+    await page.getByRole("status").filter({ hasText: "No controller connected" }).waitFor();
     assert.ok(await page.evaluate(async url => (await fetch(url)).ok, manifestUrl));
     assert.deepEqual(errors, []);
   } finally {
@@ -122,17 +125,20 @@ async function testMobileHost(browser, device, host) {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(origin);
-    await page.getByRole("region", { name: "Vehicle speed" }).locator("[data-reading]").waitFor();
+    await page.getByRole("status").filter({ hasText: "No controller connected" }).waitFor();
     await page.getByRole("button", { name: "Connect", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Connect", exact: true });
-    await dialog.getByRole("button", { name: "TCP", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Connect controller", exact: true });
+    await dialog.getByRole("button", { name: "TCP Network", exact: true }).click();
     const address = dialog.getByLabel("IP address and port");
-    assert.equal(await address.inputValue(), "");
     await address.fill("192.168.1.20:65102");
     if (host === "ios") await dialog.getByText(/Allow Local Network access/).waitFor();
-    assert.equal(await dialog.getByRole("button", { name: "USB / serial" }).count(), 0);
-    await dialog.getByRole("button", { name: "Connect for tools" }).click();
+    assert.equal(await dialog.getByRole("button", { name: "USB / Serial" }).count(), 0);
+    await dialog.getByRole("button", { name: "Connect for tools only" }).click();
     await page.getByText(/Connected to SIM-LOCAL.*for device tools/).waitFor();
+    await page.getByRole("region", { name: "Vehicle speed" }).locator("[data-reading]").waitFor();
+    const dashboardCorners = await page.locator(".studio-mobile-header, .studio-main, .studio-instrument-panel, .studio-instrument, .studio-ride-details, .studio-segmented label > span, .studio-battery-progress").evaluateAll(elements =>
+      [...new Set(elements.map(element => getComputedStyle(element).borderRadius))]);
+    assert.deepEqual(dashboardCorners, ["8px"]);
     const commands = await page.evaluate(() => window.controllerInvocations);
     assert.deepEqual(commands.slice(0, 2), ["controller_platform", "controller_read"]);
     assert.ok(commands.slice(2).every(command => command === "controller_read"));

@@ -7,7 +7,9 @@ mod schema;
 mod values;
 mod wire;
 
-pub use plan::{ConfigWritePlan, WritePlanError, SET_APPLICATION_CONFIG, SET_MOTOR_CONFIG};
+pub use plan::{
+    ConfigWritePlan, WritePlanError, SET_APPLICATION_CONFIG, SET_CUSTOM_CONFIG, SET_MOTOR_CONFIG,
+};
 pub use schema::{Editor, Group, GroupItem, Parameter, ParameterType, Schema, Subgroup, Transfer};
 pub use values::{Change, ConfigKind, Configuration, Value};
 

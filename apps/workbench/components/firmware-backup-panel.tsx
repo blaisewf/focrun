@@ -8,9 +8,10 @@ import { latestFirmwareBackup, saveFirmwareBackups } from "@/lib/drafts";
 import { downloadFirmwareBackup, readFirmwareBackup, type FirmwareBackup } from "@/lib/firmware-backup";
 import { identityVersion, type WorkspaceWorker } from "@/lib/workspace";
 
-export function FirmwareBackupPanel({ source, ready, capture, captureCan, worker }: {
+export function FirmwareBackupPanel({ source, ready, connected, capture, captureCan, worker }: {
   source: string;
   ready: boolean;
+  connected: boolean;
   capture: (signal: AbortSignal) => Promise<FirmwareBackup>;
   captureCan: (signal: AbortSignal) => Promise<{ backups: FirmwareBackup[]; skipped: number }>;
   worker: WorkspaceWorker | null;
@@ -80,11 +81,11 @@ export function FirmwareBackupPanel({ source, ready, capture, captureCan, worker
         if (file && worker) void saveOne(signal => readFirmwareBackup(worker, file, signal), "Controller backup imported. Open Configuration → Backups to review or restore a draft.");
       }} />
     <div className="flex flex-wrap gap-3">
-      <DescribedButton variant="outline" disabled={!ready || busy} onClick={() => void saveOne(capture, "Verified controller backup saved on this device.")}
+      <DescribedButton variant="outline" disabled={!connected || !ready || busy} onClick={() => void saveOne(capture, "Verified controller backup saved on this device.")}
         description="Read motor, application and advertised custom settings twice. Save the verified snapshot locally before preparing a firmware update.">
         <DatabaseBackup aria-hidden="true" />Create controller backup
       </DescribedButton>
-      <DescribedButton variant="outline" disabled={!ready || busy} onClick={() => void saveCan()}
+      <DescribedButton variant="outline" disabled={!connected || !ready || busy} onClick={() => void saveCan()}
         description="Scan through the direct connection and check every motor controller found. Save the snapshots together only if all reads verify. Your selected controller stays active.">
         <Network aria-hidden="true" />Back up CAN controllers
       </DescribedButton>

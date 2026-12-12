@@ -6,18 +6,15 @@ import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, DatabaseBackup, FileCode2
 import dynamic from "next/dynamic";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { BackupsPanel } from "@/components/backups-panel";
-import { LegacyBackupsPanel } from "@/components/legacy-backups-panel";
-import { ProfilesPanel } from "@/components/profiles-panel";
-import { PreferencesPanel } from "@/components/preferences-panel";
 import { ConnectionPanel } from "@/components/connection-panel";
 import { DashboardPanel } from "@/components/dashboard-panel";
-import { DeviceSetupPanel } from "@/components/device-setup-panel";
 import { ControlHelp, DescribedButton } from "@/components/control-help";
 import { detectHostPlatform, openLink, readDevice, simulatorLink, type DeviceLink, type HostPlatform, type Route } from "@/lib/device-link";
-import { DeviceQmlPanel } from "@/components/device-qml-panel";
-import { CanBusPanel } from "@/components/can-bus-panel";
-import { FirmwareBackupPanel } from "@/components/firmware-backup-panel";
+import {
+  calibrateDeviceImu, captureDeviceSamples, detectDeviceEncoder, detectDeviceHall, detectDeviceMotorFoc,
+  eraseDeviceCode, flashDeviceFirmware, forwardCanFrame, mutateDeviceFile, sendDeviceControl,
+  setDeviceLispRunning, startDeviceNrfPairing, uploadDeviceCode, uploadDeviceFile, writeDeviceConfiguration,
+} from "@/lib/device-ops";
 import { ParameterField } from "@/components/parameter-field";
 import { ParameterDescription } from "@/components/parameter-description";
 import { StudioShell, type StudioView } from "@/components/studio-shell";
@@ -27,19 +24,26 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { DraftToolsPopover } from "@/components/ui/popover";
 import { NoticeToast } from "@/components/ui/toast";
-import type { SimulatedDeviceWrite } from "@/lib/device-files";
 import { captureCanBackups, captureFirmwareBackup, type FirmwareBackup } from "@/lib/firmware-backup";
 import { readCustomSchema } from "@/lib/read-custom-schema";
 import { missingParameterDescription, parameterGuidance } from "@/lib/parameter-guidance";
 import { helpExcerpt, parseParameterHelp, type ParameterHelp } from "@/lib/parameter-help";
 import { defaultPreferences, readPreferences, writePreferences, type Preferences } from "@/lib/preferences";
 import { deleteProfile, savedBackups, savedDraft, savedProfiles, saveBackup, saveDraft, saveProfileConfiguration, type Backup, type ProfileKind, type VehicleProfile } from "@/lib/drafts";
-import { formattedValue, identityVersion, schemaAsset, WorkspaceWorker, type ConfigCommand, type ConfigKind, type DiagnosticKind, type Draft, type Group, type GroupItem, type Identity, type InputMapping, type NewMotorSetup, type OpenWorkspace, type Parameter, type SetupInput } from "@/lib/workspace";
+import { formattedValue, identityVersion, schemaAsset, WorkspaceWorker, type ConfigCommand, type ConfigKind, type ControlCommand, type DiagnosticKind, type Draft, type FirmwareFormat, type Group, type GroupItem, type Identity, type InputMapping, type NewMotorSetup, type OpenWorkspace, type Parameter, type SetupInput } from "@/lib/workspace";
 
 function LoadingWorkspace() {
   return <p role="status" className="text-sm text-muted-foreground">Loading workspace…</p>;
 }
 
+const BackupsPanel = dynamic(() => import("@/components/backups-panel").then(module => module.BackupsPanel), { loading: LoadingWorkspace });
+const LegacyBackupsPanel = dynamic(() => import("@/components/legacy-backups-panel").then(module => module.LegacyBackupsPanel), { loading: LoadingWorkspace });
+const ProfilesPanel = dynamic(() => import("@/components/profiles-panel").then(module => module.ProfilesPanel), { loading: LoadingWorkspace });
+const PreferencesPanel = dynamic(() => import("@/components/preferences-panel").then(module => module.PreferencesPanel), { loading: LoadingWorkspace });
+const DeviceSetupPanel = dynamic(() => import("@/components/device-setup-panel").then(module => module.DeviceSetupPanel), { loading: LoadingWorkspace });
+const DeviceQmlPanel = dynamic(() => import("@/components/device-qml-panel").then(module => module.DeviceQmlPanel), { loading: LoadingWorkspace });
+const CanBusPanel = dynamic(() => import("@/components/can-bus-panel").then(module => module.CanBusPanel), { loading: LoadingWorkspace });
+const FirmwareBackupPanel = dynamic(() => import("@/components/firmware-backup-panel").then(module => module.FirmwareBackupPanel), { loading: LoadingWorkspace });
 const TelemetryPanel = dynamic(() => import("@/components/telemetry-panel").then(module => module.TelemetryPanel), { loading: LoadingWorkspace });
 const DiagnosticsPanel = dynamic(() => import("@/components/diagnostics-panel").then(module => module.DiagnosticsPanel), { loading: LoadingWorkspace });
 const LogPanel = dynamic(() => import("@/components/log-panel").then(module => module.LogPanel), { loading: LoadingWorkspace });
@@ -48,6 +52,7 @@ const PackagePanel = dynamic(() => import("@/components/package-panel").then(mod
 const LispPanel = dynamic(() => import("@/components/lisp-panel").then(module => module.LispPanel), { loading: LoadingWorkspace });
 const FirmwarePanel = dynamic(() => import("@/components/firmware-panel").then(module => module.FirmwarePanel), { loading: LoadingWorkspace });
 const SetupPanel = dynamic(() => import("@/components/setup-panel").then(module => module.SetupPanel), { loading: LoadingWorkspace });
+const TerminalPanel = dynamic(() => import("@/components/terminal-panel").then(module => module.TerminalPanel), { loading: LoadingWorkspace });
 
 const DEFAULT_VERSION = "8.00";
 const CONTROLS = [
@@ -56,8 +61,7 @@ const CONTROLS = [
 ] as const;
 type Confirmation = { title: string; description: string; action: string };
 type MotorSetupSession = {
-  connection: DeviceLink | null;
-  target: DeviceLink;
+  connection: DeviceLink;
   identity: Identity;
   identityReply: Uint8Array;
   path: string;
@@ -89,9 +93,7 @@ export function Workbench() {
   const link = useRef<DeviceLink | null>(null);
   const pendingMeasurement = useRef<Promise<Uint8Array> | null>(null);
   const motorSetup = useRef<MotorSetupSession | null>(null);
-  const [virtualThrottle, setVirtualThrottle] = useState<Partial<Record<number, number | null>>>({});
-  const throttleRequests = useRef(new Map<number, number>());
-  const [liveSource, setLiveSource] = useState("Virtual controller");
+  const [liveSource, setLiveSource] = useState("Not connected");
   const [sampleInterval, setSampleInterval] = useState(100);
   const [workspace, setWorkspace] = useState<OpenWorkspace | null>(null);
   const [version, setVersion] = useState(DEFAULT_VERSION);
@@ -103,7 +105,7 @@ export function Workbench() {
   const [showConnect, setShowConnect] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [review, setReview] = useState(false);
-  const [isSimulatedSnapshot, setIsSimulatedSnapshot] = useState(false);
+  const [isDeviceSnapshot, setIsDeviceSnapshot] = useState(false);
   const [backups, setBackups] = useState<Backup[] | null>(null);
   const [profiles, setProfiles] = useState<VehicleProfile[] | null>(null);
   const [status, setStatus] = useState("");
@@ -123,6 +125,7 @@ export function Workbench() {
   const [localVersion, setLocalVersion] = useState<string | null>(DEFAULT_VERSION);
   const deferredSearch = useDeferredValue(search.trim().toLowerCase());
   const searching = Boolean(deferredSearch);
+  const isConnected = Boolean(connected && link.current);
   const dialogOpen = showConnect || Boolean(profiles) || Boolean(backups);
   const relatedKind = kind === "motor" ? "application" : "motor";
   const relatedPath = kind === "custom" ? null : schemaAsset(version, relatedKind);
@@ -168,8 +171,35 @@ export function Workbench() {
         const initial = await instance.call("open", { kind: "motor", path, xml });
         if (disposed) return;
         const available = catalog.schemas.flatMap(({ path }) => path.endsWith("/parameters_mcconf.xml.qz") ? [path.split("/")[0]] : []);
-        setVersions(available.sort((left, right) => right.localeCompare(left, undefined, { numeric: true })));
+        const sortedVersions = available.sort((left, right) => right.localeCompare(left, undefined, { numeric: true }));
+        setVersions(sortedVersions);
         setWorkspace(initial);
+
+        // Automated integration test bench (only enabled via explicit URL query parameter, never shown in release UI).
+        if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("testbench") === "1") {
+          const bench = simulatorLink(instance, null);
+          const identity = await instance.call("identify", { payload: await readDevice(bench, "firmware_version") });
+          if (disposed) return;
+          const benchVersion = identityVersion(identity);
+          if (sortedVersions.includes(benchVersion)) {
+            const reply = await readDevice(bench, "motor_config");
+            const opened = await instance.call("open", { kind: "motor", path: schemaAsset(benchVersion, "motor"), reply });
+            if (disposed) return;
+            setWorkspace(opened);
+            setKind("motor");
+            setSource("Device snapshot");
+            setVersion(benchVersion);
+            setLocalVersion(null);
+            setIsDeviceSnapshot(true);
+          }
+          link.current = bench;
+          setConnectionGeneration(previous => previous + 1);
+          setLiveSource(`${bench.source} · ${identity.hardware_name} · firmware ${benchVersion}`);
+          setSampleInterval(bench.interval);
+          setConnected(identity.hardware_name);
+          setConnectedIdentity(identity);
+          setCustomConfigs(identity.custom_configs ?? 0);
+        }
       } catch (error) {
         if (!disposed) setError(message(error));
       } finally {
@@ -251,6 +281,14 @@ export function Workbench() {
   const edited = useMemo(() => new Set(workspace?.changes.map(({ key }) => key)), [workspace?.changes]);
   const currentPath = localVersion ? schemaAsset(localVersion, kind) : null;
 
+  function requireActiveLink() {
+    const instance = client.current;
+    const active = link.current;
+    if (!instance) throw new Error("Workspace is not initialized.");
+    if (!active) throw new Error("Connect a controller first.");
+    return { instance, active };
+  }
+
   function accept(next: OpenWorkspace, nextKind: ConfigKind, label: string) {
     setWorkspace(next);
     setKind(nextKind);
@@ -301,8 +339,25 @@ export function Workbench() {
       accept(next, nextKind, "Schema defaults");
       setVersion(nextVersion);
       setLocalVersion(nextVersion);
-      setIsSimulatedSnapshot(false);
+      setIsDeviceSnapshot(false);
       if (parameter) setSearch(parameter);
+    });
+  }
+
+  async function disconnect() {
+    await perform(async () => {
+      const previous = link.current;
+      link.current = null;
+      motorSetup.current = null;
+      setConnected("");
+      setConnectedIdentity(null);
+      setCustomConfigs(0);
+      setIsDeviceSnapshot(false);
+      setLiveSource("Not connected");
+      setSampleInterval(100);
+      setConnectionGeneration(previousGen => previousGen + 1);
+      if (previous) await previous.close().catch(() => undefined);
+      setStatus("Controller disconnected.");
     });
   }
 
@@ -314,8 +369,8 @@ export function Workbench() {
       setConnected("");
       setConnectedIdentity(null);
       setCustomConfigs(0);
-      setIsSimulatedSnapshot(false);
-      setLiveSource("Virtual controller");
+      setIsDeviceSnapshot(false);
+      setLiveSource("Not connected");
       setSampleInterval(100);
       // Start a browser chooser within the submit gesture. Native serial
       // needs the preceding connection to release its port first.
@@ -333,6 +388,35 @@ export function Workbench() {
     });
   }
 
+  async function autoconnect(ports: string[], baudRate: number) {
+    if (!await canReplace()) return;
+    await perform(async (instance) => {
+      if (!ports.length) throw new Error("No serial ports detected. Connect your VESC over USB and click Refresh.");
+      const previous = link.current;
+      link.current = null;
+      setConnected("");
+      setConnectedIdentity(null);
+      setCustomConfigs(0);
+      setIsDeviceSnapshot(false);
+      setLiveSource("Not connected");
+      if (previous) await previous.close().catch(() => undefined);
+
+      let lastError: unknown = null;
+      for (const port of ports) {
+        let candidate: DeviceLink | null = null;
+        try {
+          candidate = await openLink(instance, { type: "native_serial", path: port, baudRate, canId: null });
+          await selectDeviceLink(instance, candidate, true);
+          return;
+        } catch (reason) {
+          lastError = reason;
+          if (candidate) await candidate.close().catch(() => undefined);
+        }
+      }
+      throw new Error(`No VESC controller responded on ${ports.length} serial ${ports.length === 1 ? "port" : "ports"}${lastError instanceof Error ? ` (${lastError.message})` : ""}.`);
+    });
+  }
+
   async function selectDeviceLink(instance: WorkspaceWorker, target: DeviceLink, readSettings: boolean) {
     const identity = await instance.call("identify", { payload: await readDevice(target, "firmware_version") });
     const targetVersion = identityVersion(identity);
@@ -341,18 +425,17 @@ export function Workbench() {
       const nextKind = kind === "custom" ? "motor" : kind;
       const configCommand = nextKind === "motor" ? "motor_config" : "application_config";
       const reply = await readDevice(target, configCommand);
-      const next = await instance.call("open", { kind: nextKind, path: schemaAsset(targetVersion, nextKind), reply,
-        simulated: target.simulated ? target.canId !== null : undefined });
-      accept(next, nextKind, target.simulated ? "Virtual controller" : "Device snapshot");
+      const next = await instance.call("open", { kind: nextKind, path: schemaAsset(targetVersion, nextKind), reply });
+      accept(next, nextKind, "Device snapshot");
       setVersion(targetVersion);
       setLocalVersion(null);
-      setIsSimulatedSnapshot(target.simulated);
+      setIsDeviceSnapshot(true);
     } else {
       const identityLabel = identity.hardware_name + " · firmware " + targetVersion;
       setStatus(readSettings && isMotorController
         ? "Connected to " + identityLabel + ". The firmware has no bundled configuration schema."
         : "Connected to " + identityLabel + " for device tools.");
-      setIsSimulatedSnapshot(false);
+      setIsDeviceSnapshot(false);
     }
     recordConnection(target, identity);
     setShowConnect(false);
@@ -370,16 +453,16 @@ export function Workbench() {
   }
 
   async function scanCanBus() {
-    const instance = client.current;
-    if (!instance) throw new Error("The workspace has closed");
-    const direct = (link.current ?? simulatorLink(instance)).readAt("can_scan", null);
-    return instance.call("canScan", { payload: await direct });
+    const { instance, active } = requireActiveLink();
+    const reply = await active.readAt("can_scan", null);
+    return instance.call("canScan", { payload: reply });
   }
 
   async function selectCanTarget(canId: number | null) {
     if (!await canReplace()) return;
     await perform(async instance => {
-      const current = link.current ?? simulatorLink(instance);
+      const current = link.current;
+      if (!current) throw new Error("Connect a controller first.");
       await selectDeviceLink(instance, { ...current, canId }, true);
       setView("configuration");
     });
@@ -395,24 +478,44 @@ export function Workbench() {
       const next = await instance.call("open", { kind: "custom", bytes, reply, customIndex: index });
       accept(next, "custom", "Custom configuration " + String(index + 1));
       setLocalVersion(null);
-      setIsSimulatedSnapshot(false);
+      setIsDeviceSnapshot(true);
     });
   }
 
-  async function readMeasurement(command: ConfigCommand, parkSimulator = false) {
+  async function readFromController(nextKind: "motor" | "application") {
+    const current = link.current;
+    if (!current || !connectedIdentity) {
+      await openCatalog(version, nextKind);
+      return;
+    }
+    if (!await canReplace()) return;
+    const targetVersion = identityVersion(connectedIdentity);
+    const isMotorController = connectedIdentity.hardware_type === null || connectedIdentity.hardware_type === 0;
+    if (!isMotorController || !versions.includes(targetVersion)) {
+      await openCatalog(version, nextKind);
+      return;
+    }
+    await perform(async (instance) => {
+      const configCommand = nextKind === "motor" ? "motor_config" : "application_config";
+      const reply = await readDevice(current, configCommand);
+      const next = await instance.call("open", { kind: nextKind, path: schemaAsset(targetVersion, nextKind), reply });
+      accept(next, nextKind, "Device snapshot");
+      setVersion(targetVersion);
+      setLocalVersion(null);
+      setIsDeviceSnapshot(true);
+    });
+  }
+
+  async function readMeasurement(command: ConfigCommand) {
     const instance = client.current;
-    if (!instance) throw new Error("The workspace has closed");
     const target = link.current;
+    if (!instance) throw new Error("The workspace has closed");
+    if (!target) throw new Error("Connect a controller first.");
     const previous = pendingMeasurement.current;
-    // A view change can stop polling while its last read is still in flight.
     const next = (async () => {
       await previous?.catch(() => undefined);
       if (client.current !== instance || link.current !== target) throw new Error("The selected device changed during the read");
-      const active = target ?? simulatorLink(instance);
-      if (parkSimulator && active.simulated && !throttleRequests.current.has(active.canId ?? -1)) {
-        return instance.call("simulatorRead", { command, canId: active.canId, park: true });
-      }
-      return readDevice(active, command);
+      return readDevice(target, command);
     })();
     pendingMeasurement.current = next;
     try { return { instance, payload: await next }; }
@@ -423,26 +526,26 @@ export function Workbench() {
     const worker = client.current;
     const target = link.current;
     if (!worker) throw new Error("The workspace has closed");
-    const device = target ?? simulatorLink(worker);
+    if (!target) throw new Error("Connect a controller first.");
     return (command: ConfigCommand) => {
       if (client.current !== worker || link.current !== target) throw new Error("The selected device changed during the read");
-      return readDevice(device, command);
+      return readDevice(target, command);
     };
   }
 
   async function readBackupTargets<T>(capture: (instance: WorkspaceWorker, readAt: DeviceLink["readAt"], target: DeviceLink) => Promise<T>) {
     const instance = client.current;
-    if (!instance || busy) throw new Error("Wait for the current operation before creating a backup.");
     const active = link.current;
-    const target = active ?? simulatorLink(instance);
+    if (!instance || busy) throw new Error("Wait for the current operation before creating a backup.");
+    if (!active) throw new Error("Connect a controller before creating a backup.");
     const readAt: DeviceLink["readAt"] = (command, canId) => {
       if (client.current !== instance || link.current !== active) throw new Error("The selected device changed during backup.");
-      return target.readAt(command, canId);
+      return active.readAt(command, canId);
     };
     setBusy(true);
     try {
       await pendingMeasurement.current?.catch(() => undefined);
-      return await capture(instance, readAt, target);
+      return await capture(instance, readAt, active);
     } finally {
       setBusy(false);
     }
@@ -458,18 +561,6 @@ export function Workbench() {
       captureCanBackups(instance, readAt, signal, target.source, target.canId, connectedIdentity));
   }
 
-  function createSimulatedFileWriter(): SimulatedDeviceWrite {
-    const worker = client.current;
-    const target = link.current;
-    if (!worker || (target && (!target.simulated || target.canId !== null))) {
-      throw new Error("Select the local virtual controller to manage its files");
-    }
-    return mutation => {
-      if (client.current !== worker || link.current !== target) throw new Error("The selected device changed during the operation");
-      return worker.call("simulatorFileMutation", mutation);
-    };
-  }
-
   async function readTelemetry() {
     const { instance, payload } = await readMeasurement("motor_telemetry");
     return instance.call("telemetry", { payload });
@@ -478,67 +569,52 @@ export function Workbench() {
   const legacyDashboard = Boolean(connectedIdentity && (connectedIdentity.major < 3
     || connectedIdentity.major === 3 && connectedIdentity.minor < 47));
   const motorConnected = connectedIdentity?.hardware_type == null || connectedIdentity.hardware_type === 0;
-  const simulatedDashboard = link.current?.simulated ?? true;
-  const virtualCan = link.current?.canId ?? null;
-  const parkedDashboard = simulatedDashboard && virtualThrottle[virtualCan ?? -1] === undefined;
 
   async function readDashboard() {
-    const { instance, payload } = await readMeasurement(legacyDashboard ? "motor_telemetry" : "setup_telemetry", parkedDashboard);
+    const { instance, payload } = await readMeasurement(legacyDashboard ? "motor_telemetry" : "setup_telemetry");
     return instance.call("dashboardTelemetry", { payload, legacy: legacyDashboard });
-  }
-
-  async function changeVirtualThrottle(percent: number | null) {
-    const instance = client.current;
-    if (!instance || (link.current && !link.current.simulated)) throw new Error("Virtual throttle requires the simulator");
-    const canId = link.current?.canId ?? null;
-    const key = canId ?? -1;
-    const request = (throttleRequests.current.get(key) ?? 0) + 1;
-    throttleRequests.current.set(key, request);
-    setVirtualThrottle(previous => ({ ...previous, [key]: percent }));
-    try { await instance.call("simulatorThrottle", { canId, percent }); }
-    catch (reason) {
-      if (throttleRequests.current.get(key) === request) {
-        if (virtualThrottle[key] === undefined) throttleRequests.current.delete(key);
-        setVirtualThrottle(previous => ({ ...previous, [key]: virtualThrottle[key] }));
-      }
-      throw reason;
-    }
   }
 
   function wizardSession() {
     const instance = client.current;
     const session = motorSetup.current;
     if (!instance || !session || session.connection !== link.current) {
-      throw new Error("The selected connection changed. Return to Connection and read the motor settings again.");
+      throw new Error("The selected connection changed. Connect and read the motor settings again.");
     }
     return { instance, session };
   }
 
   async function readWizardTarget() {
-    const instance = client.current;
-    if (!instance) throw new Error("The workspace has closed");
-    const connection = link.current;
-    const target = connection ?? simulatorLink(instance);
+    const { instance, active } = requireActiveLink();
     setBusy(true);
     try {
-      const identityReply = await readDevice(target, "firmware_version");
+      const identityReply = await readDevice(active, "firmware_version");
       const identity = await instance.call("identify", { payload: identityReply });
       if (identity.hardware_type != null && identity.hardware_type !== 0) throw new Error("Choose a motor controller for this wizard.");
       const version = identityVersion(identity);
       if (!versions.includes(version)) throw new Error("Studio has no bundled motor schema for firmware " + version + ".");
-      const reply = await readDevice(target, "motor_config");
+      const reply = await readDevice(active, "motor_config");
       const path = schemaAsset(version, "motor");
       const geometry = await instance.call("readMotorSetup", { path, reply });
-      if (link.current !== connection) throw new Error("The selected connection changed during the read.");
-      motorSetup.current = { connection, target, identity, identityReply, path, reply };
-      return { label: identity.hardware_name + (target.canId === null ? "" : " · CAN node " + target.canId), version, simulated: target.simulated, geometry };
+      if (link.current !== active) throw new Error("The selected connection changed during the read.");
+      motorSetup.current = { connection: active, identity, identityReply, path, reply };
+      return { label: identity.hardware_name + (active.canId === null ? "" : " · CAN node " + active.canId), version, simulated: false, geometry };
     } finally { setBusy(false); }
   }
 
-  async function detectWizardMotor() {
+  async function detectWizardMotor(options: { currentA: number; erpmPerSec: number; duty: number }) {
     const { instance, session } = wizardSession();
-    if (!session.target.simulated) throw new Error("Virtual detection requires a simulated controller.");
-    return instance.call("simulatorMotorMeasurements", { canId: session.target.canId });
+    return detectDeviceMotorFoc(instance, session.connection, options);
+  }
+
+  async function detectWizardHall(currentA: number) {
+    const { instance, session } = wizardSession();
+    return detectDeviceHall(instance, session.connection, currentA);
+  }
+
+  async function detectWizardEncoder(currentA: number) {
+    const { instance, session } = wizardSession();
+    return detectDeviceEncoder(instance, session.connection, currentA);
   }
 
   async function previewWizardMotor(input: NewMotorSetup) {
@@ -551,21 +627,20 @@ export function Workbench() {
     const { instance, session } = wizardSession();
     setBusy(true);
     try {
-      const identityReply = await readDevice(session.target, "firmware_version");
+      const identityReply = await readDevice(session.connection, "firmware_version");
       if (!identicalReply(identityReply, session.identityReply)) {
         throw new Error("The controller identity changed during setup. Read the current controller from step one.");
       }
-      const latest = await readDevice(session.target, "motor_config");
+      const latest = await readDevice(session.connection, "motor_config");
       if (!identicalReply(latest, session.reply)) {
         throw new Error("The motor settings changed during setup. Read the current settings from step one.");
       }
-      const next = await instance.call("open", { kind: "motor", path: session.path, reply: latest,
-        simulated: session.target.simulated ? session.target.canId !== null : undefined, motorSetup: input });
-      accept(next, "motor", session.target.simulated ? "Virtual controller" : "Device snapshot");
-      recordConnection(session.target, session.identity);
+      const next = await instance.call("open", { kind: "motor", path: session.path, reply: latest, motorSetup: input });
+      accept(next, "motor", "Device snapshot");
+      recordConnection(session.connection, session.identity);
       setVersion(identityVersion(session.identity));
       setLocalVersion(null);
-      setIsSimulatedSnapshot(session.target.simulated);
+      setIsDeviceSnapshot(true);
       setReview(true);
       setShowSetup(false);
       setView("configuration");
@@ -575,6 +650,106 @@ export function Workbench() {
   async function readDiagnostics(kind: DiagnosticKind) {
     const { instance, payload } = await readMeasurement({ diagnostics: kind });
     return instance.call("diagnostics", { payload });
+  }
+
+  async function sendTerminal(command: string) {
+    const { instance, payload } = await readMeasurement({ terminal: { command, sync: true } });
+    return instance.call("terminalPrint", { payload });
+  }
+
+  async function readLispStats() {
+    const { instance, payload } = await readMeasurement({ lisp_stats: { all: true } });
+    return instance.call("lispStats", { payload });
+  }
+
+  async function runLispRepl(expression: string) {
+    const { instance, payload } = await readMeasurement({ lisp_repl: { expression } });
+    return instance.call("lispPrint", { payload });
+  }
+
+  async function handleDeviceControl(command: ControlCommand) {
+    const { instance, active } = requireActiveLink();
+    await sendDeviceControl(instance, active, command);
+  }
+
+  async function handleImuCalibrate(yawDeg: number) {
+    const { instance, active } = requireActiveLink();
+    return calibrateDeviceImu(instance, active, yawDeg);
+  }
+
+  async function handleCaptureSamples(mode: number, count: number, decimation: number) {
+    const { instance, active } = requireActiveLink();
+    return captureDeviceSamples(instance, active, mode, count, decimation);
+  }
+
+  async function handleNrfPair(timeoutMs: number) {
+    const { instance, active } = requireActiveLink();
+    return startDeviceNrfPairing(instance, active, timeoutMs);
+  }
+
+  async function handleForwardCanFrame(id: number, extended: boolean, data: number[]) {
+    const { instance, active } = requireActiveLink();
+    await forwardCanFrame(instance, active, id, extended, data);
+  }
+
+  async function handleFirmwareFlash(
+    input: Uint8Array,
+    format: FirmwareFormat,
+    signal: AbortSignal,
+    onProgress: (written: number, total: number, phase: string) => void,
+  ) {
+    const { instance, active } = requireActiveLink();
+    return flashDeviceFirmware(instance, active, input, format, signal, onProgress);
+  }
+
+  async function handleLispUpload(lispSource: string) {
+    const { instance, active } = requireActiveLink();
+    await uploadDeviceCode(instance, active, { target: "lisp", source: lispSource });
+  }
+
+  async function handleLispErase() {
+    const { instance, active } = requireActiveLink();
+    await eraseDeviceCode(instance, active, "lisp");
+  }
+
+  async function handleLispSetRunning(running: boolean) {
+    const { instance, active } = requireActiveLink();
+    return setDeviceLispRunning(instance, active, running);
+  }
+
+  async function handleQmlUpload(qmlSource: string, fullscreen: boolean) {
+    const { instance, active } = requireActiveLink();
+    await uploadDeviceCode(instance, active, { target: "qml", source: qmlSource, fullscreen });
+  }
+
+  async function handleQmlErase() {
+    const { instance, active } = requireActiveLink();
+    await eraseDeviceCode(instance, active, "qml");
+  }
+
+  async function handlePackageInstall(payload: { lispBytes?: Uint8Array; qmlSource?: string; qmlFullscreen?: boolean }) {
+    const { instance, active } = requireActiveLink();
+    if (payload.lispBytes?.length) {
+      await uploadDeviceCode(instance, active, { target: "lisp_raw", bytes: payload.lispBytes });
+    }
+    if (payload.qmlSource) {
+      await uploadDeviceCode(instance, active, { target: "qml", source: payload.qmlSource, fullscreen: payload.qmlFullscreen });
+    }
+  }
+
+  async function handleSdMkdir(path: string) {
+    const { instance, active } = requireActiveLink();
+    await mutateDeviceFile(instance, active, { type: "mkdir", path });
+  }
+
+  async function handleSdRemove(path: string) {
+    const { instance, active } = requireActiveLink();
+    await mutateDeviceFile(instance, active, { type: "remove", path });
+  }
+
+  async function handleSdUpload(path: string, file: File, signal: AbortSignal, onProgress: (written: number) => void) {
+    const { instance, active } = requireActiveLink();
+    await uploadDeviceFile(instance, active, path, file, signal, onProgress);
   }
 
   async function applyDraft(next: Draft) {
@@ -636,7 +811,7 @@ export function Workbench() {
         const bytes = new Uint8Array(await file.arrayBuffer());
         accept(await instance.call("open", { kind: "custom", bytes }), "custom", file.name);
         setLocalVersion(null);
-        setIsSimulatedSnapshot(false);
+        setIsDeviceSnapshot(false);
       } else {
         const xml = await file.text();
         await applyDraft(await instance.call("importXml", { xml }));
@@ -690,7 +865,7 @@ export function Workbench() {
         accept(next, nextKind, "Vehicle profile · " + profile.name);
         setVersion(profile.version);
         setLocalVersion(null);
-        setIsSimulatedSnapshot(false);
+        setIsDeviceSnapshot(false);
       }
       setProfiles(null);
       setReview(true);
@@ -736,7 +911,7 @@ export function Workbench() {
         accept(snapshot, backup.kind, "Restored backup");
         setVersion(backup.version);
         setLocalVersion(backup.version);
-        setIsSimulatedSnapshot(false);
+        setIsDeviceSnapshot(false);
         await saveDraft(path, snapshot.xml);
       }
       setBackups(null);
@@ -755,7 +930,7 @@ export function Workbench() {
       accept(snapshot, "custom", `Restored custom slot ${index + 1}`);
       setVersion(identityVersion(backup.identity));
       setLocalVersion(null);
-      setIsSimulatedSnapshot(false);
+      setIsDeviceSnapshot(false);
       setBackups(null);
       setStatus("Custom settings restored as a draft.");
     });
@@ -771,12 +946,14 @@ export function Workbench() {
     });
   }
 
-  async function applyToSimulator() {
+  async function writeToController() {
     await perform(async (instance) => {
-      const { revision, xml } = await instance.call("prepareSimulatedWrite", undefined);
-      await storeBackup(xml);
-      await applyDraft(await instance.call("applySimulatedWrite", { revision }));
-      setStatus("Virtual controller acknowledged the write and readback matched.");
+      const active = link.current;
+      if (!active) throw new Error("Connect a controller before writing settings.");
+      await pendingMeasurement.current?.catch(() => undefined);
+      const next = await writeDeviceConfiguration(instance, active, kind === "custom" ? undefined : storeBackup);
+      await applyDraft(next);
+      setStatus("Controller acknowledged the write and readback verified.");
     });
   }
 
@@ -837,57 +1014,67 @@ export function Workbench() {
   </>;
 
   return (
-    <StudioShell view={view} ready={!busy && Boolean(workspace)} connected={connected} simulated={link.current?.simulated ?? false}
-      connectionOpen={showConnect} setupOpen={showSetup} onSetup={() => setShowSetup(true)} onNavigate={next => {
-        setShowConnect(false);
-        setView(next);
-      }} onConnect={() => setShowConnect(open => !open)}>
+    <StudioShell view={view} ready={!busy && Boolean(workspace)} connected={connected}
+      connectionOpen={showConnect} setupOpen={showSetup} onSetup={() => setShowSetup(true)}
+      onNavigate={next => { setShowConnect(false); setView(next); }}
+      onConnect={() => setShowConnect(open => !open)}
+      onDisconnect={() => void disconnect()}>
         {!dialogOpen ? <>{errorMessage}<NoticeToast message={status} onDismiss={dismissNotice} /></> : null}
-        {showSetup ? <DeviceSetupPanel key={"setup-" + connectionGeneration} source={liveSource} ready={!busy && Boolean(workspace)}
+        {showSetup ? <DeviceSetupPanel key={"setup-" + connectionGeneration} connected={isConnected} source={liveSource} ready={!busy && Boolean(workspace)}
           onConnect={() => setShowConnect(true)} onClose={() => {
             motorSetup.current = null;
             setShowSetup(false);
-          }} readTarget={readWizardTarget} detect={detectWizardMotor} preview={previewWizardMotor} openReview={openWizardReview} /> : null}
-        {showConnect ? <Modal title="Connect" description="Choose a controller connection or use the simulator." closeLabel="Close connection panel"
+          }} readTarget={readWizardTarget} detect={detectWizardMotor} detectHall={detectWizardHall}
+          detectEncoder={detectWizardEncoder} preview={previewWizardMotor} openReview={openWizardReview} /> : null}
+        {showConnect ? <Modal title="Connect controller" description="Connect over USB serial, Bluetooth LE, or TCP/UDP." closeLabel="Close connection panel"
           onClose={() => setShowConnect(false)} busy={busy}>
           {dialogFeedback}
-          <ConnectionPanel host={hostPlatform} busy={busy} onConnect={connect} />
+          <ConnectionPanel host={hostPlatform} connected={connected} busy={busy} onConnect={connect}
+            onDisconnect={disconnect} onAutoconnect={hostPlatform === "desktop" ? autoconnect : undefined} />
         </Modal> : null}
         <div hidden={view !== "dashboard"}>
-          <DashboardPanel key={connectionGeneration} source={liveSource} interval={Math.max(sampleInterval, preferences.dashboardInterval)} read={readDashboard}
+          <DashboardPanel key={connectionGeneration} connected={isConnected} source={liveSource}
+            interval={Math.max(sampleInterval, preferences.dashboardInterval)} read={readDashboard}
             enabled={view === "dashboard" && !busy && !showConnect && !showSetup && motorConnected} legacy={legacyDashboard}
-            parked={parkedDashboard}
             units={preferences.speedUnits} onUnitsChange={speedUnits => changePreferences({ ...preferences, speedUnits })}
-            virtualThrottle={parkedDashboard ? 0 : virtualThrottle[virtualCan ?? -1] ?? null}
-            setVirtualThrottle={simulatedDashboard ? changeVirtualThrottle : undefined} />
+            onConnect={() => setShowConnect(true)} onSetup={() => setShowSetup(true)} />
         </div>
         {view === "dashboard" ? null
           : view === "settings" ? <PreferencesPanel preferences={preferences} onChange={changePreferences} storageWarning={storageWarning} />
-          : view === "setup" ? client.current ? <SetupPanel worker={client.current} stageMessage={setupStageMessage} onStage={stageSetup} />
+          : view === "setup" ? client.current ? <SetupPanel worker={client.current} connected={isConnected} stageMessage={setupStageMessage}
+              onStage={stageSetup} onNrfPair={handleNrfPair} />
             : <p role="status">Loading setup calculators…</p>
-          : view === "telemetry" ? <TelemetryPanel key={"telemetry-" + connectionGeneration} read={readTelemetry}
-          source={liveSource} interval={sampleInterval} suspended={showSetup || showConnect || busy} />
-          : view === "diagnostics" ? <DiagnosticsPanel key={"diagnostics-" + connectionGeneration} read={readDiagnostics} source={liveSource} suspended={showSetup || showConnect || busy}
+          : view === "telemetry" ? <TelemetryPanel key={"telemetry-" + connectionGeneration} connected={isConnected} read={readTelemetry}
+            source={liveSource} interval={sampleInterval} suspended={showSetup || showConnect || busy}
+            worker={client.current} onSendControl={handleDeviceControl} onCaptureSamples={handleCaptureSamples} />
+          : view === "diagnostics" ? <DiagnosticsPanel key={"diagnostics-" + connectionGeneration} connected={isConnected} read={readDiagnostics}
+            source={liveSource} suspended={showSetup || showConnect || busy}
+            onSendControl={handleDeviceControl} onCalibrateImu={handleImuCalibrate}
             mappingMessage={mappingStageMessage} onStageMapping={stageMapping} />
+          : view === "terminal" ? <TerminalPanel key={"terminal-" + connectionGeneration} connected={isConnected} source={liveSource} busy={busy} onSend={sendTerminal} />
           : view === "firmware" ? <div className="space-y-5">
-            <FirmwarePanel worker={client.current} />
-            <FirmwareBackupPanel key={connectionGeneration} source={liveSource} ready={!busy && Boolean(client.current)}
+            <FirmwarePanel worker={client.current} connected={isConnected} source={liveSource} onFlash={handleFirmwareFlash} />
+            <FirmwareBackupPanel key={connectionGeneration} source={liveSource} ready={!busy && Boolean(client.current)} connected={isConnected}
               capture={backupFirmwareTarget} captureCan={backupCanTargets} worker={client.current} />
           </div>
           : view === "logs" ? <LogPanel worker={client.current} pendingFile={deviceLog} onConsume={consumeDeviceLog} />
-          : view === "can" ? <CanBusPanel source={liveSource} activeNode={link.current?.canId ?? null} busy={busy} onScan={scanCanBus} onSelect={selectCanTarget} />
-          : view === "device-files" ? <DeviceFilesPanel key={liveSource} worker={client.current} source={liveSource}
-            createReader={createFileReader} createWriter={simulatedDashboard && virtualCan === null ? createSimulatedFileWriter : undefined}
+          : view === "can" ? <CanBusPanel worker={client.current} connected={isConnected} source={liveSource} activeNode={link.current?.canId ?? null}
+            busy={busy} onScan={scanCanBus} onSelect={selectCanTarget} onForwardFrame={handleForwardCanFrame} />
+          : view === "device-files" ? <DeviceFilesPanel key={liveSource} worker={client.current} connected={isConnected} source={liveSource}
+            createReader={createFileReader} onMkdir={handleSdMkdir} onRemove={handleSdRemove} onUpload={handleSdUpload}
             onAnalyze={file => { setDeviceLog(file); setView("logs"); }} />
-          : view === "lisp" ? <LispPanel key={"lisp-" + connectionGeneration} worker={client.current} source={liveSource}
-            supported={!connectedIdentity || connectedIdentity.major >= 6} createReader={createFileReader} />
+          : view === "lisp" ? <LispPanel key={"lisp-" + connectionGeneration} worker={client.current} connected={isConnected} source={liveSource}
+            supported={!connectedIdentity || connectedIdentity.major >= 6}
+            createReader={createFileReader} onUpload={handleLispUpload} onErase={handleLispErase} onSetRunning={handleLispSetRunning}
+            onStats={readLispStats} onRepl={runLispRepl} />
           : view === "packages" ? <div className="space-y-5">
-            <PackagePanel worker={client.current} />
-            <DeviceQmlPanel key={connectionGeneration} worker={client.current} source={liveSource}
-              modes={connectedIdentity ? connectedIdentity.qml_modes : [1, 2]} createReader={createFileReader} />
+            <PackagePanel worker={client.current} connected={isConnected} source={liveSource} onInstall={handlePackageInstall} />
+            <DeviceQmlPanel key={connectionGeneration} worker={client.current} connected={isConnected} source={liveSource}
+              modes={connectedIdentity?.qml_modes ?? null} createReader={createFileReader}
+              onUpload={handleQmlUpload} onErase={handleQmlErase} />
           </div> : <>
         <div className="mb-5">
-          <WorkspaceHeading title="Configuration" description="Edit settings, compare your draft with its starting values and verify changes in the simulator." actionsClassName="ml-auto">
+          <WorkspaceHeading title="Configuration" description="Edit motor, application, and custom settings, review every diff, and verify writes with readback." actionsClassName="ml-auto">
             <DraftToolsPopover>{close => <div className="grid gap-1">
               <DescribedButton description="Load a saved baseline as a draft." variant="ghost" disabled={busy || !workspace} onClick={() => { close(); void showBackups(); }}><DatabaseBackup aria-hidden="true" />Backups</DescribedButton>
               <DescribedButton description="Group saved motor and application settings by vehicle." variant="ghost" disabled={busy || !workspace} onClick={() => { close(); void showProfiles(); }}><SlidersHorizontal aria-hidden="true" />Profiles</DescribedButton>
@@ -924,7 +1111,7 @@ export function Workbench() {
             <div className="grid grid-cols-2 gap-2.5" aria-label="Configuration type" role="group">
               {CONTROLS.map(({ id, label, description }) => (
                 <button key={id} type="button" className="studio-config-mode" aria-label={label} aria-describedby={id + "-mode-help"}
-                  aria-pressed={kind === id} disabled={busy || !workspace} onClick={() => void openCatalog(version, id)}>
+                  aria-pressed={kind === id} disabled={busy || !workspace} onClick={() => void readFromController(id)}>
                   <span className="block text-base font-semibold">{label}</span>
                   <span id={id + "-mode-help"} className="mt-1 block text-xs leading-relaxed text-muted-foreground">{description}</span>
                 </button>
@@ -939,7 +1126,7 @@ export function Workbench() {
                   {Array.from({ length: customConfigs }, (_, index) => <option key={index} value={index}>Custom config {index + 1}</option>)}
                 </Select>
               </label>
-              <ControlHelp id="device-schema-help">Read the selected configuration slot and its schema from the connected device.</ControlHelp>
+              <ControlHelp id="device-schema-help">Read the selected configuration slot and its schema from the connected controller.</ControlHelp>
             </div> : null}
           </div>
           <div className="studio-config-schema">
@@ -1002,13 +1189,16 @@ export function Workbench() {
 
             {review ? (
               <div className="rounded-lg border border-border bg-card">
-                <div className="space-y-3 border-b border-border px-4 py-3 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
                   <h2 className="text-sm font-semibold">Change review</h2>
-                  <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <DescribedButton description="Save the starting configuration to local backups." variant="outline" size="sm" disabled={kind === "custom" || busy} onClick={() => void saveSnapshot()}>Back up baseline</DescribedButton>
                     <DescribedButton description="Discard the current edits and restore the starting values after confirmation." variant="outline" size="sm" disabled={!draftChangeCount || busy}
                       onClick={() => void resetDraft()}>Reset draft</DescribedButton>
-                    {isSimulatedSnapshot ? <DescribedButton description="Save a backup, apply the draft to the virtual controller and verify the settings by reading them back." size="sm" disabled={!changeCount || Boolean(unmappedFields.length) || busy} onClick={() => void applyToSimulator()}>Write to simulator</DescribedButton> : null}
+                    {isConnected && isDeviceSnapshot ? (
+                      <DescribedButton description="Verify the controller baseline, save an automatic local backup, write changes, and verify byte-for-byte readback." size="sm"
+                        disabled={!changeCount || Boolean(unmappedFields.length) || busy} onClick={() => void writeToController()}>Write to controller</DescribedButton>
+                    ) : null}
                   </div>
                 </div>
                 {unmappedFields.length ? <div className="border-b border-border px-4 py-3 text-sm sm:px-5">

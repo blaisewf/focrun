@@ -2,9 +2,13 @@
 
 use crate::config::ConfigKind;
 use crate::custom_config::{CUSTOM_CONFIG, CUSTOM_CONFIG_DEFAULT, CUSTOM_CONFIG_XML};
-use crate::device_code::{QmlSlot, READ_CHUNK, READ_LISP};
+use crate::device_code::{
+    validate_repl_expression, QmlSlot, LISP_GET_STATS, LISP_PRINT, LISP_REPL_CMD, READ_CHUNK,
+    READ_LISP,
+};
 use crate::device_files::{valid_marker, valid_path, FILE_LIST, FILE_READ};
 use crate::diagnostics::DiagnosticKind;
+use crate::terminal::{validate_command, PRINT, TERMINAL_CMD, TERMINAL_CMD_SYNC};
 use crate::version::FORWARD_CAN_COMMAND;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -19,9 +23,19 @@ pub enum ReadCommand {
     ApplicationDefaults,
     SetupTelemetry,
     Diagnostics(DiagnosticKind),
+    Terminal {
+        command: String,
+        sync: bool,
+    },
     LispCode {
         length: u32,
         offset: u32,
+    },
+    LispStats {
+        all: bool,
+    },
+    LispRepl {
+        expression: String,
     },
     DeviceQml {
         slot: QmlSlot,
@@ -69,7 +83,11 @@ impl ReadCommand {
             Self::ApplicationDefaults => 18,
             Self::SetupTelemetry => crate::telemetry::SETUP_VALUES,
             Self::Diagnostics(kind) => kind.id(),
+            Self::Terminal { sync: true, .. } => TERMINAL_CMD_SYNC,
+            Self::Terminal { sync: false, .. } => TERMINAL_CMD,
             Self::LispCode { .. } => READ_LISP,
+            Self::LispStats { .. } => LISP_GET_STATS,
+            Self::LispRepl { .. } => LISP_REPL_CMD,
             Self::DeviceQml { slot, .. } => slot.command_id(),
             Self::CustomSchema { .. } => CUSTOM_CONFIG_XML,
             Self::CustomConfig {
@@ -91,6 +109,8 @@ impl ReadCommand {
 
     pub fn is_valid(&self) -> bool {
         match self {
+            Self::Terminal { command, .. } => validate_command(command).is_ok(),
+            Self::LispRepl { expression } => validate_repl_expression(expression).is_ok(),
             Self::CustomSchema { length, offset, .. } => {
                 (1..=crate::custom_config::CHUNK_BYTES as u32).contains(length)
                     && offset.checked_add(*length).is_some_and(|end| {
@@ -118,6 +138,15 @@ impl ReadCommand {
             Some(id) => vec![FORWARD_CAN_COMMAND, id, self.id()],
         };
         match self {
+            Self::Terminal { command, .. } => {
+                bytes.extend_from_slice(command.trim().as_bytes());
+            }
+            Self::LispStats { all } => {
+                bytes.push(u8::from(*all));
+            }
+            Self::LispRepl { expression } => {
+                bytes.extend_from_slice(expression.trim().as_bytes());
+            }
             Self::CustomSchema {
                 index,
                 length,
@@ -155,7 +184,12 @@ impl ReadCommand {
 
     pub fn reply_body<'a>(&self, payload: &'a [u8]) -> Option<&'a [u8]> {
         let (&id, body) = payload.split_first()?;
-        if id != self.id() {
+        let expected_id = match self {
+            Self::Terminal { .. } => PRINT,
+            Self::LispRepl { .. } => LISP_PRINT,
+            _ => self.id(),
+        };
+        if id != expected_id {
             return None;
         }
         match self {

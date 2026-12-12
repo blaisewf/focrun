@@ -2,18 +2,39 @@
 
 //! Shared WebAssembly bindings for the static workbench frontend.
 
+use controller_core::can::decode_vesc_status;
 use controller_core::config::{
     Change, ConfigKind, ConfigWritePlan, Configuration, Schema, Value, WritePlanError,
 };
+use controller_core::control::{ControlCommand, ImuCalibration, GET_IMU_CALIBRATION};
+use controller_core::dbc::DbcDatabase;
+use controller_core::detection::{
+    parse_encoder, parse_flux_linkage_openloop, parse_hall_foc, parse_motor_rl, parse_nrf_pairing,
+    request_encoder, request_flux_linkage_openloop, request_hall_foc, request_motor_rl,
+    request_nrf_pairing,
+};
+use controller_core::device_code::{
+    encode_lisp_set_running, parse_bool_ack, parse_lisp_print, parse_lisp_stats, CodeUpload,
+    CodeUploadTarget, ERASE_LISP, ERASE_QML_APP, LISP_SET_RUNNING,
+};
 use controller_core::device_files::{DirectoryListing, FileDownload, FileMutation};
 use controller_core::diagnostics::DiagnosticSnapshot;
+use controller_core::firmware::{FirmwareTransfer, HexImage, StagedApplication};
 use controller_core::frame::{encode, Decoder};
 use controller_core::input_mapping::InputMapping;
 use controller_core::legacy_backups::{self, LegacyBackup};
+use controller_core::lisp::LispSource;
+use controller_core::motor_model::{model_motor, MotorSpec};
+use controller_core::package::{pack_device_qml, Package, PackageField};
 use controller_core::read_command::ReadCommand;
+use controller_core::sampled_data::{
+    compute_spectrum, encode_sample_request, fir_lowpass, parse_sample, DebugSamplingMode,
+    SAMPLE_PRINT,
+};
 use controller_core::setup::{NewMotorSetup, SetupInput};
 use controller_core::telemetry::{MotorTelemetry, SetupTelemetry, MOTOR_VALUES, SETUP_VALUES};
-use controller_core::version::FirmwareVersion;
+use controller_core::terminal::parse_print;
+use controller_core::version::{FirmwareVersion, FORWARD_CAN_COMMAND};
 use virtual_controller::{VirtualController, DEMO_CAN_ID};
 use wasm_bindgen::prelude::*;
 
@@ -22,6 +43,7 @@ pub struct Workspace {
     schema: Schema,
     baseline: Configuration,
     baseline_wire: Option<Vec<u8>>,
+    custom_index: Option<u8>,
     draft: Configuration,
     kind: ConfigKind,
 }
@@ -65,6 +87,7 @@ impl Workspace {
             schema,
             baseline,
             baseline_wire: None,
+            custom_index: None,
             draft,
             kind,
         })
@@ -154,6 +177,7 @@ impl Workspace {
         self.draft = snapshot.clone();
         self.baseline = snapshot;
         self.baseline_wire = (!defaults).then(|| body.to_vec());
+        self.custom_index = None;
         Ok(())
     }
 
@@ -171,7 +195,8 @@ impl Workspace {
         let snapshot = self.schema.decode_config(body).map_err(message)?;
         self.draft = snapshot.clone();
         self.baseline = snapshot;
-        self.baseline_wire = None;
+        self.baseline_wire = Some(body.to_vec());
+        self.custom_index = Some(index);
         Ok(())
     }
 
@@ -181,6 +206,39 @@ impl Workspace {
 
     pub fn check_simulated_draft(&self) -> Result<(), String> {
         self.write_plan().map(|_| ())
+    }
+
+    pub fn prepare_device_write(&self, can_id: Option<u8>) -> Result<String, String> {
+        let plan = self.write_plan()?;
+        let write_payload = plan.request(can_id).map_err(message)?;
+        json(&serde_json::json!({
+            "read_command": plan.read_command(),
+            "write_command_id": plan.write_command_id(),
+            "write_payload": write_payload,
+            "snapshot_xml": self.baseline.to_xml(&self.schema, self.kind),
+        }))
+    }
+
+    pub fn check_device_baseline(&self, reply: &[u8]) -> Result<(), String> {
+        self.write_plan()?.check_baseline(reply).map_err(message)
+    }
+
+    pub fn accept_device_write_ack(&self, reply: &[u8]) -> Result<(), String> {
+        let plan = self.write_plan()?;
+        if !plan.accepts_acknowledgement(reply) {
+            return Err(message(WritePlanError::MissingAcknowledgement));
+        }
+        Ok(())
+    }
+
+    pub fn verify_device_readback(&mut self, reply: &[u8]) -> Result<(), String> {
+        let plan = self.write_plan()?;
+        plan.verify(reply).map_err(message)?;
+        if let Some(index) = self.custom_index {
+            self.use_custom_config(reply, index)
+        } else {
+            self.use_wire_config(reply, false)
+        }
     }
 
     pub fn apply_simulated(&mut self, peer: &mut Simulator, forwarded: bool) -> Result<(), String> {
@@ -194,15 +252,23 @@ impl Workspace {
             .ok_or_else(|| message(WritePlanError::MissingAcknowledgement))?;
         let readback = peer.query(&read, target)?;
         plan.verify(&readback).map_err(message)?;
-        self.use_wire_config(&readback, false)
+        if let Some(index) = self.custom_index {
+            self.use_custom_config(&readback, index)
+        } else {
+            self.use_wire_config(&readback, false)
+        }
     }
 
     fn write_plan(&self) -> Result<ConfigWritePlan, String> {
         let original = self
             .baseline_wire
             .as_deref()
-            .ok_or("load a controller snapshot before applying changes")?;
-        ConfigWritePlan::new(&self.schema, self.kind, original, &self.draft).map_err(message)
+            .ok_or("read a configuration snapshot from the controller before writing")?;
+        if let Some(index) = self.custom_index {
+            ConfigWritePlan::new_custom(&self.schema, index, original, &self.draft).map_err(message)
+        } else {
+            ConfigWritePlan::new(&self.schema, self.kind, original, &self.draft).map_err(message)
+        }
     }
 }
 
@@ -258,6 +324,153 @@ impl Simulator {
             return Err("invalid virtual throttle value or unavailable virtual motor".into());
         }
         Ok(())
+    }
+
+    pub fn send_control(&mut self, command_json: &str, can_id: Option<u8>) -> Result<(), String> {
+        let command: ControlCommand = serde_json::from_str(command_json).map_err(message)?;
+        let payload = command.encode(can_id).map_err(message)?;
+        let request = encode(&payload).map_err(message)?;
+        self.0.receive(&request, |_| {});
+        Ok(())
+    }
+
+    pub fn calibrate_imu(&mut self, yaw_deg: f64, can_id: Option<u8>) -> Result<String, String> {
+        let payload = ImuCalibration::request(yaw_deg, can_id).map_err(message)?;
+        let reply = self
+            .exchange(&payload, |frame| {
+                frame.first() == Some(&GET_IMU_CALIBRATION)
+            })
+            .ok_or("virtual controller did not return IMU calibration")?;
+        let cal = ImuCalibration::parse(&reply).map_err(message)?;
+        json(&cal)
+    }
+
+    pub fn capture_samples(
+        &mut self,
+        mode: u8,
+        count: u16,
+        decimation: u8,
+        can_id: Option<u8>,
+    ) -> Result<String, String> {
+        let mode = DebugSamplingMode::from_wire(mode).ok_or("unknown sampling mode")?;
+        let payload =
+            encode_sample_request(mode, count, decimation, false, can_id).map_err(message)?;
+        let request = encode(&payload).map_err(message)?;
+        let mut decoder = Decoder::default();
+        let mut samples = Vec::new();
+        self.0.receive(&request, |wire| {
+            decoder.push(wire, |frame| {
+                if frame.first() == Some(&SAMPLE_PRINT) {
+                    if let Ok(point) = parse_sample(frame) {
+                        samples.push(point);
+                    }
+                }
+            });
+        });
+        json(&samples)
+    }
+
+    pub fn upload_lisp(&mut self, source: &str, can_id: Option<u8>) -> Result<(), String> {
+        let bundle = LispSource {
+            source: source.to_owned(),
+            imports: Vec::new(),
+        }
+        .to_bytes()
+        .map_err(message)?;
+        let mut upload = CodeUpload::new(CodeUploadTarget::Lisp, bundle).map_err(message)?;
+        while let Some(request) = upload.next_request(can_id) {
+            let expected = request[usize::from(can_id.is_some()) * 2];
+            let reply = self
+                .exchange(&request, |frame| frame.first() == Some(&expected))
+                .ok_or("virtual controller did not acknowledge LispBM upload")?;
+            upload.accept(&reply).map_err(message)?;
+        }
+        Ok(())
+    }
+
+    pub fn erase_lisp(&mut self, can_id: Option<u8>) -> Result<(), String> {
+        let payload = match can_id {
+            None => vec![ERASE_LISP],
+            Some(node) => vec![
+                controller_core::version::FORWARD_CAN_COMMAND,
+                node,
+                ERASE_LISP,
+            ],
+        };
+        let reply = self
+            .exchange(&payload, |frame| frame.first() == Some(&ERASE_LISP))
+            .ok_or("virtual controller did not acknowledge LispBM erase")?;
+        if !parse_bool_ack(ERASE_LISP, &reply).map_err(message)? {
+            return Err("virtual controller rejected LispBM erase".into());
+        }
+        Ok(())
+    }
+
+    pub fn set_lisp_running(&mut self, running: bool, can_id: Option<u8>) -> Result<bool, String> {
+        let payload = encode_lisp_set_running(running, can_id);
+        let reply = self
+            .exchange(&payload, |frame| frame.first() == Some(&LISP_SET_RUNNING))
+            .ok_or("virtual controller did not reply to LispBM state change")?;
+        parse_bool_ack(LISP_SET_RUNNING, &reply).map_err(message)
+    }
+
+    pub fn can_status_frames(&self) -> Result<String, String> {
+        let frames: Vec<_> = self
+            .0
+            .can_status_frames()
+            .into_iter()
+            .map(|(id, extended, data)| {
+                let decoded = decode_vesc_status(id, extended, &data);
+                serde_json::json!({
+                    "id": id,
+                    "extended": extended,
+                    "data": data,
+                    "vesc": decoded,
+                })
+            })
+            .collect();
+        json(&frames)
+    }
+
+    pub fn exchange_raw(
+        &mut self,
+        payload: &[u8],
+        expected_reply_id: Option<u8>,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let request = encode(payload).map_err(message)?;
+        let mut reply = None;
+        let mut decoder = Decoder::default();
+        self.0.receive(&request, |wire| {
+            decoder.push(wire, |frame| {
+                if reply.is_none() && expected_reply_id.is_some_and(|id| frame.first() == Some(&id))
+                {
+                    reply = Some(frame.to_vec());
+                }
+            });
+        });
+        if expected_reply_id.is_some() && reply.is_none() {
+            return Err("controller did not reply".into());
+        }
+        Ok(reply)
+    }
+
+    pub fn collect_frames(
+        &mut self,
+        payload: &[u8],
+        reply_id: u8,
+        max_frames: usize,
+    ) -> Result<String, String> {
+        let request = encode(payload).map_err(message)?;
+        let mut frames: Vec<Vec<u8>> = Vec::new();
+        let mut decoder = Decoder::default();
+        self.0.receive(&request, |wire| {
+            decoder.push(wire, |frame| {
+                if frames.len() < max_frames && frame.first() == Some(&reply_id) {
+                    frames.push(frame.to_vec());
+                }
+            });
+        });
+        json(&frames)
     }
 }
 
@@ -349,6 +562,58 @@ pub fn calculate_setup(input: &str) -> Result<String, String> {
 #[wasm_bindgen]
 pub fn can_scan_json(payload: &[u8]) -> Result<String, String> {
     json(&controller_core::can::scan_nodes(payload).map_err(message)?)
+}
+
+#[wasm_bindgen]
+pub fn terminal_print_text(payload: &[u8]) -> Result<String, String> {
+    parse_print(payload).map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn lisp_stats_json(payload: &[u8]) -> Result<String, String> {
+    json(&parse_lisp_stats(payload).map_err(message)?)
+}
+
+#[wasm_bindgen]
+pub fn lisp_print_text(payload: &[u8]) -> Result<String, String> {
+    parse_lisp_print(payload).map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn compute_fft_json(samples: &[f64], sample_rate_hz: f64) -> Result<String, String> {
+    json(&compute_spectrum(samples, sample_rate_hz))
+}
+
+#[wasm_bindgen]
+pub fn filter_signal_json(
+    samples: &[f64],
+    cutoff: f64,
+    taps: usize,
+    hamming: bool,
+) -> Result<String, String> {
+    json(&fir_lowpass(samples, cutoff, taps, hamming))
+}
+
+#[wasm_bindgen]
+pub fn parse_dbc_json(input: &str) -> Result<String, String> {
+    json(&DbcDatabase::parse(input).map_err(message)?)
+}
+
+#[wasm_bindgen]
+pub fn decode_can_frame_json(
+    id: u32,
+    extended: bool,
+    data: &[u8],
+    dbc_text: Option<String>,
+) -> Result<String, String> {
+    let vesc = decode_vesc_status(id, extended, data);
+    let dbc = match dbc_text {
+        Some(text) if !text.trim().is_empty() => DbcDatabase::parse(&text)
+            .map_err(message)?
+            .decode_frame(id, extended, data),
+        _ => None,
+    };
+    json(&serde_json::json!({ "vesc": vesc, "dbc": dbc }))
 }
 
 fn json<T: serde::Serialize>(value: &T) -> Result<String, String> {
@@ -644,4 +909,403 @@ impl DeviceFile {
     pub fn accept(&mut self, reply: &[u8]) -> Result<Vec<u8>, String> {
         Ok(self.0.accept(reply).map_err(message)?.to_vec())
     }
+}
+
+/// Generic framed raw payload exchange for Web Serial / Web Bluetooth transports.
+#[wasm_bindgen]
+pub struct RawWireExchange {
+    expected_reply_id: Option<u8>,
+    decoder: Decoder,
+}
+
+#[wasm_bindgen]
+impl RawWireExchange {
+    #[wasm_bindgen(constructor)]
+    pub fn new(expected_reply_id: Option<u8>) -> Self {
+        Self {
+            expected_reply_id,
+            decoder: Decoder::default(),
+        }
+    }
+
+    pub fn encode_request(payload: &[u8]) -> Result<Vec<u8>, String> {
+        encode(payload).map_err(message)
+    }
+
+    pub fn receive(&mut self, chunk: &[u8]) -> Option<Vec<u8>> {
+        let expected = self.expected_reply_id?;
+        let mut reply = None;
+        self.decoder.push(chunk, |frame| {
+            if reply.is_none() && frame.first() == Some(&expected) {
+                reply = Some(frame.to_vec());
+            }
+        });
+        reply
+    }
+
+    pub fn receive_all(&mut self, chunk: &[u8]) -> Result<String, String> {
+        let Some(expected) = self.expected_reply_id else {
+            return Ok("[]".into());
+        };
+        let mut replies: Vec<Vec<u8>> = Vec::new();
+        self.decoder.push(chunk, |frame| {
+            if frame.first() == Some(&expected) {
+                replies.push(frame.to_vec());
+            }
+        });
+        json(&replies)
+    }
+}
+
+#[wasm_bindgen]
+pub fn encode_control_payload(command_json: &str, can_id: Option<u8>) -> Result<Vec<u8>, String> {
+    let command: ControlCommand = serde_json::from_str(command_json).map_err(message)?;
+    command.encode(can_id).map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn encode_imu_cal_payload(yaw_deg: f64, can_id: Option<u8>) -> Result<Vec<u8>, String> {
+    ImuCalibration::request(yaw_deg, can_id).map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn parse_imu_cal_json(reply: &[u8]) -> Result<String, String> {
+    json(&ImuCalibration::parse(reply).map_err(message)?)
+}
+
+#[wasm_bindgen]
+pub fn encode_sample_payload(
+    mode: u8,
+    count: u16,
+    decimation: u8,
+    can_id: Option<u8>,
+) -> Result<Vec<u8>, String> {
+    let mode = DebugSamplingMode::from_wire(mode).ok_or("unknown sampling mode")?;
+    encode_sample_request(mode, count, decimation, false, can_id).map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn parse_samples_json(frames_json: &str) -> Result<String, String> {
+    let frames: Vec<Vec<u8>> = serde_json::from_str(frames_json).map_err(message)?;
+    let mut points = Vec::with_capacity(frames.len());
+    for frame in &frames {
+        if frame.first() == Some(&SAMPLE_PRINT) {
+            points.push(parse_sample(frame).map_err(message)?);
+        }
+    }
+    json(&points)
+}
+
+#[wasm_bindgen]
+pub fn encode_detect_rl(can_id: Option<u8>) -> Vec<u8> {
+    request_motor_rl(can_id)
+}
+
+#[wasm_bindgen]
+pub fn parse_detect_rl_json(reply: &[u8]) -> Result<String, String> {
+    json(&parse_motor_rl(reply).map_err(message)?)
+}
+
+#[wasm_bindgen]
+pub fn encode_detect_flux(
+    current_a: f64,
+    erpm_per_sec: f64,
+    duty: f64,
+    resistance_ohm: f64,
+    inductance_h: f64,
+    can_id: Option<u8>,
+) -> Result<Vec<u8>, String> {
+    request_flux_linkage_openloop(
+        current_a,
+        erpm_per_sec,
+        duty,
+        resistance_ohm,
+        inductance_h,
+        can_id,
+    )
+    .map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn parse_detect_flux_json(reply: &[u8]) -> Result<String, String> {
+    json(&parse_flux_linkage_openloop(reply).map_err(message)?)
+}
+
+#[wasm_bindgen]
+pub fn encode_detect_hall(current_a: f64, can_id: Option<u8>) -> Result<Vec<u8>, String> {
+    request_hall_foc(current_a, can_id).map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn parse_detect_hall_json(reply: &[u8]) -> Result<String, String> {
+    json(&parse_hall_foc(reply).map_err(message)?)
+}
+
+#[wasm_bindgen]
+pub fn encode_detect_encoder(current_a: f64, can_id: Option<u8>) -> Result<Vec<u8>, String> {
+    request_encoder(current_a, can_id).map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn parse_detect_encoder_json(reply: &[u8]) -> Result<String, String> {
+    json(&parse_encoder(reply).map_err(message)?)
+}
+
+#[wasm_bindgen]
+pub fn encode_nrf_pairing(timeout_ms: i32, can_id: Option<u8>) -> Result<Vec<u8>, String> {
+    request_nrf_pairing(timeout_ms, can_id).map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn parse_nrf_pairing_json(reply: &[u8]) -> Result<String, String> {
+    json(&parse_nrf_pairing(reply).map_err(message)?)
+}
+
+#[wasm_bindgen]
+pub fn encode_file_mutation_payload(
+    kind: &str,
+    path: &str,
+    offset: u32,
+    total: u32,
+    data: &[u8],
+    can_id: Option<u8>,
+) -> Result<Vec<u8>, String> {
+    let mutation = match kind {
+        "write" => FileMutation::Write {
+            path,
+            offset,
+            total,
+            data,
+        },
+        "mkdir" => FileMutation::CreateDirectory(path),
+        "remove" => FileMutation::Remove(path),
+        _ => return Err("unknown file mutation".into()),
+    };
+    let req = mutation.request().map_err(message)?;
+    Ok(match can_id {
+        None => req,
+        Some(node) => {
+            let mut out = Vec::with_capacity(2 + req.len());
+            out.push(FORWARD_CAN_COMMAND);
+            out.push(node);
+            out.extend_from_slice(&req);
+            out
+        }
+    })
+}
+
+#[wasm_bindgen]
+pub fn verify_file_mutation_reply(
+    kind: &str,
+    path: &str,
+    offset: u32,
+    total: u32,
+    data: &[u8],
+    reply: &[u8],
+) -> Result<(), String> {
+    let mutation = match kind {
+        "write" => FileMutation::Write {
+            path,
+            offset,
+            total,
+            data,
+        },
+        "mkdir" => FileMutation::CreateDirectory(path),
+        "remove" => FileMutation::Remove(path),
+        _ => return Err("unknown file mutation".into()),
+    };
+    mutation.accept(reply).map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn encode_lisp_running_payload(running: bool, can_id: Option<u8>) -> Vec<u8> {
+    encode_lisp_set_running(running, can_id)
+}
+
+#[wasm_bindgen]
+pub fn encode_code_erase_payload(target: &str, can_id: Option<u8>) -> Result<Vec<u8>, String> {
+    let cmd = match target {
+        "lisp" => ERASE_LISP,
+        "qml" => ERASE_QML_APP,
+        _ => return Err("unknown code slot".into()),
+    };
+    Ok(match can_id {
+        None => vec![cmd],
+        Some(node) => vec![FORWARD_CAN_COMMAND, node, cmd],
+    })
+}
+
+#[wasm_bindgen]
+pub fn parse_code_bool_ack(expected_cmd: u8, reply: &[u8]) -> Result<bool, String> {
+    parse_bool_ack(expected_cmd, reply).map_err(message)
+}
+
+#[wasm_bindgen]
+pub struct CodeUploadSession(CodeUpload);
+
+#[wasm_bindgen]
+impl CodeUploadSession {
+    pub fn lisp(source: &str) -> Result<CodeUploadSession, String> {
+        let bundle = LispSource {
+            source: source.to_owned(),
+            imports: Vec::new(),
+        }
+        .to_bytes()
+        .map_err(message)?;
+        Ok(Self(
+            CodeUpload::new(CodeUploadTarget::Lisp, bundle).map_err(message)?,
+        ))
+    }
+
+    pub fn lisp_raw(bytes: &[u8]) -> Result<CodeUploadSession, String> {
+        Ok(Self(
+            CodeUpload::new(CodeUploadTarget::Lisp, bytes.to_vec()).map_err(message)?,
+        ))
+    }
+
+    pub fn qml(source: &str, fullscreen: bool) -> Result<CodeUploadSession, String> {
+        let packed = pack_device_qml(source, fullscreen).map_err(message)?;
+        Ok(Self(
+            CodeUpload::new(CodeUploadTarget::QmlApplication, packed).map_err(message)?,
+        ))
+    }
+
+    pub fn next_request(&self, can_id: Option<u8>) -> Option<Vec<u8>> {
+        self.0.next_request(can_id)
+    }
+
+    pub fn accept(&mut self, reply: &[u8]) -> Result<bool, String> {
+        self.0.accept(reply).map_err(message)
+    }
+}
+
+#[wasm_bindgen]
+pub struct FirmwareFlashSession(FirmwareTransfer);
+
+#[wasm_bindgen]
+impl FirmwareFlashSession {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        input: &[u8],
+        format: &str,
+        can_id: Option<u8>,
+    ) -> Result<FirmwareFlashSession, String> {
+        let raw_image = match format {
+            "bin" => input.to_vec(),
+            "hex" => {
+                let image = HexImage::parse(std::str::from_utf8(input).map_err(message)?)
+                    .map_err(message)?;
+                image.flatten().map_err(message)?.1
+            }
+            "staged" => StagedApplication::parse(input)
+                .map_err(message)?
+                .unpack()
+                .map_err(message)?,
+            _ => return Err("unknown firmware image format".into()),
+        };
+        Ok(Self(
+            FirmwareTransfer::new(&raw_image, can_id).map_err(message)?,
+        ))
+    }
+
+    pub fn staged_bytes(&self) -> usize {
+        self.0.staged_bytes()
+    }
+
+    pub fn acknowledged_bytes(&self) -> usize {
+        self.0.acknowledged_bytes()
+    }
+
+    pub fn state_json(&self) -> Result<String, String> {
+        json(&self.0.state())
+    }
+
+    pub fn next_request(&mut self) -> Option<Vec<u8>> {
+        self.0.next_request()
+    }
+
+    pub fn acknowledge(&mut self, reply: &[u8]) -> Result<(), String> {
+        self.0.acknowledge(reply).map_err(message)
+    }
+
+    pub fn cancel(&mut self) {
+        self.0.cancel();
+    }
+}
+
+#[wasm_bindgen]
+pub fn build_package_bytes(
+    name: &str,
+    description_md: &str,
+    lisp_source: &str,
+    qml_source: &str,
+    fullscreen: bool,
+) -> Result<Vec<u8>, String> {
+    let mut fields = Vec::new();
+    if !name.trim().is_empty() {
+        fields.push(PackageField {
+            name: "name".into(),
+            data: name.trim().as_bytes().to_vec(),
+        });
+    }
+    if !description_md.trim().is_empty() {
+        fields.push(PackageField {
+            name: "description_md".into(),
+            data: description_md.as_bytes().to_vec(),
+        });
+    }
+    if !lisp_source.trim().is_empty() {
+        let bundle = LispSource {
+            source: lisp_source.to_owned(),
+            imports: Vec::new(),
+        }
+        .to_bytes()
+        .map_err(message)?;
+        fields.push(PackageField {
+            name: "lispData".into(),
+            data: bundle,
+        });
+    }
+    if !qml_source.trim().is_empty() {
+        fields.push(PackageField {
+            name: "qmlFile".into(),
+            data: qml_source.as_bytes().to_vec(),
+        });
+        fields.push(PackageField {
+            name: "qmlIsFullscreen".into(),
+            data: vec![u8::from(fullscreen)],
+        });
+    }
+    if fields.is_empty() {
+        return Err("add at least a package name, LispBM source, or QML interface".into());
+    }
+    let pkg = Package::from_fields(fields).map_err(message)?;
+    pkg.to_bytes().map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn model_motor_json(spec_json: &str, steps: usize) -> Result<String, String> {
+    let spec: MotorSpec = serde_json::from_str(spec_json).map_err(message)?;
+    json(&model_motor(&spec, steps).map_err(message)?)
+}
+
+#[wasm_bindgen]
+pub fn encode_can_fwd_frame_payload(
+    id: u32,
+    extended: bool,
+    data: &[u8],
+    can_id: Option<u8>,
+) -> Result<Vec<u8>, String> {
+    let payload =
+        controller_core::can::encode_can_fwd_frame(id, extended, data).map_err(message)?;
+    Ok(match can_id {
+        None => payload,
+        Some(node) => {
+            let mut wrapped = Vec::with_capacity(payload.len() + 2);
+            wrapped.push(FORWARD_CAN_COMMAND);
+            wrapped.push(node);
+            wrapped.extend_from_slice(&payload);
+            wrapped
+        }
+    })
 }

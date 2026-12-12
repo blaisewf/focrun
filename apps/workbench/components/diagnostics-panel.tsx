@@ -1,22 +1,23 @@
 "use client";
 
-import { Checkbox } from "@/components/ui/checkbox";
-import { Select } from "@/components/ui/select";
-import { WorkspaceHeading } from "@/components/workspace-heading";
-import { ClipboardCheck, Crosshair, Pause, Play, RefreshCw } from "lucide-react";
+import { ClipboardCheck, Crosshair, Pause, Play, RefreshCw, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { ControlHelp, DescribedButton } from "@/components/control-help";
-import type { DiagnosticKind, DiagnosticSnapshot, InputMapping, InputRange } from "@/lib/workspace";
+import { ControlHelp } from "@/components/control-help";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { WorkspaceHeading } from "@/components/workspace-heading";
+import type { ControlCommand, DiagnosticKind, DiagnosticSnapshot, ImuCalibration, InputMapping, InputRange } from "@/lib/workspace";
 
 const tabs = [
-  ["bms", "Battery management", "Read pack voltage, individual cell voltages, temperatures and balancing status."],
-  ["imu", "IMU", "Read orientation, acceleration, rotation and magnetic field measurements."],
-  ["stats", "Ride statistics", "Read the controller’s averages, peaks and elapsed time."],
-  ["gnss", "GNSS", "Read the latest location, movement and fix age reported by the controller."],
-  ["ppm", "PPM input", "Read the receiver’s last pulse width and the current value decoded using the controller’s PPM settings."],
-  ["adc", "Analog (ADC) inputs", "Read both analog channels to see the measured voltages and the levels calculated from the controller’s input settings."],
-  ["nunchuk", "Nunchuk input", "Read the current decoded position of the Nunchuk joystick’s forward and reverse axis."],
+  ["bms", "BMS"],
+  ["imu", "IMU"],
+  ["stats", "Ride stats"],
+  ["gnss", "GNSS"],
+  ["ppm", "PPM input"],
+  ["adc", "ADC inputs"],
+  ["nunchuk", "Nunchuk"],
 ] as const;
 
 type Field = readonly [key: string, label: string, unit?: string, scale?: number];
@@ -29,8 +30,7 @@ type Capture = {
 };
 
 function includeSample(range: InputRange | null, sample: number): InputRange {
-  return range ? { min: Math.min(range.min, sample), max: Math.max(range.max, sample) }
-    : { min: sample, max: sample };
+  return range ? { min: Math.min(range.min, sample), max: Math.max(range.max, sample) } : { min: sample, max: sample };
 }
 
 function rawInput(snapshot: DiagnosticSnapshot | null) {
@@ -54,34 +54,30 @@ const bmsFields: Field[] = [
   ["pack_voltage_v", "Pack voltage", "V"], ["charge_voltage_v", "Charge voltage", "V"],
   ["input_current_a", "Input current", "A"], ["measured_current_a", "Measured current", "A"],
   ["charge_ratio", "State of charge", "%", 100], ["health_ratio", "State of health", "%", 100],
-  ["amp_hours", "Amp-hour counter", "Ah"], ["watt_hours", "Watt-hour counter", "Wh"],
-  ["chip_temperature_c", "Monitor temperature", "°C"],
-  ["humidity_sensor_temperature_c", "Humidity sensor temperature", "°C"],
-  ["highest_cell_temperature_c", "Highest cell temperature", "°C"],
-  ["humidity_percent", "Humidity", "%"], ["pressure_pa", "Pressure", "Pa"],
-  ["can_id", "CAN ID"], ["data_version", "Data version"], ["status", "Battery status"],
+  ["amp_hours", "Amp-hours", "Ah"], ["watt_hours", "Watt-hours", "Wh"],
+  ["chip_temperature_c", "Monitor temp", "°C"], ["highest_cell_temperature_c", "Max cell temp", "°C"],
+  ["humidity_percent", "Humidity", "%"], ["status", "BMS status"],
 ];
 
 const totalFields: Field[] = [
-  ["amp_hours_charged", "Total charge", "Ah"], ["watt_hours_charged", "Total charge energy", "Wh"],
-  ["amp_hours_discharged", "Total discharge", "Ah"], ["watt_hours_discharged", "Total discharge energy", "Wh"],
+  ["amp_hours_charged", "Total charge", "Ah"], ["watt_hours_charged", "Charge energy", "Wh"],
+  ["amp_hours_discharged", "Total discharge", "Ah"], ["watt_hours_discharged", "Discharge energy", "Wh"],
 ];
 
 const statsFields: Field[] = [
   ["average_speed_m_s", "Average speed", "m/s"], ["peak_speed_m_s", "Peak speed", "m/s"],
   ["average_power_w", "Average power", "W"], ["peak_power_w", "Peak power", "W"],
   ["average_current_a", "Average current", "A"], ["peak_current_a", "Peak current", "A"],
-  ["average_fet_temperature_c", "Average FET temperature", "°C"], ["peak_fet_temperature_c", "Peak FET temperature", "°C"],
-  ["average_motor_temperature_c", "Average motor temperature", "°C"], ["peak_motor_temperature_c", "Peak motor temperature", "°C"],
+  ["average_fet_temperature_c", "Avg FET temp", "°C"], ["peak_fet_temperature_c", "Peak FET temp", "°C"],
+  ["average_motor_temperature_c", "Avg motor temp", "°C"], ["peak_motor_temperature_c", "Peak motor temp", "°C"],
   ["elapsed_s", "Elapsed time", "s"],
 ];
 
 const gnssFields: Field[] = [
   ["latitude_deg", "Latitude", "°"], ["longitude_deg", "Longitude", "°"],
   ["altitude_m", "Altitude", "m"], ["speed_m_s", "Ground speed", "m/s"],
-  ["horizontal_dilution", "Horizontal dilution of precision"], ["age_s", "Fix age", "s"],
-  ["year", "Fix year"], ["month", "Fix month"], ["day", "Fix day"],
-  ["milliseconds_today", "Milliseconds since midnight", "ms"],
+  ["horizontal_dilution", "HDOP"], ["age_s", "Fix age", "s"],
+  ["year", "Year"], ["month", "Month"], ["day", "Day"],
 ];
 
 function measurements(values: Record<string, unknown>, fields: Field[]): Measurement[] {
@@ -93,15 +89,15 @@ function measurements(values: Record<string, unknown>, fields: Field[]): Measure
 
 function format(value: unknown, unit?: string) {
   if (typeof value === "string" && value.trim()) return value;
-  if (typeof value !== "number") return "Unavailable";
+  if (typeof value !== "number") return "—";
   const digits = unit === "°" ? 7 : 3;
   return value.toLocaleString(undefined, { maximumFractionDigits: digits }) + (unit ? " " + unit : "");
 }
 
 function Readings({ rows }: { rows: Measurement[] }) {
-  return <dl className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+  return <dl className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
     {rows.map(([label, value, unit]) => <div key={label} className="bg-card px-4 py-3">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-1 break-words font-medium tabular-nums">{format(value, unit)}</dd>
     </div>)}
   </dl>;
@@ -116,13 +112,13 @@ function Details({ snapshot }: { snapshot: DiagnosticSnapshot }) {
       ]} />;
     case "adc":
       return <Readings rows={[
-        ["ADC 1 decoded level", snapshot.values.level_1 * 100, "%"],
+        ["ADC 1 level", snapshot.values.level_1 * 100, "%"],
         ["ADC 1 voltage", snapshot.values.voltage_1_v, "V"],
-        ["ADC 2 decoded level", snapshot.values.level_2 * 100, "%"],
+        ["ADC 2 level", snapshot.values.level_2 * 100, "%"],
         ["ADC 2 voltage", snapshot.values.voltage_2_v, "V"],
       ]} />;
     case "nunchuk":
-      return <Readings rows={[["Decoded joystick level", snapshot.values.level * 100, "%"]]} />;
+      return <Readings rows={[["Joystick level", snapshot.values.level * 100, "%"]]} />;
     case "stats":
       return <Readings rows={measurements(snapshot.values, statsFields)} />;
     case "gnss":
@@ -132,31 +128,71 @@ function Details({ snapshot }: { snapshot: DiagnosticSnapshot }) {
       const axes = ["X", "Y", "Z"];
       const vector = (labels: string[], data: (number | null)[], unit?: string): Measurement[] =>
         labels.map((label, index) => [label, data[index], unit]);
-      return <Readings rows={[
-        ...vector(["Roll", "Pitch", "Yaw"], values.attitude_rad, "rad"),
-        ...vector(axes.map(axis => "Acceleration " + axis), values.acceleration_g, "g"),
-        ...vector(axes.map(axis => "Rotation " + axis), values.rotation_deg_s, "°/s"),
-        ...vector(axes.map(axis => "Magnetic field " + axis), values.magnetic_field),
-        ...vector(["W", ...axes].map(axis => "Quaternion " + axis), values.quaternion),
-        ["Controller ID", values.controller_id],
-      ]} />;
+      const rollDeg = ((values.attitude_rad[0] ?? 0) * 180) / Math.PI;
+      const pitchDeg = ((values.attitude_rad[1] ?? 0) * 180) / Math.PI;
+      const yawDeg = ((values.attitude_rad[2] ?? 0) * 180) / Math.PI;
+      const pitchShift = Math.max(-28, Math.min(28, pitchDeg * 0.6));
+      return <>
+        <div className="grid items-center gap-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-[auto_1fr]">
+          <svg viewBox="0 0 120 120" className="size-24 shrink-0" role="img" aria-label={`IMU attitude roll ${rollDeg.toFixed(1)}°, pitch ${pitchDeg.toFixed(1)}°, yaw ${yawDeg.toFixed(1)}°`}>
+            <defs><clipPath id="imu-horizon-clip"><circle cx="60" cy="60" r="52" /></clipPath></defs>
+            <circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.5" />
+            <g clipPath="url(#imu-horizon-clip)">
+              <g transform={`rotate(${-rollDeg} 60 60) translate(0 ${pitchShift})`}>
+                <rect x="-20" y="-20" width="160" height="80" fill="#1d2b3a" />
+                <rect x="-20" y="60" width="160" height="80" fill="#2a241d" />
+                <line x1="-20" y1="60" x2="140" y2="60" stroke="#fafafa" strokeWidth="1.5" />
+              </g>
+            </g>
+            <path d="M36 60 H52 M68 60 H84 M60 54 V66" stroke="#fafafa" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <dl className="grid gap-3 text-sm sm:grid-cols-3">
+            <div><dt className="text-xs text-muted-foreground">Roll</dt><dd className="mt-1 font-semibold tabular-nums">{rollDeg.toFixed(1)}°</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Pitch</dt><dd className="mt-1 font-semibold tabular-nums">{pitchDeg.toFixed(1)}°</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Yaw</dt><dd className="mt-1 font-semibold tabular-nums">{yawDeg.toFixed(1)}°</dd></div>
+          </dl>
+        </div>
+        <Readings rows={[
+          ...vector(axes.map(axis => "Accel " + axis), values.acceleration_g, "g"),
+          ...vector(axes.map(axis => "Gyro " + axis), values.rotation_deg_s, "°/s"),
+          ...vector(axes.map(axis => "Mag " + axis), values.magnetic_field),
+          ...vector(["W", ...axes].map(axis => "Quat " + axis), values.quaternion),
+        ]} />
+      </>;
     }
     case "bms": {
       const values = snapshot.values;
+      const voltages = values.cells.map(c => c.voltage_v);
+      const minV = voltages.length ? Math.min(...voltages) : 0;
+      const maxV = voltages.length ? Math.max(...voltages) : 0;
+      const deltaMv = (maxV - minV) * 1000;
       return <>
         <Readings rows={[
           ...measurements(values, bmsFields),
           ...measurements(values.totals ?? {}, totalFields),
         ]} />
-        {values.cells.length > 0 ? <section className="space-y-2" aria-labelledby="cell-voltages">
-          <h2 id="cell-voltages" className="text-lg font-semibold">Cell voltages</h2>
-          <Readings rows={values.cells.map((cell, index) => [
-            "Cell " + (index + 1),
-            format(cell.voltage_v, "V") + (cell.balancing ? " · Balancing" : ""),
-          ])} />
+        {values.cells.length > 0 ? <section className="space-y-3 rounded-lg border border-border bg-card p-4" aria-labelledby="cell-voltages">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="cell-voltages" className="text-sm font-semibold">Cell voltages ({values.cells.length}S)</h2>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Min {minV.toFixed(3)} V · Max {maxV.toFixed(3)} V · Spread {deltaMv.toFixed(1)} mV
+            </p>
+          </div>
+          <div className="grid gap-2" aria-label="Cell balance bars">
+            {values.cells.map((cell, index) => {
+              const pct = Math.max(0, Math.min(100, ((cell.voltage_v - 2.8) / (4.25 - 2.8)) * 100));
+              return <div key={index} className="grid grid-cols-[4rem_1fr_auto] items-center gap-3 text-xs">
+                <span className="text-muted-foreground">Cell {index + 1}</span>
+                <div className="h-2 overflow-hidden rounded-lg bg-muted">
+                  <div className={"h-full rounded-lg " + (cell.balancing ? "bg-foreground" : "bg-muted-foreground")} style={{ width: `${pct}%` }} />
+                </div>
+                <span className="font-mono tabular-nums">{cell.voltage_v.toFixed(3)} V{cell.balancing ? " · Bal" : ""}</span>
+              </div>;
+            })}
+          </div>
         </section> : null}
         {values.sensor_temperatures_c.length > 0 ? <section className="space-y-2" aria-labelledby="bms-sensors">
-          <h2 id="bms-sensors" className="text-lg font-semibold">Temperature sensors</h2>
+          <h2 id="bms-sensors" className="text-sm font-semibold">Temperature sensors</h2>
           <Readings rows={values.sensor_temperatures_c.map((temperature, index) => ["Sensor " + (index + 1), temperature, "°C"])} />
         </section> : null}
       </>;
@@ -164,10 +200,13 @@ function Details({ snapshot }: { snapshot: DiagnosticSnapshot }) {
   }
 }
 
-export function DiagnosticsPanel({ read, source, suspended, mappingMessage, onStageMapping }: {
+export function DiagnosticsPanel({ connected, read, source, suspended, onSendControl, onCalibrateImu, mappingMessage, onStageMapping }: {
+  connected: boolean;
   read: (kind: DiagnosticKind) => Promise<DiagnosticSnapshot>;
   source: string;
   suspended: boolean;
+  onSendControl?: (command: ControlCommand) => Promise<void>;
+  onCalibrateImu?: (yawDeg: number) => Promise<ImuCalibration>;
   mappingMessage: (kind: InputMapping["kind"], secondary: boolean) => string | null;
   onStageMapping: (input: InputMapping) => Promise<void>;
 }) {
@@ -175,20 +214,20 @@ export function DiagnosticsPanel({ read, source, suspended, mappingMessage, onSt
   const [snapshot, setSnapshot] = useState<DiagnosticSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [monitoring, setMonitoring] = useState(false);
   const [capture, setCapture] = useState<Capture | null>(null);
+  const [imuYaw, setImuYaw] = useState("0");
+  const [imuCal, setImuCal] = useState<ImuCalibration | null>(null);
   const existingRead = useRef(read);
   useEffect(() => { existingRead.current = read; }, [read]);
 
   useEffect(() => {
-    if (!monitoring || suspended) return;
+    if (!connected || !monitoring || suspended) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function monitor() {
-      if (document.hidden) {
-        timer = setTimeout(() => void monitor(), 1000);
-        return;
-      }
+      if (document.hidden) { timer = setTimeout(() => void monitor(), 1000); return; }
       try {
         const values = await existingRead.current(kind);
         if (!active) return;
@@ -205,13 +244,15 @@ export function DiagnosticsPanel({ read, source, suspended, mappingMessage, onSt
     }
     void monitor();
     return () => { active = false; clearTimeout(timer); };
-  }, [kind, monitoring, suspended]);
+  }, [connected, kind, monitoring, suspended]);
 
   const isInput = kind === "ppm" || kind === "adc" || kind === "nunchuk";
 
   async function refresh() {
+    if (!connected) return;
     setBusy(true);
     setError("");
+    setNotice("");
     setSnapshot(null);
     try {
       setSnapshot(await read(kind));
@@ -222,44 +263,122 @@ export function DiagnosticsPanel({ read, source, suspended, mappingMessage, onSt
     }
   }
 
+  async function runControl(command: ControlCommand, message: string) {
+    if (!onSendControl || !connected) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await onSendControl(command);
+      setNotice(message);
+      setSnapshot(await read(kind));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runImuCalibration() {
+    if (!onCalibrateImu || !connected) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const yaw = Number(imuYaw);
+      const result = await onCalibrateImu(Number.isFinite(yaw) ? yaw : 0);
+      setImuCal(result);
+      setNotice("IMU calibration offsets captured from controller.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return <section aria-labelledby="diagnostics-title" className="space-y-4">
-    <WorkspaceHeading id="diagnostics-title" title="Controller diagnostics" description="Read battery, IMU, ride, location and control input measurements from the current source.">
-      <p className="text-sm text-muted-foreground">{source}</p>
-    </WorkspaceHeading>
-    <div className="flex flex-wrap items-start gap-4">
-      <div className="space-y-1.5">
-        <label className="flex flex-col gap-1 text-sm font-medium">
-        Diagnostic data
-        <Select aria-describedby="diagnostic-kind-help" value={kind} disabled={busy || monitoring}
-          onChange={event => {
-            setKind(event.target.value as DiagnosticKind);
-            setSnapshot(null);
-            setCapture(null);
-            setError("");
-          }}>
-          {tabs.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </Select>
-        </label>
-        <ControlHelp id="diagnostic-kind-help">{tabs.find(([id]) => id === kind)?.[2]}</ControlHelp>
-      </div>
-      <DescribedButton description="Request one set of readings. Use the button again for a fresh snapshot." disabled={busy || monitoring} onClick={() => void refresh()}>
-        <RefreshCw aria-hidden="true" /> Read snapshot
-      </DescribedButton>
-      {isInput ? <DescribedButton variant="outline" description={monitoring
-        ? "Stop polling and keep the last values visible."
-        : "Poll the selected input to see how its readings respond to changes in the signal."}
-        disabled={busy} onClick={() => {
+    <WorkspaceHeading id="diagnostics-title" title="Diagnostics" description="Inspect BMS, IMU, ride statistics, GNSS, and calibrate control inputs.">
+      <Button type="button" size="sm" disabled={!connected || busy || monitoring} onClick={() => void refresh()}>
+        <RefreshCw aria-hidden="true" />Read snapshot
+      </Button>
+      {isInput ? <Button type="button" variant="outline" size="sm" disabled={!connected || busy}
+        onClick={() => {
           if (!monitoring) { setError(""); setSnapshot(null); }
           setMonitoring(!monitoring);
         }}>
         {monitoring ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
         {monitoring ? "Stop monitoring" : "Monitor input"}
-      </DescribedButton> : null}
-      <p role="status" className="text-sm text-muted-foreground">{monitoring ? "Monitoring input" : busy ? "Reading…" : snapshot ? "Snapshot received" : ""}</p>
+      </Button> : null}
+    </WorkspaceHeading>
+
+    <div className="studio-status-bar">
+      <span className="text-muted-foreground">Target: <strong className="text-foreground">{connected ? source : "Not connected"}</strong></span>
+      <span role="status" className="text-muted-foreground">{monitoring ? "Monitoring input" : busy ? "Reading…" : snapshot ? "Snapshot received" : connected ? "Ready" : "Connect a controller"}</span>
     </div>
+
+    <div className="studio-tabs" role="tablist" aria-label="Diagnostic data">
+      {tabs.map(([id, label]) => (
+        <button key={id} type="button" role="tab" className="studio-tab" aria-selected={kind === id}
+          disabled={busy || monitoring}
+          onClick={() => { setKind(id); setSnapshot(null); setCapture(null); setError(""); setNotice(""); }}>
+          {label}
+        </button>
+      ))}
+    </div>
+
     {error ? <p role="alert" className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-destructive">{error}</p> : null}
+    {notice ? <p role="status" className="text-sm text-muted-foreground">{notice}</p> : null}
     {snapshot ? <Details snapshot={snapshot} /> : null}
-    {kind === "ppm" || kind === "adc" ? <InputCapture kind={kind} snapshot={snapshot} capture={capture}
+
+    {connected && onSendControl && kind === "bms" ? <section aria-label="BMS controls" className="space-y-3 rounded-lg border border-border bg-card p-4">
+      <h2 className="text-sm font-semibold">BMS controls</h2>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={busy}
+          onClick={() => void runControl({ kind: "bms_set_charge_allowed", allowed: snapshot?.kind === "bms" && snapshot.values.status === "Charge Disabled" }, "Updated BMS charge-allowed state.")}>
+          Toggle charge allowed
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={busy}
+          onClick={() => void runControl({ kind: "bms_force_balance", enabled: !(snapshot?.kind === "bms" && snapshot.values.status === "Balancing") }, "Updated BMS force-balance mode.")}>
+          Toggle force balance
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={busy}
+          onClick={() => void runControl({ kind: "bms_reset_counters", ah: true, wh: true }, "Reset BMS Ah and Wh counters.")}>
+          <RotateCcw aria-hidden="true" />Reset counters
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={busy}
+          onClick={() => void runControl({ kind: "bms_zero_current_offset" }, "Zeroed BMS current offset.")}>
+          Zero current offset
+        </Button>
+      </div>
+    </section> : null}
+
+    {connected && onCalibrateImu && kind === "imu" ? <section aria-label="IMU calibration" className="space-y-3 rounded-lg border border-border bg-card p-4">
+      <h2 className="text-sm font-semibold">IMU calibration</h2>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1">
+          <label htmlFor="imu-cal-yaw" className="text-xs font-medium">Reference yaw (°)</label>
+          <Input id="imu-cal-yaw" type="number" min={-360} max={360} step="any" value={imuYaw} onChange={event => setImuYaw(event.currentTarget.value)} className="w-32" />
+        </div>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void runImuCalibration()}>Calibrate IMU</Button>
+      </div>
+      {imuCal ? <Readings rows={[
+        ["Roll offset", imuCal.roll_deg, "°"],
+        ["Pitch offset", imuCal.pitch_deg, "°"],
+        ["Yaw offset", imuCal.yaw_deg, "°"],
+        ["Accel X/Y/Z", `${imuCal.accel_offset_g.map(v => v.toFixed(4)).join(", ")} g`],
+        ["Gyro X/Y/Z", `${imuCal.gyro_offset_deg_s.map(v => v.toFixed(4)).join(", ")} °/s`],
+      ]} /> : null}
+    </section> : null}
+
+    {connected && onSendControl && kind === "stats" ? <section aria-label="Statistics controls" className="space-y-3 rounded-lg border border-border bg-card p-4">
+      <h2 className="text-sm font-semibold">Ride statistics</h2>
+      <Button type="button" variant="outline" size="sm" disabled={busy}
+        onClick={() => void runControl({ kind: "reset_stats", ack: true }, "Reset controller ride statistics.")}>
+        <RotateCcw aria-hidden="true" />Reset statistics
+      </Button>
+    </section> : null}
+
+    {kind === "ppm" || kind === "adc" ? <InputCapture connected={connected} kind={kind} snapshot={snapshot} capture={capture}
       monitoring={monitoring} busy={busy}
       onChange={changes => setCapture(current => current ? { ...current, ...changes } : current)}
       mappingMessage={mappingMessage(kind, capture?.includeSecondary ?? false)} onStage={onStageMapping}
@@ -272,7 +391,8 @@ export function DiagnosticsPanel({ read, source, suspended, mappingMessage, onSt
   </section>;
 }
 
-function InputCapture({ kind, snapshot, capture, monitoring, busy, onChange, onStart, mappingMessage, onStage }: {
+function InputCapture({ connected, kind, snapshot, capture, monitoring, busy, onChange, onStart, mappingMessage, onStage }: {
+  connected: boolean;
   kind: InputMapping["kind"];
   snapshot: DiagnosticSnapshot | null;
   capture: Capture | null;
@@ -292,49 +412,45 @@ function InputCapture({ kind, snapshot, capture, monitoring, busy, onChange, onS
     ? kind === "ppm" ? { kind, travel: range, neutral: capture.neutral }
       : { kind, travel: range, neutral: capture.neutral, second_channel: capture.includeSecondary ? secondary ?? null : null }
     : null;
-  const description = mappingMessage ?? (monitoring ? "Stop monitoring to freeze the measured values before review."
-    : "Stage the measured endpoints and neutral in the application draft and open change review.");
 
   return <section aria-labelledby="input-capture" className="space-y-4 rounded-lg border border-border bg-card p-4">
-    <div className="space-y-1">
-      <h2 id="input-capture" className="font-semibold">Input mapping</h2>
-      <p className="text-sm text-muted-foreground">Prevent motor output before moving the controls. Sweep through the full travel to measure the endpoints, then choose the neutral position.</p>
-      <p className="text-sm text-muted-foreground">{kind === "ppm"
-        ? "PPM travel must span more than 0.4 ms."
-        : "ADC 1 travel must span more than 0.3 V. Include ADC 2 only if you measured a second input through its full travel."}</p>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 id="input-capture" className="text-sm font-semibold">Input endpoint calibration</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">Sweep the control through full travel, then capture or compute neutral.</p>
+      </div>
+      <Button type="button" variant="outline" size="sm" disabled={!connected || busy} onClick={onStart}>
+        <Crosshair aria-hidden="true" />{capture ? "Restart capture" : "Start range capture"}
+      </Button>
     </div>
-    <DescribedButton variant="outline" description="Start a fresh capture of raw measurements from the current source." disabled={busy} onClick={onStart}>
-      <Crosshair aria-hidden="true" />{capture ? "Restart range capture" : "Start range capture"}
-    </DescribedButton>
     {capture ? <>
       <Readings rows={[
-        ["Measured minimum", range?.min, unit],
-        ["Measured maximum", range?.max, unit],
+        ["Measured min", range?.min, unit],
+        ["Measured max", range?.max, unit],
         ["Selected neutral", capture.neutral, unit],
         ...(kind === "adc" ? [
-          ["ADC 2 minimum", secondary?.min, unit],
-          ["ADC 2 maximum", secondary?.max, unit],
+          ["ADC 2 min", secondary?.min, unit],
+          ["ADC 2 max", secondary?.max, unit],
         ] satisfies Measurement[] : []),
       ]} />
-      {kind === "adc" ? <div className="space-y-1.5">
+      {kind === "adc" ? <div className="space-y-1">
         <label className="flex items-center gap-2 text-sm"><Checkbox checked={capture.includeSecondary}
           aria-describedby="adc-2-help" onChange={event => onChange({ includeSecondary: event.currentTarget.checked })} />
           Include ADC 2 endpoints
         </label>
-        <ControlHelp id="adc-2-help">Add the second channel’s endpoints if its measured travel exceeds 0.3 V.</ControlHelp>
+        <ControlHelp id="adc-2-help">Include the second analog channel if its measured travel exceeds 0.3 V.</ControlHelp>
       </div> : null}
-      <div className="flex flex-wrap gap-3">
-        <DescribedButton variant="outline" description="Hold the control at neutral and save the current reading. The reading must fall between the measured endpoints."
-          disabled={!monitoring || !currentInside} onClick={() => onChange({ neutral: raw })}>Capture neutral</DescribedButton>
-        <DescribedButton variant="outline" description="Use the point halfway between the endpoints. Choose this when the input has symmetric travel."
-          disabled={!range || range.min === range.max} onClick={() => {
-            if (range) onChange({ neutral: range.min + (range.max - range.min) / 2 });
-          }}>Use midpoint</DescribedButton>
-        <DescribedButton description={description} disabled={busy || monitoring || !input || mappingMessage !== null}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={!monitoring || !currentInside} onClick={() => onChange({ neutral: raw })}>Capture neutral</Button>
+        <Button type="button" variant="outline" size="sm" disabled={!range || range.min === range.max} onClick={() => {
+          if (range) onChange({ neutral: range.min + (range.max - range.min) / 2 });
+        }}>Use midpoint</Button>
+        <Button type="button" size="sm" disabled={busy || monitoring || !input || mappingMessage !== null}
           onClick={() => { if (input) void onStage(input); }}>
           <ClipboardCheck aria-hidden="true" />Review input mapping
-        </DescribedButton>
+        </Button>
       </div>
-    </> : mappingMessage ? <p className="text-sm text-muted-foreground">{mappingMessage}</p> : null}
+      {mappingMessage ? <p className="text-xs text-muted-foreground">{mappingMessage}</p> : null}
+    </> : null}
   </section>;
 }

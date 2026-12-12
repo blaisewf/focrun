@@ -25,25 +25,20 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
 
-  const speed = page.getByRole("region", { name: "Vehicle speed" });
-  await speed.locator("[data-reading]").waitFor();
+  await page.getByRole("status").filter({ hasText: "No controller connected" }).waitFor();
   assert.equal(new URL(page.url()).hostname, "tauri.localhost");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 
-  await page.getByRole("slider", { name: "Virtual throttle" }).press("End");
-  const current = page.getByRole("region", { name: "Battery current" });
-  await current.locator('[data-reading="25"]').waitFor();
-
   await page.getByRole("button", { name: "Connect", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Connect", exact: true });
-  await dialog.getByText(/Mobile Bluetooth and USB support/).waitFor();
-  await dialog.getByRole("button", { name: "TCP", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Connect controller", exact: true });
+  await dialog.getByRole("button", { name: "TCP Network", exact: true }).click();
   // The Android Emulator routes this address to the host's IPv4 loopback.
   await dialog.getByLabel("IP address and port").fill(`10.0.2.2:${simulatorPort}`);
-  await dialog.getByRole("button", { name: "Connect for tools" }).click();
+  await dialog.getByRole("button", { name: "Connect for tools only" }).click();
   await page.getByText(/Connected to SIM-LOCAL.*for device tools/).waitFor();
+  await page.getByRole("region", { name: "Vehicle speed" }).locator("[data-reading]").waitFor();
   assert.deepEqual(errors, []);
-  console.log("Android cold launch, bundled dashboard, virtual throttle and native TCP identity read passed.");
+  console.log("Android cold launch, disconnected startup, native TCP connection, and live dashboard passed.");
 } finally {
   await Promise.all(devices.map(device => device.close()));
 }

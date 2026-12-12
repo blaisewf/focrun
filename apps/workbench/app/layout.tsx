@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Controller Studio",
-  description: "Local motor controller configuration and simulation.",
+  description: "Local-first VESC motor controller workbench for configuration, telemetry, detection, flashing, and scripting.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: { url: "/app-icon.svg", type: "image/svg+xml" },

@@ -1,7 +1,10 @@
 export type ConfigKind = "motor" | "application" | "custom";
 export type ConfigCommand = "firmware_version" | "can_scan" | "motor_config" | "application_config" | "motor_telemetry" | "setup_telemetry"
   | { diagnostics: DiagnosticKind }
+  | { terminal: { command: string; sync: boolean } }
   | { lisp_code: { length: number; offset: number } }
+  | { lisp_stats: { all: boolean } }
+  | { lisp_repl: { expression: string } }
   | { device_qml: { slot: QmlSlot; length: number; offset: number } }
   | { custom_schema: { index: number; length: number; offset: number } }
   | { custom_config: { index: number; defaults: boolean } }
@@ -173,6 +176,142 @@ export type SimulatedFileMutation =
   | { type: "write"; path: string; offset: number; total: number; data: Uint8Array }
   | { type: "mkdir" | "remove"; path: string };
 
+export type ControlCommand =
+  | { kind: "duty"; duty: number }
+  | { kind: "current"; current_a: number }
+  | { kind: "current_brake"; current_a: number }
+  | { kind: "rpm"; erpm: number }
+  | { kind: "position"; degrees: number }
+  | { kind: "handbrake"; current_a: number }
+  | { kind: "current_rel"; ratio: number }
+  | { kind: "alive" }
+  | { kind: "emergency_stop"; duration_ms: number }
+  | { kind: "reset_stats"; ack: boolean }
+  | { kind: "set_odometer"; meters: number }
+  | { kind: "reboot" }
+  | { kind: "bms_set_charge_allowed"; allowed: boolean }
+  | { kind: "bms_set_balance_override"; cell: number; mode: number }
+  | { kind: "bms_reset_counters"; ah: boolean; wh: boolean }
+  | { kind: "bms_force_balance"; enabled: boolean }
+  | { kind: "bms_zero_current_offset" };
+
+export type ImuCalibration = {
+  roll_deg: number;
+  pitch_deg: number;
+  yaw_deg: number;
+  accel_offset_g: [number, number, number];
+  gyro_offset_deg_s: [number, number, number];
+};
+
+export type SampledPoint = {
+  index: number | null;
+  curr1_a: number;
+  curr2_a: number;
+  curr3_a: number;
+  ph1_v: number;
+  ph2_v: number;
+  ph3_v: number;
+  vzero_v: number;
+  curr_tot_a: number;
+  f_sw_hz: number;
+  status: number;
+  phase: number;
+};
+
+export type SpectrumBin = { frequency_hz: number; magnitude: number };
+
+export type LispStats = {
+  cpu_use_percent: number;
+  heap_use_percent: number;
+  mem_use_percent: number;
+  stack_use_percent: number;
+  result: string;
+  bindings: { name: string; value: number }[];
+};
+
+export type VescCanStatus =
+  | { kind: "status1"; node: number; erpm: number; current_a: number; duty_ratio: number }
+  | { kind: "status2"; node: number; amp_hours: number; amp_hours_charged: number }
+  | { kind: "status3"; node: number; watt_hours: number; watt_hours_charged: number }
+  | { kind: "status4"; node: number; fet_temperature_c: number; motor_temperature_c: number; input_current_a: number; pid_position_deg: number }
+  | { kind: "status5"; node: number; tachometer: number; input_voltage_v: number }
+  | { kind: "status6"; node: number; adc_1_v: number; adc_2_v: number; adc_3_v: number; ppm: number };
+
+export type CanStatusFrame = { id: number; extended: boolean; data: number[]; vesc: VescCanStatus | null };
+
+export type DbcDatabase = {
+  messages: {
+    id: number;
+    extended: boolean;
+    name: string;
+    dlc: number;
+    sender: string;
+    signals: { name: string; start_bit: number; length: number; little_endian: boolean; signed: boolean; scale: number; offset: number; min: number; max: number; unit: string }[];
+  }[];
+};
+
+export type DecodedCanFrame = {
+  vesc: VescCanStatus | null;
+  dbc: { id: number; extended: boolean; name: string; signals: { name: string; value: number; unit: string }[] } | null;
+};
+
+export type MotorRlResult = {
+  resistance_ohm: number;
+  resistance_mohm: number;
+  inductance_uh: number;
+  ld_lq_diff_uh: number | null;
+};
+
+export type FluxLinkageResult = {
+  flux_linkage_wb: number;
+  flux_linkage_mwb: number;
+  encoder_offset: number | null;
+  encoder_ratio: number | null;
+  encoder_inverted: boolean | null;
+};
+
+export type HallDetectionResult = { table: number[]; ok: boolean };
+export type EncoderDetectionResult = { offset: number; ratio: number; inverted: boolean };
+export type NrfPairResult = "started" | "paired" | "failed" | { unknown: number };
+
+export type MotorSpec = {
+  kv_rpm_per_v: number;
+  resistance_mohm: number;
+  max_current_a: number;
+  voltage_v: number;
+  gear_ratio: number;
+  wheel_diameter_mm: number;
+  motor_count: number;
+};
+
+export type MotorComparisonPoint = {
+  speed_kmh: number;
+  motor_rpm: number;
+  torque_nm: number;
+  wheel_force_n: number;
+  shaft_power_w: number;
+  copper_loss_w: number;
+  efficiency_pct: number;
+};
+
+export type MotorComparisonSummary = {
+  no_load_rpm: number;
+  top_speed_kmh: number;
+  peak_torque_nm: number;
+  peak_wheel_force_n: number;
+  peak_power_w: number;
+  max_efficiency_pct: number;
+  curve: MotorComparisonPoint[];
+};
+
+export type DeviceWritePlan = {
+  read_command: ConfigCommand;
+  write_command_id: number;
+  write_payload: number[];
+  snapshot_xml: string;
+  revision: number;
+};
+
 type Operation = {
   catalog: [undefined, Catalog];
   readSchema: [{ path: string; kind: Exclude<ConfigKind, "custom"> }, Schema];
@@ -182,6 +321,20 @@ type Operation = {
   previewMotorSetup: [{ path: string; reply: Uint8Array; input: NewMotorSetup }, OpenWorkspace];
   simulatorMotorMeasurements: [{ canId: number | null }, MotorMeasurements];
   simulatorThrottle: [{ canId: number | null; percent: number | null }, undefined];
+  simulatorControl: [{ command: ControlCommand; canId: number | null }, undefined];
+  simulatorCalibrateImu: [{ yawDeg: number; canId: number | null }, ImuCalibration];
+  simulatorSampledData: [{ mode: number; count: number; decimation: number; canId: number | null }, SampledPoint[]];
+  simulatorUploadLisp: [{ source: string; canId: number | null }, undefined];
+  simulatorEraseLisp: [{ canId: number | null }, undefined];
+  simulatorLispRunning: [{ running: boolean; canId: number | null }, boolean];
+  simulatorCanFrames: [undefined, CanStatusFrame[]];
+  terminalPrint: [{ payload: Uint8Array }, string];
+  lispStats: [{ payload: Uint8Array }, LispStats];
+  lispPrint: [{ payload: Uint8Array }, string];
+  computeFft: [{ samples: number[]; sampleRateHz: number }, SpectrumBin[]];
+  filterSignal: [{ samples: number[]; cutoff: number; taps: number; hamming: boolean }, number[]];
+  parseDbc: [{ input: string }, DbcDatabase];
+  decodeCanFrame: [{ id: number; extended: boolean; data: number[]; dbcText?: string }, DecodedCanFrame];
   edit: [{ key: string; value: string }, Draft];
   calculateSetup: [SetupInput, SetupCalculation];
   stageSetup: [SetupInput, Draft];
@@ -193,6 +346,47 @@ type Operation = {
   snapshot: [undefined, string];
   prepareSimulatedWrite: [undefined, { revision: number; xml: string }];
   applySimulatedWrite: [{ revision: number }, Draft];
+  prepareDeviceWrite: [{ canId: number | null }, DeviceWritePlan];
+  checkDeviceBaseline: [{ revision: number; reply: Uint8Array }, undefined];
+  acceptDeviceWriteAck: [{ revision: number; reply: Uint8Array }, undefined];
+  verifyDeviceReadback: [{ revision: number; reply: Uint8Array }, Draft];
+  simulatorExchangeRaw: [{ payload: Uint8Array; expectedReplyId: number | null }, Uint8Array | null];
+  simulatorCollectFrames: [{ payload: Uint8Array; replyId: number; maxFrames: number }, Uint8Array[]];
+  startRawWire: [{ payload: Uint8Array; expectedReplyId: number | null }, { id: number; request: Uint8Array }];
+  feedRawWire: [{ id: number; bytes: Uint8Array }, Uint8Array | null];
+  feedRawWireAll: [{ id: number; bytes: Uint8Array }, Uint8Array[]];
+  endRawWire: [{ id: number }, undefined];
+  encodeControl: [{ command: ControlCommand; canId: number | null }, Uint8Array];
+  encodeImuCal: [{ yawDeg: number; canId: number | null }, Uint8Array];
+  parseImuCal: [{ reply: Uint8Array }, ImuCalibration];
+  encodeSample: [{ mode: number; count: number; decimation: number; canId: number | null }, Uint8Array];
+  parseSamples: [{ frames: Uint8Array[] }, SampledPoint[]];
+  encodeDetectRl: [{ canId: number | null }, Uint8Array];
+  parseDetectRl: [{ reply: Uint8Array }, MotorRlResult];
+  encodeDetectFlux: [{ currentA: number; erpmPerSec: number; duty: number; resistanceOhm: number; inductanceH: number; canId: number | null }, Uint8Array];
+  parseDetectFlux: [{ reply: Uint8Array }, FluxLinkageResult];
+  encodeDetectHall: [{ currentA: number; canId: number | null }, Uint8Array];
+  parseDetectHall: [{ reply: Uint8Array }, HallDetectionResult];
+  encodeDetectEncoder: [{ currentA: number; canId: number | null }, Uint8Array];
+  parseDetectEncoder: [{ reply: Uint8Array }, EncoderDetectionResult];
+  encodeNrfPairing: [{ timeoutMs: number; canId: number | null }, Uint8Array];
+  parseNrfPairing: [{ reply: Uint8Array }, NrfPairResult];
+  encodeFileMutation: [{ kind: "write" | "mkdir" | "remove"; path: string; offset?: number; total?: number; data?: Uint8Array; canId: number | null }, Uint8Array];
+  verifyFileMutation: [{ kind: "write" | "mkdir" | "remove"; path: string; offset?: number; total?: number; data?: Uint8Array; reply: Uint8Array }, undefined];
+  encodeLispRunning: [{ running: boolean; canId: number | null }, Uint8Array];
+  encodeCodeErase: [{ target: "lisp" | "qml"; canId: number | null }, Uint8Array];
+  parseCodeBoolAck: [{ expectedCmd: number; reply: Uint8Array }, boolean];
+  startCodeUpload: [{ target: "lisp"; source: string } | { target: "lisp_raw"; bytes: Uint8Array } | { target: "qml"; source: string; fullscreen?: boolean }, number];
+  nextCodeUpload: [{ id: number; canId: number | null }, Uint8Array | null];
+  acceptCodeUpload: [{ id: number; reply: Uint8Array }, boolean];
+  closeCodeUpload: [{ id: number }, undefined];
+  startFirmwareFlash: [{ input: Uint8Array; format: FirmwareFormat; canId: number | null }, { id: number; stagedBytes: number }];
+  nextFirmwareFlash: [{ id: number }, { request: Uint8Array | null; state: unknown; acknowledgedBytes: number }];
+  ackFirmwareFlash: [{ id: number; reply: Uint8Array }, { state: unknown; acknowledgedBytes: number }];
+  closeFirmwareFlash: [{ id: number }, undefined];
+  buildPackage: [{ name: string; descriptionMd: string; lispSource: string; qmlSource: string; fullscreen?: boolean }, Uint8Array];
+  modelMotor: [{ spec: MotorSpec; steps?: number }, MotorComparisonSummary];
+  encodeCanForwardFrame: [{ id: number; extended: boolean; data: number[]; canId?: number | null }, Uint8Array];
   simulatorFileMutation: [SimulatedFileMutation, undefined];
   simulatorRead: [{ command: ConfigCommand; canId: number | null; park?: boolean }, Uint8Array];
   identify: [{ payload: Uint8Array }, Identity];
@@ -335,4 +529,16 @@ export async function nativeRead(address: string, command: ConfigCommand, canId:
   const { invoke } = await import("@tauri-apps/api/core");
   const payload = await invoke<number[]>("controller_read", { address, command, canId, udp });
   return new Uint8Array(payload);
+}
+
+export async function nativeExchange(address: string, payload: Uint8Array, expectedReplyId: number | null, timeoutMs: number, udp = false) {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const reply = await invoke<number[] | null>("controller_exchange", { address, payload: Array.from(payload), expectedReplyId, timeoutMs, udp });
+  return reply ? new Uint8Array(reply) : null;
+}
+
+export async function nativeCollect(address: string, payload: Uint8Array, replyId: number, maxFrames: number, timeoutMs: number) {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const frames = await invoke<number[][]>("controller_collect", { address, payload: Array.from(payload), replyId, maxFrames, timeoutMs });
+  return frames.map(frame => new Uint8Array(frame));
 }

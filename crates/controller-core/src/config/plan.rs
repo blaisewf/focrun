@@ -7,6 +7,7 @@ use crate::version::FORWARD_CAN_COMMAND;
 
 pub const SET_MOTOR_CONFIG: u8 = 13;
 pub const SET_APPLICATION_CONFIG: u8 = 16;
+pub const SET_CUSTOM_CONFIG: u8 = 95;
 
 #[derive(Debug, thiserror::Error)]
 pub enum WritePlanError {
@@ -36,6 +37,7 @@ pub enum WritePlanError {
 pub struct ConfigWritePlan {
     read: ReadCommand,
     command: u8,
+    custom_index: Option<u8>,
     original: Vec<u8>,
     candidate: Vec<u8>,
 }
@@ -53,6 +55,37 @@ impl ConfigWritePlan {
             ConfigKind::Application => SET_APPLICATION_CONFIG,
             ConfigKind::Custom => return Err(WritePlanError::Custom),
         };
+        Self::build(schema, read, command, None, original, draft)
+    }
+
+    pub fn new_custom(
+        schema: &Schema,
+        index: u8,
+        original: &[u8],
+        draft: &Configuration,
+    ) -> Result<Self, WritePlanError> {
+        let read = ReadCommand::CustomConfig {
+            index,
+            defaults: false,
+        };
+        Self::build(
+            schema,
+            read,
+            SET_CUSTOM_CONFIG,
+            Some(index),
+            original,
+            draft,
+        )
+    }
+
+    fn build(
+        schema: &Schema,
+        read: ReadCommand,
+        command: u8,
+        custom_index: Option<u8>,
+        original: &[u8],
+        draft: &Configuration,
+    ) -> Result<Self, WritePlanError> {
         let baseline = schema.decode_config(original)?;
         if !draft.unrecognized_xml().is_empty() {
             return Err(WritePlanError::UnknownFields);
@@ -62,8 +95,9 @@ impl ConfigWritePlan {
         if candidate == original {
             return Err(WritePlanError::NoChange);
         }
-        // A forwarded write adds the forwarding command, node and write command.
-        if candidate.len() > MAX_PAYLOAD - 3 {
+        // A forwarded custom write adds forwarding command, node, write command, and slot index.
+        let overhead = 3 + usize::from(custom_index.is_some());
+        if candidate.len() > MAX_PAYLOAD - overhead {
             return Err(WritePlanError::FrameSize);
         }
         let on_wire = schema.decode_config(&candidate)?;
@@ -71,6 +105,7 @@ impl ConfigWritePlan {
         Ok(Self {
             read,
             command,
+            custom_index,
             original: original.to_vec(),
             candidate,
         })
@@ -78,6 +113,10 @@ impl ConfigWritePlan {
 
     pub fn read_command(&self) -> ReadCommand {
         self.read.clone()
+    }
+
+    pub fn write_command_id(&self) -> u8 {
+        self.command
     }
 
     pub fn check_baseline(&self, reply: &[u8]) -> Result<(), WritePlanError> {
@@ -94,12 +133,18 @@ impl ConfigWritePlan {
             Some(255) => return Err(WritePlanError::BroadcastTarget),
             Some(target) => vec![FORWARD_CAN_COMMAND, target, self.command],
         };
+        if let Some(index) = self.custom_index {
+            payload.push(index);
+        }
         payload.extend_from_slice(&self.candidate);
         Ok(payload)
     }
 
     pub fn accepts_acknowledgement(&self, reply: &[u8]) -> bool {
-        reply == [self.command]
+        match self.custom_index {
+            None => reply == [self.command],
+            Some(_) => reply == [self.command] || reply.first() == Some(&self.command),
+        }
     }
 
     pub fn verify(&self, reply: &[u8]) -> Result<(), WritePlanError> {

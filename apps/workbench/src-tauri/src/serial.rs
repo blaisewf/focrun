@@ -64,6 +64,57 @@ pub async fn serial_read(
 }
 
 #[tauri::command]
+pub async fn serial_exchange(
+    generation: u32,
+    payload: Vec<u8>,
+    expected_reply_id: Option<u8>,
+    timeout_ms: u32,
+    state: State<'_, SerialState>,
+) -> Result<Option<Vec<u8>>, String> {
+    let slot = Arc::clone(&state.0);
+    blocking(move || {
+        let mut state = slot
+            .lock()
+            .map_err(|_| std::io::Error::other("serial state lock is unavailable"))?;
+        if state.generation != generation {
+            return Err(inactive_session());
+        }
+        state
+            .link
+            .as_mut()
+            .ok_or_else(inactive_session)?
+            .exchange_raw(&payload, expected_reply_id, timeout_ms)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn serial_collect(
+    generation: u32,
+    payload: Vec<u8>,
+    reply_id: u8,
+    max_frames: usize,
+    timeout_ms: u32,
+    state: State<'_, SerialState>,
+) -> Result<Vec<Vec<u8>>, String> {
+    let slot = Arc::clone(&state.0);
+    blocking(move || {
+        let mut state = slot
+            .lock()
+            .map_err(|_| std::io::Error::other("serial state lock is unavailable"))?;
+        if state.generation != generation {
+            return Err(inactive_session());
+        }
+        state
+            .link
+            .as_mut()
+            .ok_or_else(inactive_session)?
+            .collect_frames(&payload, reply_id, max_frames, timeout_ms)
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn serial_close(generation: u32, state: State<'_, SerialState>) -> Result<(), String> {
     let slot = Arc::clone(&state.0);
     blocking(move || {

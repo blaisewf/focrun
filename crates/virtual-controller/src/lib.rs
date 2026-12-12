@@ -6,6 +6,7 @@
 
 mod bootloader;
 mod device_files;
+mod lisp_vm;
 mod telemetry;
 
 use std::collections::BTreeMap;
@@ -13,20 +14,35 @@ use std::io::{self, Read, Write};
 
 use bootloader::SimBootloader;
 use controller_core::config::{
-    ConfigError, Configuration, Schema, SET_APPLICATION_CONFIG, SET_MOTOR_CONFIG,
+    ConfigError, Configuration, Schema, SET_APPLICATION_CONFIG, SET_CUSTOM_CONFIG, SET_MOTOR_CONFIG,
+};
+use controller_core::control::{
+    ALIVE, BMS_FORCE_BALANCE, BMS_RESET_COUNTERS, BMS_SET_BALANCE_OVERRIDE, BMS_SET_CHARGE_ALLOWED,
+    BMS_ZERO_CURRENT_OFFSET, GET_IMU_CALIBRATION, MOTOR_ESTOP, REBOOT, RESET_STATS, SET_CURRENT,
+    SET_CURRENT_BRAKE, SET_CURRENT_REL, SET_DUTY, SET_HANDBRAKE, SET_ODOMETER, SET_POS, SET_RPM,
 };
 use controller_core::custom_config::{
     CHUNK_BYTES, CUSTOM_CONFIG, CUSTOM_CONFIG_DEFAULT, CUSTOM_CONFIG_XML,
 };
-use controller_core::device_code::{QmlSlot, READ_LISP, READ_QML_APP, READ_QML_HW};
+use controller_core::detection::{
+    DETECT_APPLY_ALL_FOC, DETECT_ENCODER, DETECT_HALL_FOC, DETECT_MOTOR_FLUX_LINKAGE_OPENLOOP,
+    DETECT_MOTOR_R_L, NRF_START_PAIRING,
+};
+use controller_core::device_code::{
+    QmlSlot, ERASE_LISP, ERASE_QML_APP, LISP_GET_STATS, LISP_REPL_CMD, LISP_SET_RUNNING, READ_LISP,
+    READ_QML_APP, READ_QML_HW, WRITE_LISP, WRITE_QML_APP,
+};
 use controller_core::device_files::{FILE_LIST, FILE_MKDIR, FILE_READ, FILE_REMOVE, FILE_WRITE};
 use controller_core::diagnostics::DiagnosticKind;
 use controller_core::frame::{self, Decoder};
 use controller_core::lisp::{LispImport, LispSource};
 use controller_core::package::pack_device_qml;
 use controller_core::read_command::ReadCommand;
+use controller_core::sampled_data::SAMPLE_PRINT;
 use controller_core::setup::MotorMeasurements;
+use controller_core::terminal::{TERMINAL_CMD, TERMINAL_CMD_SYNC};
 use device_files::SimDeviceFiles;
+use lisp_vm::{terminal_reply, SimLispVm};
 use telemetry::SimTelemetry;
 
 use controller_core::version::{
@@ -51,6 +67,7 @@ pub enum ProfileError {
 
 #[derive(Debug)]
 struct Target {
+    hardware_name: String,
     replies: BTreeMap<u8, Vec<u8>>,
     telemetry: Option<SimTelemetry>,
     schemas: BTreeMap<u8, Schema>,
@@ -58,6 +75,7 @@ struct Target {
     custom: Option<CustomConfig>,
     device_files: Option<SimDeviceFiles>,
     lisp_code: Option<Vec<u8>>,
+    lisp_vm: SimLispVm,
     qml_hw: Option<Vec<u8>>,
     qml_app: Option<Vec<u8>>,
     input_sweep: telemetry::InputSweep,
@@ -66,8 +84,9 @@ struct Target {
 
 impl Target {
     fn new(payload: &[u8]) -> Result<Self, ProfileError> {
-        FirmwareVersion::parse(payload)?;
+        let version = FirmwareVersion::parse(payload)?;
         Ok(Self {
+            hardware_name: version.hardware_name.to_owned(),
             replies: BTreeMap::from([(FIRMWARE_VERSION_COMMAND, frame::encode(payload)?)]),
             telemetry: None,
             schemas: BTreeMap::new(),
@@ -75,6 +94,7 @@ impl Target {
             custom: None,
             device_files: None,
             lisp_code: None,
+            lisp_vm: SimLispVm::default(),
             qml_hw: None,
             qml_app: None,
             input_sweep: telemetry::InputSweep::default(),
@@ -219,9 +239,23 @@ impl VirtualController {
         true
     }
 
+    pub fn can_status_frames(&self) -> Vec<(u32, bool, Vec<u8>)> {
+        let mut frames = Vec::new();
+        if let Some(t) = &self.local.telemetry {
+            frames.extend(t.can_status_frames(0));
+        }
+        for (&node, target) in &self.can_nodes {
+            if let Some(t) = &target.telemetry {
+                frames.extend(t.can_status_frames(node));
+            }
+        }
+        frames
+    }
+
     pub fn receive(&mut self, chunk: &[u8], mut transmit: impl FnMut(&[u8])) {
         let local = &mut self.local;
         let can_nodes = &mut self.can_nodes;
+        let discovered_nodes: Vec<u8> = can_nodes.keys().copied().collect();
         self.receiver.push(chunk, |request| {
             if request == [controller_core::can::SCAN_COMMAND] {
                 let mut reply = vec![controller_core::can::SCAN_COMMAND];
@@ -252,6 +286,86 @@ impl VirtualController {
                 {
                     transmit(&reply);
                 }
+            } else if matches!(command, TERMINAL_CMD | TERMINAL_CMD_SYNC) {
+                let cmd_text = String::from_utf8_lossy(body);
+                if let Some(reply) = terminal_reply(
+                    &cmd_text,
+                    &target.hardware_name,
+                    can_id,
+                    &discovered_nodes,
+                    target.telemetry.as_ref(),
+                    target.lisp_vm.running,
+                ) {
+                    transmit(&reply);
+                }
+            } else if matches!(
+                command,
+                ERASE_LISP | WRITE_LISP | ERASE_QML_APP | WRITE_QML_APP
+            ) {
+                if let Some(reply) = code_write_reply(target, command, body) {
+                    transmit(&reply);
+                }
+            } else if matches!(command, LISP_SET_RUNNING | LISP_GET_STATS | LISP_REPL_CMD) {
+                if let Some(reply) = target
+                    .lisp_vm
+                    .handle(command, body, target.telemetry.as_ref())
+                {
+                    transmit(&reply);
+                }
+            } else if command == SAMPLE_PRINT {
+                if let Some(frames) = target
+                    .telemetry
+                    .as_ref()
+                    .and_then(|plant| plant.sample_waveforms(body))
+                {
+                    for wire in frames {
+                        transmit(&wire);
+                    }
+                }
+            } else if matches!(
+                command,
+                SET_DUTY
+                    | SET_CURRENT
+                    | SET_CURRENT_BRAKE
+                    | SET_RPM
+                    | SET_POS
+                    | SET_HANDBRAKE
+                    | SET_CURRENT_REL
+                    | ALIVE
+                    | MOTOR_ESTOP
+                    | SET_ODOMETER
+                    | RESET_STATS
+                    | REBOOT
+                    | GET_IMU_CALIBRATION
+                    | BMS_SET_CHARGE_ALLOWED
+                    | BMS_SET_BALANCE_OVERRIDE
+                    | BMS_RESET_COUNTERS
+                    | BMS_FORCE_BALANCE
+                    | BMS_ZERO_CURRENT_OFFSET
+            ) {
+                if let Some(Some(reply)) = target
+                    .telemetry
+                    .as_mut()
+                    .and_then(|plant| plant.handle_control(command, body))
+                {
+                    transmit(&reply);
+                }
+            } else if matches!(
+                command,
+                DETECT_MOTOR_R_L
+                    | DETECT_MOTOR_FLUX_LINKAGE_OPENLOOP
+                    | DETECT_HALL_FOC
+                    | DETECT_ENCODER
+                    | DETECT_APPLY_ALL_FOC
+                    | NRF_START_PAIRING
+            ) {
+                if let Some(reply) = detection_reply(target, command, body) {
+                    transmit(&reply);
+                }
+            } else if command == SET_CUSTOM_CONFIG {
+                if let Some(reply) = target.custom.as_mut().and_then(|custom| custom.write(body)) {
+                    transmit(&reply);
+                }
             } else if matches!(command, READ_LISP | READ_QML_HW | READ_QML_APP) {
                 if let Some(reply) = code_reply(target, command, body) {
                     transmit(&reply);
@@ -268,9 +382,13 @@ impl VirtualController {
                     transmit(&reply);
                 }
             } else if let Some(kind) = DiagnosticKind::from_id(command) {
-                if let Some(reply) =
-                    telemetry::diagnostics(kind, body, can_id, &mut target.input_sweep)
-                {
+                if let Some(reply) = telemetry::diagnostics(
+                    kind,
+                    body,
+                    can_id,
+                    &mut target.input_sweep,
+                    target.telemetry.as_ref(),
+                ) {
                     transmit(&reply);
                 }
             } else if matches!(
@@ -375,9 +493,49 @@ fn code_reply(target: &Target, command: u8, request: &[u8]) -> Option<Vec<u8>> {
     frame::encode(&reply).ok()
 }
 
+fn code_write_reply(target: &mut Target, command: u8, body: &[u8]) -> Option<Vec<u8>> {
+    match command {
+        ERASE_LISP => {
+            target.lisp_vm.running = false;
+            target.lisp_code = Some(Vec::new());
+            frame::encode(&[ERASE_LISP, 1]).ok()
+        }
+        ERASE_QML_APP => {
+            target.qml_app = Some(Vec::new());
+            frame::encode(&[ERASE_QML_APP, 1]).ok()
+        }
+        WRITE_LISP | WRITE_QML_APP => {
+            let (offset_bytes, data) = body.split_first_chunk::<4>()?;
+            let offset = u32::from_be_bytes(*offset_bytes);
+            let slot = if command == WRITE_LISP {
+                &mut target.lisp_code
+            } else {
+                &mut target.qml_app
+            };
+            let buf = slot.get_or_insert_with(Vec::new);
+            let start = offset as usize;
+            let end = start.checked_add(data.len())?;
+            if end > 2 * 1024 * 1024 {
+                let mut reply = vec![command, 0];
+                reply.extend(offset.to_be_bytes());
+                return frame::encode(&reply).ok();
+            }
+            if buf.len() < end {
+                buf.resize(end, 0);
+            }
+            buf[start..end].copy_from_slice(data);
+            let mut reply = vec![command, 1];
+            reply.extend(offset.to_be_bytes());
+            frame::encode(&reply).ok()
+        }
+        _ => None,
+    }
+}
+
 #[derive(Debug)]
 struct CustomConfig {
     xml: &'static [u8],
+    schema: Schema,
     config: Vec<u8>,
 }
 
@@ -385,7 +543,20 @@ impl CustomConfig {
     fn new(xml: &'static [u8]) -> Result<Self, ProfileError> {
         let schema = Schema::from_qt_compressed(xml)?;
         let config = schema.encode_config(&Configuration::defaults(&schema))?;
-        Ok(Self { xml, config })
+        Ok(Self {
+            xml,
+            schema,
+            config,
+        })
+    }
+
+    fn write(&mut self, body: &[u8]) -> Option<Vec<u8>> {
+        let (&0, config_bytes) = body.split_first()? else {
+            return None;
+        };
+        let _ = self.schema.decode_config(config_bytes).ok()?;
+        self.config = config_bytes.to_vec();
+        frame::encode(&[SET_CUSTOM_CONFIG]).ok()
     }
 
     fn reply(&self, command: u8, body: &[u8]) -> Option<Vec<u8>> {
@@ -407,6 +578,40 @@ impl CustomConfig {
         }
         frame::encode(&reply).ok()
     }
+}
+
+fn detection_reply(target: &Target, command: u8, _body: &[u8]) -> Option<Vec<u8>> {
+    let model = target.motor_model?;
+    let mut reply = vec![command];
+    match command {
+        DETECT_MOTOR_R_L => {
+            reply.extend(((model.resistance_mohm * 1e3).round() as i32).to_be_bytes());
+            reply.extend(((model.inductance_uh * 1e3).round() as i32).to_be_bytes());
+            reply.extend(1_200i32.to_be_bytes());
+        }
+        DETECT_MOTOR_FLUX_LINKAGE_OPENLOOP => {
+            reply.extend(((model.flux_linkage_mwb * 1e4).round() as i32).to_be_bytes());
+            reply.extend(0i32.to_be_bytes());
+            reply.extend(0i32.to_be_bytes());
+            reply.push(0);
+        }
+        DETECT_HALL_FOC => {
+            reply.extend([255, 166, 33, 0, 100, 133, 66, 255, 0]);
+        }
+        DETECT_ENCODER => {
+            reply.extend(125_000_000i32.to_be_bytes());
+            reply.extend(7_000_000i32.to_be_bytes());
+            reply.push(0);
+        }
+        DETECT_APPLY_ALL_FOC => {
+            reply.extend(1i16.to_be_bytes());
+        }
+        NRF_START_PAIRING => {
+            reply.push(0);
+        }
+        _ => return None,
+    }
+    frame::encode(&reply).ok()
 }
 
 fn demo_config(target: &mut Target, motor: &[u8], app: &[u8]) -> Result<(), ProfileError> {

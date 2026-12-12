@@ -6,12 +6,19 @@ use crate::frame::crc16;
 pub const MAX_CAN_PAYLOAD: usize = 512;
 pub const DEFAULT_HOST_NODE: u8 = 254;
 pub const SCAN_COMMAND: u8 = 62;
+pub const CAN_FWD_FRAME_COMMAND: u8 = 85;
 const FILL: u32 = 5;
 const FILL_LONG: u32 = 6;
 const PROCESS: u32 = 7;
 const SHORT: u32 = 8;
+const STATUS_1: u32 = 9;
+const STATUS_2: u32 = 14;
+const STATUS_3: u32 = 15;
+const STATUS_4: u32 = 16;
 const PING: u32 = 17;
 const PONG: u32 = 18;
+const STATUS_5: u32 = 27;
+const STATUS_6: u32 = 58;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CanData {
@@ -242,4 +249,118 @@ impl CanAssembler {
             payload: payload.to_vec(),
         })
     }
+}
+
+/// Decoded VESC extended CAN status frame (`CAN_PACKET_STATUS` through `STATUS_6`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum VescCanStatus {
+    Status1 {
+        node: u8,
+        erpm: i32,
+        current_a: f64,
+        duty_ratio: f64,
+    },
+    Status2 {
+        node: u8,
+        amp_hours: f64,
+        amp_hours_charged: f64,
+    },
+    Status3 {
+        node: u8,
+        watt_hours: f64,
+        watt_hours_charged: f64,
+    },
+    Status4 {
+        node: u8,
+        fet_temperature_c: f64,
+        motor_temperature_c: f64,
+        input_current_a: f64,
+        pid_position_deg: f64,
+    },
+    Status5 {
+        node: u8,
+        tachometer: i32,
+        input_voltage_v: f64,
+    },
+    Status6 {
+        node: u8,
+        adc_1_v: f64,
+        adc_2_v: f64,
+        adc_3_v: f64,
+        ppm: f64,
+    },
+}
+
+/// Decode a VESC extended CAN status message matching firmware `comm/comm_can.c`.
+pub fn decode_vesc_status(id: u32, extended: bool, data: &[u8]) -> Option<VescCanStatus> {
+    if !extended {
+        return None;
+    }
+    let node = (id & 0xff) as u8;
+    let packet_type = id >> 8;
+    match packet_type {
+        STATUS_1 if data.len() >= 8 => Some(VescCanStatus::Status1 {
+            node,
+            erpm: i32::from_be_bytes([data[0], data[1], data[2], data[3]]),
+            current_a: f64::from(i16::from_be_bytes([data[4], data[5]])) / 10.0,
+            duty_ratio: f64::from(i16::from_be_bytes([data[6], data[7]])) / 1000.0,
+        }),
+        STATUS_2 if data.len() >= 8 => Some(VescCanStatus::Status2 {
+            node,
+            amp_hours: f64::from(i32::from_be_bytes([data[0], data[1], data[2], data[3]])) / 1e4,
+            amp_hours_charged: f64::from(i32::from_be_bytes([data[4], data[5], data[6], data[7]]))
+                / 1e4,
+        }),
+        STATUS_3 if data.len() >= 8 => Some(VescCanStatus::Status3 {
+            node,
+            watt_hours: f64::from(i32::from_be_bytes([data[0], data[1], data[2], data[3]])) / 1e4,
+            watt_hours_charged: f64::from(i32::from_be_bytes([data[4], data[5], data[6], data[7]]))
+                / 1e4,
+        }),
+        STATUS_4 if data.len() >= 8 => Some(VescCanStatus::Status4 {
+            node,
+            fet_temperature_c: f64::from(i16::from_be_bytes([data[0], data[1]])) / 10.0,
+            motor_temperature_c: f64::from(i16::from_be_bytes([data[2], data[3]])) / 10.0,
+            input_current_a: f64::from(i16::from_be_bytes([data[4], data[5]])) / 10.0,
+            pid_position_deg: f64::from(i16::from_be_bytes([data[6], data[7]])) / 50.0,
+        }),
+        STATUS_5 if data.len() >= 6 => Some(VescCanStatus::Status5 {
+            node,
+            tachometer: i32::from_be_bytes([data[0], data[1], data[2], data[3]]),
+            input_voltage_v: f64::from(i16::from_be_bytes([data[4], data[5]])) / 10.0,
+        }),
+        STATUS_6 if data.len() >= 8 => Some(VescCanStatus::Status6 {
+            node,
+            adc_1_v: f64::from(i16::from_be_bytes([data[0], data[1]])) / 1e3,
+            adc_2_v: f64::from(i16::from_be_bytes([data[2], data[3]])) / 1e3,
+            adc_3_v: f64::from(i16::from_be_bytes([data[4], data[5]])) / 1e3,
+            ppm: f64::from(i16::from_be_bytes([data[6], data[7]])) / 1e3,
+        }),
+        _ => None,
+    }
+}
+
+/// Encode `COMM_CAN_FWD_FRAME` (85) to transmit a raw CAN frame via an attached controller.
+pub fn encode_can_fwd_frame(id: u32, extended: bool, data: &[u8]) -> Result<Vec<u8>, CanError> {
+    if data.len() > 8 || (!extended && id > 0x7ff) || (extended && id > 0x1fff_ffff) {
+        return Err(CanError::Fragment);
+    }
+    let mut bytes = Vec::with_capacity(6 + data.len());
+    bytes.push(CAN_FWD_FRAME_COMMAND);
+    bytes.extend(id.to_be_bytes());
+    bytes.push(u8::from(extended));
+    bytes.extend_from_slice(data);
+    Ok(bytes)
+}
+
+/// Decode a `COMM_CAN_FWD_FRAME` (85) reply carrying a received CAN frame.
+pub fn decode_can_fwd_frame(payload: &[u8]) -> Option<(u32, bool, Vec<u8>)> {
+    let body = payload.strip_prefix(&[CAN_FWD_FRAME_COMMAND])?;
+    let (id_bytes, rest) = body.split_first_chunk::<4>()?;
+    let (&ext_byte, data) = rest.split_first()?;
+    if data.len() > 8 {
+        return None;
+    }
+    Some((u32::from_be_bytes(*id_bytes), ext_byte != 0, data.to_vec()))
 }

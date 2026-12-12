@@ -7,3 +7,16 @@ exclude = ["apps/workbench/src-tauri"]
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"

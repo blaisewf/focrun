@@ -2,7 +2,7 @@
 
 import {
   Activity, Cable, Calculator, ClipboardPlus, FileChartColumn, FileCode2, Gauge,
-  HardDrive, HeartPulse, Menu, Microchip, Network, Package, Settings, SlidersHorizontal, X,
+  HardDrive, HeartPulse, Menu, Microchip, Network, Package, Settings, SlidersHorizontal, Terminal, X,
 } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -29,6 +29,7 @@ const navigation = [
     label: "tools",
     items: [
       { id: "setup", icon: Calculator },
+      { id: "terminal", icon: Terminal },
       { id: "can", icon: Network },
       { id: "firmware", icon: Microchip },
       { id: "device-files", icon: HardDrive },
@@ -75,46 +76,47 @@ function StudioNavigation({ view, onNavigate }: NavigationProps) {
 
 function SetupButton({ ready, open, onClick }: { ready: boolean; open: boolean; onClick: () => void }) {
   const { views } = useStudioMessages();
-  const hint = useId();
   return <div className="studio-sidebar-setup">
-    <Button type="button" variant="outline" className="min-h-10 w-full justify-start" disabled={!ready}
-      aria-haspopup="dialog" aria-expanded={open} aria-describedby={hint} onClick={onClick}>
+    <Button type="button" variant="outline" className="h-9 w-full justify-start" disabled={!ready}
+      title={views["device-setup"].description}
+      aria-haspopup="dialog" aria-expanded={open} onClick={onClick}>
       <ClipboardPlus aria-hidden="true" />{views["device-setup"].title}
     </Button>
-    <p id={hint} className="mt-1.5 px-0.5 text-xs leading-relaxed text-muted-foreground">{views["device-setup"].description}</p>
   </div>;
 }
 
-function Connection({ connected, simulated, ready, open, onConnect }: {
-  connected: string; simulated: boolean; ready: boolean; open: boolean; onConnect: () => void;
+function Connection({ connected, ready, open, onConnect, onDisconnect }: {
+  connected: string; ready: boolean; open: boolean; onConnect: () => void; onDisconnect: () => void;
 }) {
   const { connection: copy } = useStudioMessages();
-  const hint = useId();
-  const current = connected ? (simulated ? copy.simulator : connected) : copy.demo;
+  const current = connected || copy.disconnected;
   return <div className="studio-connection">
     <span className="studio-connection-status" data-connected={Boolean(connected)}>
-      <span className="min-w-0 break-words">{current}</span>
+      <span className="min-w-0 truncate">{current}</span>
     </span>
-    <div className="space-y-1">
-      <Button type="button" size="sm" className="h-10 w-full rounded-lg" disabled={!ready}
-        aria-expanded={open} aria-haspopup="dialog" aria-describedby={hint} onClick={onConnect}>
+    <div className="flex items-center gap-1.5">
+      <Button type="button" size="sm" className="h-9 flex-1 rounded-lg" disabled={!ready}
+        aria-expanded={open} aria-haspopup="dialog" onClick={onConnect}>
         <Cable aria-hidden="true" />{copy.connect}
       </Button>
-      <p id={hint} className="text-center text-[10px] leading-none text-muted-foreground">{copy.connectHelp}</p>
+      {connected ? <Button type="button" size="sm" variant="outline" className="h-9 rounded-lg px-2.5" disabled={!ready}
+        aria-label={copy.disconnect} title={copy.disconnect} onClick={onDisconnect}>
+        <X aria-hidden="true" />
+      </Button> : null}
     </div>
   </div>;
 }
 
 export function StudioShell({
-  children, view, ready, connected, simulated, connectionOpen, setupOpen, onNavigate, onConnect, onSetup,
+  children, view, ready, connected, connectionOpen, setupOpen, onNavigate, onConnect, onDisconnect, onSetup,
 }: NavigationProps & {
   children: ReactNode;
   ready: boolean;
   connected: string;
-  simulated: boolean;
   connectionOpen: boolean;
   setupOpen: boolean;
   onConnect: () => void;
+  onDisconnect: () => void;
   onSetup: () => void;
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
@@ -125,7 +127,7 @@ export function StudioShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const titleId = useId();
   const drawerId = useId();
-  const connection = { connected, simulated, ready, open: connectionOpen, onConnect };
+  const connection = { connected, ready, open: connectionOpen, onConnect, onDisconnect };
 
   useEffect(() => {
     const desktop = matchMedia("(min-width: 860px)");

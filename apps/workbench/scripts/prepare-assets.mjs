@@ -8,9 +8,9 @@ const root = resolve(app, "../..");
 const target = resolve(app, ".wasm-target");
 const output = join(app, "public", "wasm");
 await mkdir(output, { recursive: true });
-execFileSync("cargo", ["build", "--locked", "--release", "--target", "wasm32-unknown-unknown", "--target-dir", target, "-p", "controller-wasm"], { cwd: root, stdio: "inherit" });
+execFileSync("cargo", ["build", "--locked", "--profile", "wasm-release", "--target", "wasm32-unknown-unknown", "--target-dir", target, "-p", "controller-wasm"], { cwd: root, stdio: "inherit" });
 try {
-  execFileSync(process.env.WASM_BINDGEN ?? "wasm-bindgen", [join(target, "wasm32-unknown-unknown/release/controller_wasm.wasm"), "--target", "web", "--no-typescript", "--out-dir", output], { stdio: "inherit" });
+  execFileSync(process.env.WASM_BINDGEN ?? "wasm-bindgen", [join(target, "wasm32-unknown-unknown/wasm-release/controller_wasm.wasm"), "--target", "web", "--no-typescript", "--remove-name-section", "--remove-producers-section", "--out-dir", output], { stdio: "inherit" });
 } catch (error) {
   if (error.code === "ENOENT") console.error("Install the matching tool with cargo install wasm-bindgen-cli --version 0.2.130 --locked");
   throw error;

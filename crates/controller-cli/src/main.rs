@@ -8,13 +8,17 @@ use std::time::Duration;
 
 use controller_core::config::{ConfigKind, Configuration, Schema};
 use controller_core::custom_config::CustomSchemaDownload;
-use controller_core::device_code::{decode_qml_source, CodeRead, QmlSlot};
+use controller_core::dbc::DbcDatabase;
+use controller_core::device_code::{
+    decode_qml_source, parse_lisp_print, parse_lisp_stats, CodeRead, QmlSlot,
+};
 use controller_core::diagnostics::{DiagnosticKind, DiagnosticSnapshot};
 use controller_core::firmware::{HexImage, StagedApplication};
 use controller_core::legacy_backups::{self, SETTINGS_LIMIT};
 use controller_core::read_command::ReadCommand;
 use controller_core::setup::{CellCutoff, Gearing, SetupInput};
 use controller_core::telemetry::MotorTelemetry;
+use controller_core::terminal::parse_print;
 use controller_core::version::FirmwareVersion;
 use controller_host::{query_tcp, query_udp};
 use virtual_controller::VirtualController;
@@ -49,6 +53,10 @@ const HELP: &str = "Usage:
   controller-cli simulate-update INPUT [--can 7]
   controller-cli pack-lisp SOURCE OUTPUT
   controller-cli read-lisp ADDRESS:PORT OUTPUT [--can NODE]
+  controller-cli lisp-stats ADDRESS:PORT [--can NODE]
+  controller-cli lisp-repl ADDRESS:PORT EXPRESSION [--can NODE]
+  controller-cli terminal ADDRESS:PORT COMMAND [--can NODE]
+  controller-cli dbc-decode DBC_FILE CAN_ID HEX_BYTES [--extended]
   controller-cli read-qml ADDRESS:PORT <hardware|application> OUTPUT [--can NODE]
   controller-cli package-info PACKAGE
   controller-cli build-package DESCRIPTOR OUTPUT
@@ -571,6 +579,78 @@ fn main() -> ExitCode {
             Ok((address, node)) => read_lisp(address, node, Path::new(output)),
             Err(message) => return usage_error(message),
         },
+        ["lisp-stats", address, flags @ ..] => match parse_target(address, flags) {
+            Ok((address, node)) => (|| {
+                let reply = query_tcp(address, ReadCommand::LispStats { all: true }, node)?;
+                print_json(&parse_lisp_stats(&reply)?)
+            })(),
+            Err(message) => return usage_error(message),
+        },
+        ["lisp-repl", address, expr, flags @ ..] => match parse_target(address, flags) {
+            Ok((address, node)) => (|| {
+                let reply = query_tcp(
+                    address,
+                    ReadCommand::LispRepl {
+                        expression: (*expr).to_owned(),
+                    },
+                    node,
+                )?;
+                println!("{}", parse_lisp_print(&reply)?);
+                Ok(())
+            })(),
+            Err(message) => return usage_error(message),
+        },
+        ["terminal", address, command, flags @ ..] => match parse_target(address, flags) {
+            Ok((address, node)) => (|| {
+                let reply = query_tcp(
+                    address,
+                    ReadCommand::Terminal {
+                        command: (*command).to_owned(),
+                        sync: true,
+                    },
+                    node,
+                )?;
+                println!("{}", parse_print(&reply)?);
+                Ok(())
+            })(),
+            Err(message) => return usage_error(message),
+        },
+        ["dbc-decode", dbc_path, id_str, hex_data, flags @ ..] => {
+            let extended = match flags {
+                [] => false,
+                ["--extended"] => true,
+                _ => return usage_error("dbc-decode accepts only --extended"),
+            };
+            let id = if let Some(hex) = id_str
+                .strip_prefix("0x")
+                .or_else(|| id_str.strip_prefix("0X"))
+            {
+                u32::from_str_radix(hex, 16)
+            } else {
+                id_str.parse::<u32>()
+            };
+            let Ok(id) = id else {
+                return usage_error("CAN_ID must be decimal or 0x-prefixed hexadecimal");
+            };
+            let hex_clean: String = hex_data.chars().filter(|c| !c.is_whitespace()).collect();
+            if !hex_clean.len().is_multiple_of(2) || hex_clean.len() > 16 {
+                return usage_error("HEX_BYTES must be 0 to 8 hex-encoded bytes");
+            }
+            let Ok(data) = (0..hex_clean.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&hex_clean[i..i + 2], 16))
+                .collect::<Result<Vec<u8>, _>>()
+            else {
+                return usage_error("HEX_BYTES contains invalid hexadecimal characters");
+            };
+            (|| {
+                let db = DbcDatabase::parse(&std::fs::read_to_string(dbc_path)?)?;
+                let decoded = db
+                    .decode_frame(id, extended, &data)
+                    .ok_or("no DBC message matches that CAN ID and frame type")?;
+                print_json(&decoded)
+            })()
+        }
         ["read-qml", address, slot, output, flags @ ..] => {
             let slot = match *slot {
                 "hardware" => QmlSlot::Hardware,
