@@ -3,6 +3,7 @@
 import { Cable, ClipboardPlus, Microchip, Pause, Play, Route, Zap } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { Button } from "@/components/ui/button";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { useStudioMessages } from "@/lib/studio-language";
@@ -216,27 +217,21 @@ export function DashboardPanel({ connected, source, interval, read, enabled, leg
   const state = !connected ? copy.waitingForController : !live ? copy.paused : !values ? copy.waitingForReadings : copy.live;
 
   return <section aria-labelledby="dashboard-title" className="studio-dashboard">
-    <header className="studio-workspace-heading">
-      <div className="min-w-0 flex-1 space-y-1">
-        <h1 id="dashboard-title" className="studio-page-heading">{views.dashboard.title}</h1>
-        <p className="text-sm text-muted-foreground">{copy.description}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <SegmentedChoice label={copy.speedUnits} value={units} onChange={onUnitsChange}
-          options={[{ value: "metric", label: speedUnits.metric.symbol }, { value: "imperial", label: speedUnits.imperial.symbol }]} />
-        {connected ? (
-          <Button type="button" variant="outline" size="sm" disabled={!enabled}
-            onClick={() => { setError(""); setLive(!live); }}>
-            {live ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-            {live ? copy.pause : copy.resume}
-          </Button>
-        ) : (
-          <Button type="button" size="sm" onClick={onConnect}>
-            <Cable aria-hidden="true" />{copy.connectController}
-          </Button>
-        )}
-      </div>
-    </header>
+    <WorkspaceHeading id="dashboard-title" title={views.dashboard.title} description={copy.description}>
+      <SegmentedChoice hideLegend label={copy.speedUnits} value={units} onChange={onUnitsChange}
+        options={[{ value: "metric", label: speedUnits.metric.symbol }, { value: "imperial", label: speedUnits.imperial.symbol }]} />
+      {connected ? (
+        <Button type="button" variant="outline" disabled={!enabled}
+          onClick={() => { setError(""); setLive(!live); }}>
+          {live ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+          {live ? copy.pause : copy.resume}
+        </Button>
+      ) : (
+        <Button type="button" onClick={onConnect}>
+          <Cable aria-hidden="true" />{copy.connectController}
+        </Button>
+      )}
+    </WorkspaceHeading>
 
     <div className="studio-instrument-panel">
       <div className="studio-instrument-toolbar flex flex-wrap items-center justify-between gap-3">
@@ -245,10 +240,7 @@ export function DashboardPanel({ connected, source, interval, read, enabled, leg
           <p className="mt-0.5 wrap-anywhere text-xs text-muted-foreground">{connected ? source : copy.disconnectedHint}</p>
         </div>
         {!connected ? (
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={onConnect}><Cable aria-hidden="true" />{copy.connectController}</Button>
-            <Button type="button" size="sm" variant="outline" onClick={onSetup}><ClipboardPlus aria-hidden="true" />{views["device-setup"].title}</Button>
-          </div>
+          <Button type="button" variant="outline" onClick={onSetup}><ClipboardPlus aria-hidden="true" />{views["device-setup"].title}</Button>
         ) : !live && lastReading ? (
           <p className="text-xs text-muted-foreground">{copy.lastReading.replace("{time}", new Date(lastReading).toLocaleTimeString())}</p>
         ) : null}

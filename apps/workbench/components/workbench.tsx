@@ -1149,7 +1149,7 @@ export function Workbench() {
           <section aria-label="Configuration values" className="min-w-0">
             <div className="studio-config-actions">
               <div className="relative min-w-0 space-y-1.5">
-                <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-3.5 text-muted-foreground md:top-2.5" />
+                <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-2.5 text-muted-foreground" />
                 <Input ref={parameterSearch} type="search" aria-label="Search parameters" aria-keyshortcuts="Control+K Meta+K"
                   placeholder="Search parameters" className="bg-card pl-9 md:pr-18"
                   aria-describedby="parameter-search-help" value={search} disabled={busy} onChange={(event) => { setSearch(event.currentTarget.value); setReview(false); }} />
@@ -1237,7 +1237,7 @@ export function Workbench() {
                 {matched.length ? <div className="studio-parameter-list">{fields(matched.map(({ key }) => ({ type: "parameter", value: key })))}</div> : null}
                 {relatedMatches.length ? <ul>
                   {relatedMatches.map(({ key, label, help }) => <li key={key} className="border-b border-border px-4 py-3 last:border-0 sm:px-5">
-                    <DescribedButton description={helpExcerpt(help) || missingParameterDescription} className="h-auto min-h-8 whitespace-normal text-left" variant="ghost" size="sm" disabled={busy}
+                    <DescribedButton description={helpExcerpt(help) || missingParameterDescription} className="h-auto min-h-9 whitespace-normal text-left" variant="ghost" disabled={busy}
                       onClick={() => void openCatalog(version, relatedKind, key)}>
                       <span className="text-muted-foreground">{relatedLabel}</span> {label} <ArrowRight aria-hidden="true" />
                     </DescribedButton>

@@ -131,22 +131,24 @@ export function DeviceQmlPanel({ worker, connected, modes, source, createReader,
       }} />
 
     {slot ? <>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid min-w-0 flex-1 gap-1.5">
-          <label htmlFor="device-qml-slot" className="text-xs font-medium">Advertised QML slot</label>
-          <Select id="device-qml-slot" value={slot} disabled={progress !== null || !connected} aria-describedby="device-qml-mode"
-            onChange={event => {
-              setSelected(slots.find(candidate => candidate === event.currentTarget.value) ?? null);
-              setBackup(null);
-              setMessage("");
-              setError("");
-            }}>
-            {available.map(candidate => <option key={candidate} value={candidate}>{labels[candidate]}</option>)}
-          </Select>
-          <ControlHelp id="device-qml-mode">{mode === 2 ? "The controller advertises this interface in fullscreen mode." : "Choose which advertised interface to read."}</ControlHelp>
+      <div className="space-y-1.5">
+        <label htmlFor="device-qml-slot" className="text-xs font-medium">Advertised QML slot</label>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <Select id="device-qml-slot" value={slot} disabled={progress !== null || !connected} aria-describedby="device-qml-mode"
+              onChange={event => {
+                setSelected(slots.find(candidate => candidate === event.currentTarget.value) ?? null);
+                setBackup(null);
+                setMessage("");
+                setError("");
+              }}>
+              {available.map(candidate => <option key={candidate} value={candidate}>{labels[candidate]}</option>)}
+            </Select>
+          </div>
+          <DescribedButton variant="outline" description="Read the compressed interface and decode it as plain source text."
+            disabled={!worker || !connected || progress !== null || busy} onClick={() => void read()}><FileCode2 aria-hidden="true" />Read QML source</DescribedButton>
         </div>
-        <DescribedButton variant="outline" description="Read the compressed interface and decode it as plain source text."
-          disabled={!worker || !connected || progress !== null || busy} onClick={() => void read()}><FileCode2 aria-hidden="true" />Read QML source</DescribedButton>
+        <ControlHelp id="device-qml-mode">{mode === 2 ? "The controller advertises this interface in fullscreen mode." : "Choose which advertised interface to read."}</ControlHelp>
       </div>
       {progress !== null ? <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-muted-foreground">Reading QML · {progress.toLocaleString()} bytes received</p>

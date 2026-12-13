@@ -13,6 +13,6 @@ export function WorkspaceHeading({ id, title, description, children, actionsClas
       <h1 id={id} className="studio-page-heading">{title}</h1>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{description}</p>
     </div>
-    {children ? <div className={cn("flex min-w-0 flex-wrap items-center gap-2", actionsClassName)}>{children}</div> : null}
+    {children ? <div className={cn("ml-auto flex min-w-0 flex-wrap items-center gap-2", actionsClassName)}>{children}</div> : null}
   </header>;
 }

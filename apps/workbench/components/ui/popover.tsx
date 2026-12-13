@@ -31,11 +31,10 @@ export function DraftToolsPopover({ children }: { children: (close: () => void) 
       close();
     }
   }}>
-    <Button ref={button} type="button" variant="outline" aria-expanded={open} aria-controls={open ? id : undefined}
-      aria-describedby={id + "-help"} onClick={() => setOpen(!open)}>
+    <Button ref={button} type="button" variant="outline" title="Profiles, backups and files" aria-expanded={open} aria-controls={open ? id : undefined}
+      onClick={() => setOpen(!open)}>
       <FolderCog aria-hidden="true" />Draft tools<ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
     </Button>
-    <p id={id + "-help"} className="mt-1 text-xs text-muted-foreground">Profiles, backups and files</p>
     {open ? <section id={id} aria-label="Draft tools" className="studio-popover">
       {children(close)}
     </section> : null}

@@ -250,7 +250,7 @@ export function TelemetryPanel({ connected, read, source, suspended, interval, w
         <div className="rounded-lg border border-border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
             <h2 className="text-sm font-semibold">Last 30 seconds</h2>
-            <SegmentedChoice label="Signal" value={signal.key}
+            <SegmentedChoice hideLegend label="Signal" value={signal.key}
               options={signals.map(({ key, label }) => ({ value: key, label }))}
               onChange={key => setSignal(signals.find(candidate => candidate.key === key) ?? signals[0])} />
           </div>

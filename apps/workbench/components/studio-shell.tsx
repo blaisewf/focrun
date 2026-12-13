@@ -100,7 +100,7 @@ function Connection({ connected, ready, open, onConnect, onDisconnect }: {
         aria-expanded={open} aria-haspopup="dialog" onClick={onConnect}>
         <Cable aria-hidden="true" />{copy.connect}
       </Button>
-      {connected ? <Button type="button" size="sm" variant="outline" className="h-9 rounded-lg px-2.5" disabled={!ready}
+      {connected ? <Button type="button" size="icon" variant="outline" disabled={!ready}
         aria-label={copy.disconnect} title={copy.disconnect} onClick={onDisconnect}>
         <X aria-hidden="true" />
       </Button> : null}
@@ -166,7 +166,7 @@ export function StudioShell({
     </aside>
     <div className="studio-mobile-header">
       <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="icon" className="size-11" aria-label={messages.navigation.openNavigation}
+        <Button type="button" variant="outline" size="icon" aria-label={messages.navigation.openNavigation}
           aria-haspopup="dialog" aria-controls={drawerId} aria-expanded={drawerOpen}
           onClick={() => { drawer.current?.showModal(); setDrawerOpen(true); }}>
           <Menu aria-hidden="true" />
