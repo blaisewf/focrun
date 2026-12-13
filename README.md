@@ -1,26 +1,29 @@
 # Controller Studio
 
-A local-first workstation for VESC®-compatible motor controllers. Watch live speed and current, prepare a motor setup, compare firmware-specific settings, and inspect logs from one workspace. The desktop app, static web app, and CLI share one Rust core.
+[![Compatibility](https://github.com/blaisewf/controller-studio/actions/workflows/compatibility.yml/badge.svg)](https://github.com/blaisewf/controller-studio/actions/workflows/compatibility.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-![Controller Studio Dashboard showing the simulated vehicle’s speed, battery current, voltage, temperatures, and faults in the dark interface](docs/images/dashboard.png)
+A local-first workstation for VESC®-compatible motor controllers. Watch live speed and current, run single or multi-CAN FOC motor setup, edit and verify firmware-specific settings, flash firmware or recover boards over SWD, and inspect logs from one workspace. The desktop app, mobile apps, static web app, and CLI share one Rust core.
 
-[Quick start](#quick-start) · [CLI](#command-line) · [Tests](#tests-and-compatibility) · [Releases](#releases) · [Roadmap](ROADMAP.md)
+![Controller Studio dark cockpit dashboard showing the Quick-Connect Launchpad, grouped sidebar navigation, and instrument gauges](docs/images/dashboard.png)
 
-**Ready for real VESC hardware.** Connect directly over native USB/Serial (with port auto-detection), Web Serial, Web Bluetooth, TCP, UDP, or CAN forwarding. All configuration writes verify the controller baseline, save an automatic local backup, check the write acknowledgement, and verify byte-for-byte readback.
+**[Try Web App](https://controller-studio-one.vercel.app)** · [Quick start](#quick-start) · [CLI](#command-line) · [Tests](#tests-and-compatibility) · [Releases](#releases) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+**Ready for real VESC hardware.** Connect directly over native USB/Serial (with port auto-detection), Web Serial, Web Bluetooth, WebSocket Bridge, TCP, UDP (with LAN discovery), VESC TCP Hub, or CAN forwarding. All configuration writes verify the controller baseline, save an automatic local backup, check the write acknowledgement, and verify readback (reporting any hardware-clamped parameters).
 
 ## What you can do
 
 | Workflow | Available in Studio |
 | --- | --- |
-| Dashboard | Live speed, current, power, duty, battery, temperature, consumption, fault, and trip gauges. Opens cleanly disconnected and ready for your controller. |
-| New Device Setup | Read controller identity and motor configuration, enter drivetrain details, run real FOC R/L & flux detection (`COMM_DETECT_MOTOR_R_L`, `COMM_DETECT_MOTOR_FLUX_LINKAGE_OPENLOOP`) plus optional Hall and Encoder detection behind an explicit spin-safety check, and write verified settings. |
-| Configuration | Search all 76 firmware schemas and custom device configs, read inline documentation, import/export XML, manage backups and vehicle profiles, review every diff, and write with readback verification (`SET_MCCONF`, `SET_APPCONF`, `SET_CUSTOM_CONFIG`). |
-| Telemetry & Motor Controls | Bounded live plots, local CSV recording, armed motor bench controls (Duty, Current, Brake, eRPM, Handbrake, Position) with always-accessible E-Stop (`COMM_MOTOR_ESTOP`), and `COMM_SAMPLE_PRINT` phase waveform capture with Hann-windowed FFT and FIR low-pass filtering. |
-| Diagnostics, Terminal & CAN | BMS cell balance charts and live BMS controls, IMU attitude horizon and calibration, ride stats reset, GNSS, PPM/ADC range capture, synchronous VESC Terminal, CAN node discovery/forwarding, `.dbc` frame decoding, and `COMM_CAN_FWD_FRAME` transmission. |
+| Dashboard & Live Strip | Bipolar regen/discharge current gauges, thermal-aware temperature arcs, speed/power/duty/battery/consumption/trip dials, Quick-Connect Launchpad when disconnected, and a persistent Live Hardware Strip with global **E-Stop** across all workspaces. |
+| New Device Setup | Read controller identity and motor configuration, enter drivetrain details, run single-motor FOC R/L & flux detection (`COMM_DETECT_MOTOR_R_L`, `COMM_DETECT_MOTOR_FLUX_LINKAGE_OPENLOOP`), **All-CAN Auto FOC** (`COMM_DETECT_APPLY_ALL_FOC`), optional Hall/Encoder detection, low-duty **Motor Direction Check** with one-click `m_invert_direction` staging, and verified write review. |
+| Configuration | Compact 2-tier command ribbon across all 76 official firmware schemas and custom device configs, inline documentation, `Was <value>` diff badges with 1-click per-parameter revert, XML import/export, backups, vehicle profiles, and readback-verified writes (`SET_MCCONF`, `SET_APPCONF`, `SET_CUSTOM_CONFIG`). |
+| Telemetry & Motor Controls | Bounded live plots, local CSV recording, armed motor bench controls (Duty, Current, Brake, eRPM, Handbrake, Position) with amber safety banner and E-Stop (`COMM_MOTOR_ESTOP`), and `COMM_SAMPLE_PRINT` phase waveform capture with Hann-windowed FFT and FIR low-pass filtering. |
+| Diagnostics, Terminal & CAN | BMS cell balance charts and live BMS controls, IMU attitude horizon and calibration, ride stats reset, live offline **Web-Mercator GNSS position maps**, PPM/ADC range capture, VESC Terminal with live `COMM_PRINT` streaming, CAN node discovery/forwarding, `.dbc` frame decoding, live CAN bus monitor with CSV trace export, and `COMM_CAN_FWD_FRAME` transmission. |
 | Setup & Tools | Battery cutoff and drivetrain gearing calculators, PMSM/FOC motor comparison modeling (torque/power/efficiency curves), and NRF remote pairing (`COMM_NRF_START_PAIRING`). |
-| Firmware & Backups | Flash BIN, Intel HEX, or staged images with confirmation, offset-verified chunk acknowledgements, progress, and bootloader reboot. Back up single or all CAN motor controllers atomically, import backups offline, and recover legacy VESC Tool INI backups. |
-| Logs & SD Card | Play and scrub CSV logs with range windows, browse controller SD directories, download, analyze CSVs directly, create folders, delete, and upload with byte-for-byte readback. |
-| LispBM, Packages & QML | Read, edit, upload, start/stop, erase, inspect VM stats, and evaluate REPL expressions on LispBM. Build, inspect, extract, and install `.vescpkg` archives, and read/edit/upload/erase Device QML interfaces. |
+| Firmware, SWD & Backups | Hardware-to-image match check (`exact` / `family` / `mismatch` protection), searchable VESC board catalog, single & **All-CAN application/bootloader** flashing, **Black Magic SWD recovery programmer** (`COMM_BM_*`), atomic single/multi-CAN backups, offline archive import, and legacy VESC Tool INI recovery. |
+| Logs & SD Card | Play and scrub CSV logs with range windows, offline **GPS route track map** (color-coded by speed, current, or altitude), browse controller SD directories, download, analyze CSVs directly, create folders, delete, and upload with byte-for-byte readback. |
+| LispBM, Packages & QML | Widescreen split LispBM editor + VM stats/REPL/live print stream, chunked upload/start/stop/erase, `.vescpkg` builder/inspector/installer, Device QML read/edit/upload/erase, and a **sandboxed live QML UI runner** with VESC bindings and unsupported Qt module reporting. |
 
 Use the [platform status matrix](docs/platform-status.md) for verified hardware and platform coverage. The [upstream inventory](docs/upstream-inventory.md) records the VESC Tool behaviors and formats that the rewrite tracks.
 
@@ -128,7 +131,7 @@ Set `QML_DESCRIPTOR_EVALUATOR` to an installed evaluator path when running outsi
 | Path | Responsibility |
 | --- | --- |
 | [controller-core](crates/controller-core) | Framing, commands, schemas, configuration codecs, telemetry, setup and firmware formats |
-| [controller-host](crates/controller-host) | Native serial, TCP, UDP and Linux SocketCAN |
+| [controller-host](crates/controller-host) | Native serial, TCP, UDP, VESC TCP Hub, LAN discovery, and Linux SocketCAN |
 | [virtual-controller](crates/virtual-controller) | Repeatable motor telemetry, simulated CAN targets and a virtual bootloader |
 | [controller-cli](crates/controller-cli) | Headless device and file workflows |
 | [controller-wasm](crates/controller-wasm) | WebAssembly bindings to the shared core and simulator |

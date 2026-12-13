@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an improvement, VESC workflow, or hardware/firmware support addition
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem or workflow does this solve?
+      description: Explain how you use your VESC controller and what is missing or could be better.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior, UI, or CLI command you'd like to see.
+  - type: input
+    id: hardware
+    attributes:
+      label: Target controller hardware / firmware (optional)
+      placeholder: "e.g. Flipsky 75100, Trampa VESC 6, VESC Express, FW 6.06"

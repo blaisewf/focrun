@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security & Hardware Safety Reports
+    url: https://github.com/blaisewf/controller-studio/security/advisories/new
+    about: Privately report security vulnerabilities or hardware-safety bugs
