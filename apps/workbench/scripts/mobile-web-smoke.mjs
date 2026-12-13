@@ -60,9 +60,16 @@ async function testWebsite(browser, device) {
     await page.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
     await page.getByRole("status").filter({ hasText: "No controller connected" }).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-    const shellCorners = await page.locator(".studio-mobile-header, .studio-main").evaluateAll(elements =>
+    const shellCorners = await page.locator(".studio-mobile-header, .studio-mobile-nav, .studio-main").evaluateAll(elements =>
       [...new Set(elements.map(element => getComputedStyle(element).borderRadius))]);
     assert.deepEqual(shellCorners, ["8px"]);
+    const quickNav = page.getByRole("navigation", { name: "Quick navigation" });
+    await quickNav.getByRole("button", { name: "Config", exact: true }).click();
+    await page.getByRole("main", { name: "Configuration", exact: true }).waitFor();
+    await quickNav.getByRole("button", { name: "Diag", exact: true }).click();
+    await page.getByRole("main", { name: "Diagnostics", exact: true }).waitFor();
+    await quickNav.getByRole("button", { name: "Dashboard", exact: true }).click();
+    await page.getByRole("main", { name: "Dashboard", exact: true }).waitFor();
 
     assert.equal(await page.locator('meta[name="mobile-web-app-capable"]').getAttribute("content"), "yes");
     assert.equal(await page.locator('meta[name="apple-mobile-web-app-status-bar-style"]').getAttribute("content"), "black-translucent");

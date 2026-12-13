@@ -41,6 +41,13 @@ const navigation = [
   { label: "appGroup", items: [{ id: "settings", icon: Settings }] },
 ] as const;
 
+const mobileQuickNav = [
+  { id: "dashboard", icon: Gauge, short: "Dashboard" },
+  { id: "configuration", icon: SlidersHorizontal, short: "Config" },
+  { id: "telemetry", icon: Activity, short: "Telemetry" },
+  { id: "diagnostics", icon: HeartPulse, short: "Diag" },
+] as const;
+
 export type StudioView = (typeof navigation)[number]["items"][number]["id"];
 
 type NavigationProps = {
@@ -194,5 +201,20 @@ export function StudioShell({
     <main ref={main} id="studio-main" tabIndex={-1} aria-label={title} className="studio-main rounded-lg focus:outline-none">
       {children}
     </main>
+    <nav aria-label="Quick navigation" className="studio-mobile-nav">
+      {mobileQuickNav.map(({ id, icon: Icon, short }) => (
+        <button key={id} type="button" className="studio-mobile-nav-item"
+          aria-current={view === id ? "page" : undefined} onClick={() => navigate(id)}>
+          <Icon className="size-4 shrink-0" aria-hidden="true" />
+          <span>{short}</span>
+        </button>
+      ))}
+      <button type="button" className="studio-mobile-nav-item"
+        aria-current={!mobileQuickNav.some(item => item.id === view) ? "page" : undefined}
+        onClick={() => { drawer.current?.showModal(); setDrawerOpen(true); }}>
+        <Menu className="size-4 shrink-0" aria-hidden="true" />
+        <span>More</span>
+      </button>
+    </nav>
   </div>;
 }
