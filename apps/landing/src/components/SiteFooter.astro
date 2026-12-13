@@ -8,33 +8,33 @@ const { studioUrl, repoUrl } = Astro.props;
 const releasesUrl = `${repoUrl}/releases`;
 ---
 
-<footer class="border-t border-[#1b1b21] bg-[#09090c]">
-  <div class="cs-rail-container px-4 pt-12 pb-8 sm:px-10 sm:pt-14">
+<footer class="border-t border-[#1b2432] bg-[#04070b]">
+  <div class="cs-rail-container px-4 pt-12 pb-8 sm:px-8 sm:pt-14">
     <!-- Pre-footer direct CTA -->
     <div class="cs-card mb-10 flex flex-col gap-5 p-5 sm:mb-14 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-6 sm:p-8">
       <div class="max-w-xl">
-        <div class="mb-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-[#34d399]">
+        <div class="mb-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-[#22d3ee]">
           <span class="size-1.5 rounded-full bg-[#34d399]" aria-hidden="true"></span>
           Local-first · No cloud accounts · GPL-3.0-or-later
         </div>
-        <h2 class="text-xl font-semibold tracking-tight text-[#fafafa] sm:text-2xl">Ready to plug in your controller?</h2>
-        <p class="mt-1.5 text-sm text-[#9b9ba6]">
+        <h2 class="text-xl font-bold tracking-tight text-[#f1f5f9] sm:text-2xl">Ready to plug in your controller?</h2>
+        <p class="mt-1.5 text-sm text-[#94a3b8]">
           Launch the full WebAssembly studio in seconds or download the native desktop &amp; mobile packages.
         </p>
       </div>
       <div class="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
         <a
           href={studioUrl}
-          class="cs-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-[#09090b] sm:h-10"
+          class="cs-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#22d3ee] px-4 text-sm font-semibold text-[#030508] sm:h-10"
         >
           Launch Focrun Web
-          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </a>
         <a
           href={repoUrl}
           target="_blank"
           rel="noreferrer"
-          class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#31313a] bg-[#0c0c0f] px-4 text-sm font-medium text-[#fafafa] hover:bg-[#18181d] sm:h-10"
+          class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#243144] bg-[#090d13] px-4 text-sm font-medium text-[#f1f5f9] hover:border-[#22d3ee]/40 hover:bg-[#141d29] sm:h-10"
         >
           View on GitHub
           <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
@@ -91,7 +91,7 @@ const releasesUrl = `${repoUrl}/releases`;
       <div class="cs-wordmark">FOCRUN</div>
     </div>
 
-    <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#1b1b21] pt-5 text-[11px] text-[#71717a]">
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#1b2432] pt-5 text-[11px] text-[#64748b]">
       <span>Compatible with VESC® firmware &amp; schemas. VESC® is a registered trademark of Benjamin Vedder.</span>
       <span class="font-mono">RUST · WASM · TAURI 2 · ASTRO</span>
     </div>

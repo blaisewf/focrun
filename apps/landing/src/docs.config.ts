@@ -64,6 +64,23 @@ export const docsConfig = createDocsConfig({
     placeholder: "Search: focrun config, All-CAN FOC, SWD, USB serial…",
     emptyStatus: "Type to search guides, VESC protocols, and focrun CLI commands.",
   },
+  ai: {
+    runtime: "browser",
+    browserModel: "auto",
+    contextSearchEndpoint: "/docs/search.json",
+    position: "bottom-right",
+    mode: "popover",
+    buttonLabel: "Ask AI",
+    title: "Focrun Docs AI",
+    accent: "#22d3ee",
+    welcomeMessage:
+      "Ask anything about Focrun configuration, All-CAN FOC setup, SWD recovery, telemetry, or CLI commands. Runs 100% locally in your browser.",
+    suggestedQuestions: [
+      "How do I run All-CAN FOC detection safely?",
+      "How do I connect over USB, BLE, or TCP Hub?",
+      "What commands are available in the focrun CLI?",
+    ],
+  },
   editUrlBase: `${REPO_URL}/edit/main/apps/landing/src/content/docs`,
   footerNote: "Focrun · GPL-3.0-or-later",
   tocCallout: {
@@ -73,9 +90,11 @@ export const docsConfig = createDocsConfig({
     linkLabel: "CLI quick start →",
   },
   theme: {
-    bg: "#08080a",
-    surface: "#0e0e12",
-    surfaceElevated: "#141419",
+    bg: "#030508",
+    surface: "#090d13",
+    surfaceElevated: "#0e141d",
+    accent: "#22d3ee",
+    accentText: "#030508",
     radius: "8px",
   },
 });

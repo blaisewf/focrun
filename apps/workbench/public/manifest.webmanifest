@@ -6,8 +6,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#090909",
-  "theme_color": "#090909",
+  "background_color": "#030508",
+  "theme_color": "#030508",
   "icons": [
     {
       "src": "/install-icons/studio-192.png",

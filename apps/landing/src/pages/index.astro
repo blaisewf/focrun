@@ -12,100 +12,121 @@ const REPO_URL = "https://github.com/blaisewf/focrun";
 ---
 
 <BaseLayout>
-  <!-- Crisp drafting topbar aligned to vertical rails -->
-  <header class="sticky top-0 z-40 border-b border-[#1b1b21] bg-[#070709]/88 backdrop-blur-md">
-    <div class="cs-rail-container flex h-14 items-center justify-between gap-2 px-4 sm:gap-3 sm:px-10">
-      <a href="#top" class="flex min-w-0 items-center gap-2 rounded-lg text-[13px] font-semibold tracking-tight text-[#fafafa] sm:gap-2.5 sm:text-sm">
-        <img src="/app-icon.svg" alt="Focrun" width="24" height="24" class="h-6 w-6 shrink-0 sm:h-6.5 sm:w-6.5" />
-        <span class="truncate whitespace-nowrap">Focrun</span>
-      </a>
+  <!-- Floating instrument console topbar -->
+  <div class="sticky top-0 z-40 px-3 pt-3 sm:px-6">
+    <header class="mx-auto max-w-[78rem] rounded-lg border border-[#1b2432] bg-[#090d13]/85 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.65)]">
+      <div class="flex h-13 items-center justify-between gap-2 px-3.5 sm:px-5">
+        <a href="#top" class="flex min-w-0 items-center gap-2.5 rounded-lg text-sm font-semibold tracking-tight text-[#f1f5f9]">
+          <img src="/app-icon.svg" alt="Focrun" width="24" height="24" class="h-6 w-6 shrink-0" />
+          <span class="font-display truncate whitespace-nowrap text-[15px] tracking-[-0.02em]">Focrun</span>
+          <span class="hidden rounded-lg border border-[#22d3ee]/25 bg-[#22d3ee]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[#22d3ee] lg:inline">
+            VESC 3.55–8.x
+          </span>
+        </a>
 
-      <nav aria-label="Primary navigation" class="hidden items-center gap-7 text-xs font-medium text-[#9b9ba6] md:flex">
-        <a href="#capabilities" class="transition-colors hover:text-[#fafafa]">Capabilities</a>
-        <a href="#architecture" class="transition-colors hover:text-[#fafafa]">Architecture</a>
-        <a href="#features" class="transition-colors hover:text-[#fafafa]">Specification</a>
-        <a href="#platforms" class="transition-colors hover:text-[#fafafa]">Platforms</a>
-        <a href="/docs/" class="transition-colors hover:text-[#fafafa]">Docs</a>
-        <a href={REPO_URL} target="_blank" rel="noreferrer" class="inline-flex items-center gap-1 transition-colors hover:text-[#fafafa]">
-          GitHub
-          <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
-        </a>
-      </nav>
+        <nav aria-label="Primary navigation" class="hidden items-center gap-6 text-xs font-medium text-[#94a3b8] md:flex">
+          <a href="#capabilities" class="transition-colors hover:text-[#f1f5f9]">Workflows</a>
+          <a href="#architecture" class="transition-colors hover:text-[#f1f5f9]">Architecture</a>
+          <a href="#features" class="transition-colors hover:text-[#f1f5f9]">Specs</a>
+          <a href="#platforms" class="transition-colors hover:text-[#f1f5f9]">Downloads</a>
+          <a href="/docs/" class="transition-colors hover:text-[#f1f5f9]">Docs</a>
+          <a href={REPO_URL} target="_blank" rel="noreferrer" class="inline-flex items-center gap-1 transition-colors hover:text-[#f1f5f9]">
+            GitHub
+            <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+          </a>
+        </nav>
 
-      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <a
-          href="/docs/"
-          class="cs-btn-tactile inline-flex h-8.5 items-center whitespace-nowrap rounded-lg border border-[#282832] bg-[#111115] px-2.5 text-xs font-medium text-[#fafafa] hover:bg-[#191920] sm:h-9 sm:px-3 md:hidden"
-        >
-          Docs
-        </a>
-        <a
-          href={STUDIO_URL}
-          class="cs-btn-primary inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-lg bg-white px-3 text-xs font-semibold text-[#09090b] sm:h-9 sm:px-3.5"
-        >
-          <span class="hidden sm:inline">Launch </span>App
-          <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-        </a>
+        <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <a
+            href="/docs/"
+            class="cs-btn-tactile inline-flex h-8.5 items-center whitespace-nowrap rounded-lg border border-[#243144] bg-[#0e141d] px-2.5 text-xs font-medium text-[#f1f5f9] hover:bg-[#141d29] md:hidden"
+          >
+            Docs
+          </a>
+          <a
+            href={STUDIO_URL}
+            class="cs-btn-primary inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#22d3ee] px-3 text-xs font-semibold text-[#030508] sm:h-9 sm:px-3.5"
+          >
+            <span class="hidden sm:inline">Launch </span>Workbench
+            <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+        </div>
       </div>
-    </div>
-  </header>
+    </header>
+  </div>
 
   <main id="top">
-    <!-- Editorial Asymmetric Swiss-Instrument Hero (Zero AI-slop centered badge/gradient clichés) -->
+    <!-- Instrument Lab Hero (distinct from docs Swiss editorial & portfolio monochrome) -->
     <section class="relative overflow-hidden">
+      <div aria-hidden="true" class="foc-scope-grid pointer-events-none absolute inset-0"></div>
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 top-0 h-[32rem] bg-[radial-gradient(ellipse_65%_55%_at_50%_-15%,rgba(255,255,255,0.08),transparent_72%)]"
+        class="pointer-events-none absolute inset-x-0 top-0 h-[34rem] bg-[radial-gradient(ellipse_62%_48%_at_50%_-8%,rgba(34,211,238,0.13),rgba(52,211,153,0.04)_44%,transparent_72%)]"
       ></div>
+      <!-- Subtle oscilloscope 3-phase wave trace in hero backdrop -->
+      <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-20 h-44 overflow-hidden opacity-[0.14]">
+        <svg class="foc-wave-track h-full w-[200%]" viewBox="0 0 1600 160" preserveAspectRatio="none" fill="none">
+          <path d="M0 80 Q 100 18 200 80 T 400 80 T 600 80 T 800 80 T 1000 80 T 1200 80 T 1400 80 T 1600 80" stroke="#22d3ee" stroke-width="1.2" />
+          <path d="M0 80 Q 100 142 200 80 T 400 80 T 600 80 T 800 80 T 1000 80 T 1200 80 T 1400 80 T 1600 80" stroke="#34d399" stroke-width="1" stroke-opacity="0.65" />
+        </svg>
+      </div>
 
-      <div class="cs-rail-container relative px-4 pt-8 pb-12 sm:px-10 sm:pt-18 sm:pb-24">
-        <div class="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-end lg:gap-12">
-          <div>
-            <h1 class="text-balance text-[2.25rem] leading-[1.08] font-semibold tracking-[-0.045em] text-[#fafafa] sm:text-6xl sm:leading-[1.03] lg:text-[4.25rem]">
-              The workstation VESC® hardware deserves.
-            </h1>
+      <div class="cs-rail-container relative px-4 pt-10 pb-14 sm:px-8 sm:pt-16 sm:pb-24">
+        <div class="mx-auto max-w-4xl text-center">
+          <div class="mb-5 inline-flex items-center gap-2 rounded-lg border border-[#1b2432] bg-[#090d13]/90 px-3 py-1 font-mono text-[11px] text-[#94a3b8]">
+            <span class="size-1.5 rounded-full bg-[#34d399]" aria-hidden="true"></span>
+            <span>Local-first Rust &amp; WebAssembly · Zero cloud · GPL-3.0</span>
           </div>
 
-          <div class="space-y-5">
-            <p class="text-pretty text-sm leading-relaxed text-[#9b9ba6] sm:text-base">
-              A local-first Rust rewrite of VESC Tool for browser, desktop, mobile, and CLI. Run All-CAN FOC detection,
-              verify every configuration write byte-for-byte, recover boards over SWD, and inspect 60 fps telemetry with zero cloud dependencies.
-            </p>
-            <div class="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
-              <a
-                href={STUDIO_URL}
-                class="cs-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-4.5 text-sm font-semibold text-[#09090b] sm:h-10"
-              >
-                Launch Focrun Web
-                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-              </a>
-              <a
-                href="#platforms"
-                class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#31313a] bg-[#111115] px-4 text-sm font-medium text-[#fafafa] hover:bg-[#18181d] sm:h-10"
-              >
-                Desktop, Mobile &amp; CLI
-              </a>
-            </div>
+          <h1 class="font-display text-balance text-[2.35rem] leading-[1.04] font-bold tracking-[-0.04em] text-[#f1f5f9] sm:text-6xl lg:text-[4.35rem]">
+            Precision control for
+            <span class="text-[#22d3ee]"> VESC® hardware.</span>
+          </h1>
+
+          <p class="mx-auto mt-5 max-w-2xl text-pretty text-sm leading-relaxed text-[#94a3b8] sm:text-base">
+            Configure motors, run All-CAN FOC detection, verify every write byte-for-byte, recover bricked controllers over SWD, and stream 60 fps telemetry — from browser, desktop, phone, or terminal.
+          </p>
+
+          <div class="mt-7 flex flex-col justify-center gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+            <a
+              href={STUDIO_URL}
+              class="cs-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#22d3ee] px-5 text-sm font-semibold text-[#030508]"
+            >
+              Launch Focrun Web
+              <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <a
+              href="#platforms"
+              class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#243144] bg-[#0e141d] px-5 text-sm font-medium text-[#f1f5f9] hover:border-[#22d3ee]/40 hover:bg-[#141d29]"
+            >
+              Desktop, Mobile &amp; CLI
+            </a>
+            <a
+              href="/docs/"
+              class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#1b2432] bg-[#090d13] px-4 text-sm font-medium text-[#94a3b8] hover:text-[#f1f5f9]"
+            >
+              Read Docs
+            </a>
           </div>
         </div>
 
-        <!-- Inline hairline telemetry/spec strip -->
-        <dl class="mt-10 grid grid-cols-2 gap-px border-y border-[#1b1b21] bg-[#1b1b21] sm:grid-cols-4">
+        <!-- Telemetry Spec Cells -->
+        <dl class="mt-10 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
           {[
             ["76", "Firmware schemas (3.55–8.x)"],
-            ["8.9 MB", "Native desktop binary"],
+            ["8.9 MB", "Native Tauri 2 binary"],
             ["981 KB", "Shared Rust WASM core"],
-            ["GPL-3.0", "Open-source · 0 cloud calls"],
-          ].map(([val, label], i) => (
-            <div class={`bg-[#08080a] py-4 ${i % 2 === 0 ? "pr-4 sm:pr-5" : "pl-4 sm:px-5"} ${i === 0 ? "sm:pl-0" : "sm:pl-5"}`}>
-              <dt class="font-mono text-lg font-semibold tracking-tight text-[#fafafa] tabular-nums sm:text-xl">{val}</dt>
-              <dd class="mt-0.5 text-[11px] text-[#71717a]">{label}</dd>
+            ["60 fps", "Live telemetry & waveforms"],
+          ].map(([val, label]) => (
+            <div class="rounded-lg border border-[#1b2432] bg-[#090d13]/90 px-4 py-3.5 shadow-[inset_0_1px_0_rgba(34,211,238,0.14)]">
+              <dt class="font-mono text-lg font-semibold tracking-tight text-[#f1f5f9] tabular-nums sm:text-xl">{val}</dt>
+              <dd class="mt-0.5 text-[11px] text-[#94a3b8]">{label}</dd>
             </div>
           ))}
         </dl>
 
         <!-- Interactive 60fps Live Bench Stage -->
-        <div class="mt-10">
+        <div class="mt-8 sm:mt-10">
           <HeroStage />
         </div>
       </div>

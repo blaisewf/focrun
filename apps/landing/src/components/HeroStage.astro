@@ -11,7 +11,7 @@ const dials = [
   <div class="cs-stage-beam" aria-hidden="true"></div>
 
   <!-- Persistent live hardware strip -->
-  <div class="flex flex-col gap-2 border-b border-[#222228] bg-[#141418]/95 px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+  <div class="flex flex-col gap-2 border-b border-[#1b2432] bg-[#0e141d]/95 px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
     <div class="flex items-center justify-between gap-2 sm:justify-start sm:gap-2.5">
       <div class="flex items-center gap-2">
         <img src="/app-icon.svg" alt="" width="20" height="20" class="h-5 w-5" />
@@ -24,7 +24,7 @@ const dials = [
         </span>
         <span class="hidden font-mono text-[11px] text-[#a1a1aa] sm:inline">USB · /dev/ttyACM0</span>
       </div>
-      <span class="rounded-lg border border-[#222228] bg-[#08080a] px-2 py-0.5 font-mono text-[10px] text-[#a1a1aa]">
+      <span class="rounded-lg border border-[#1b2432] bg-[#030508] px-2 py-0.5 font-mono text-[10px] text-[#94a3b8]">
         CAN 0 + 7
       </span>
     </div>
@@ -48,12 +48,12 @@ const dials = [
 
   <!-- Framed interactive studio preview -->
   <div class="grid lg:grid-cols-[13rem_minmax(0,1fr)]">
-    <aside class="grid grid-cols-2 gap-1.5 border-b border-[#222228] bg-[#0b0b0e] p-2.5 sm:flex sm:gap-1 lg:flex-col lg:border-r lg:border-b-0" role="tablist" aria-label="Interactive preview tabs">
-      <span class="hidden px-2.5 pt-1 pb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717a] lg:block">
+    <aside class="grid grid-cols-2 gap-1.5 border-b border-[#1b2432] bg-[#090d13] p-2.5 sm:flex sm:gap-1 lg:flex-col lg:border-r lg:border-b-0" role="tablist" aria-label="Interactive preview tabs">
+      <span class="hidden px-2.5 pt-1 pb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#64748b] lg:block">
         Workspace
       </span>
       <button type="button" role="tab" data-stage-tab="cockpit" aria-selected="true"
-        class="stage-tab cs-btn-tactile flex shrink-0 items-center gap-2 rounded-lg bg-[#232329] px-3 py-2 text-xs font-medium text-[#fafafa]">
+        class="stage-tab cs-btn-tactile flex shrink-0 items-center gap-2 rounded-lg border border-[#22d3ee]/30 bg-[#131e2c] px-3 py-2 text-xs font-medium text-[#f1f5f9]">
         <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
         <span>Live Cockpit</span>
       </button>
@@ -73,31 +73,31 @@ const dials = [
         <span>VESC Terminal</span>
       </button>
 
-      <div class="mt-auto hidden space-y-2 rounded-lg border border-[#222228] bg-[#131317] p-3 text-[11px] leading-relaxed text-[#a1a1aa] lg:block">
-        <div class="flex items-center justify-between font-mono text-[10px] text-[#fafafa]">
+      <div class="mt-auto hidden space-y-2 rounded-lg border border-[#1b2432] bg-[#0e141d] p-3 text-[11px] leading-relaxed text-[#94a3b8] lg:block">
+        <div class="flex items-center justify-between font-mono text-[10px] text-[#f1f5f9]">
           <span>SANDBOX</span>
-          <span class="text-[#34d399]">60 FPS</span>
+          <span class="text-[#22d3ee]">60 FPS</span>
         </div>
         <p>Drag throttle, test E-Stop, inspect readback diffs, or run terminal commands right here.</p>
       </div>
     </aside>
 
-    <div class="min-w-0 bg-[#08080a] p-4 sm:p-5">
+    <div class="min-w-0 bg-[#04070b] p-4 sm:p-5">
       <!-- PANEL 1: Live Cockpit + 60fps Oscilloscope -->
       <div data-stage-panel="cockpit" class="space-y-3.5">
         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
           {dials.map((d) => (
-            <div class="flex flex-col items-center justify-between rounded-lg border border-[#222228] bg-[linear-gradient(165deg,#18181f,#101014_78%)] p-2.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] sm:p-3">
-              <span class="text-[11px] font-medium text-[#a1a1aa]">{d.label}</span>
+            <div class="flex flex-col items-center justify-between rounded-lg border border-[#1b2432] bg-[linear-gradient(165deg,#111824,#0a0e15_78%)] p-2.5 text-center shadow-[inset_0_1px_0_rgba(226,238,255,0.05)] sm:p-3">
+              <span class="text-[11px] font-medium text-[#94a3b8]">{d.label}</span>
               <div class={d.large ? "relative my-1 aspect-[1.08] w-24 sm:w-40" : "relative my-1 aspect-[1.08] w-24 sm:w-28"}>
                 <svg viewBox="0 0 100 100" class="h-full w-full" aria-hidden="true">
                   <g transform="rotate(135 50 50)">
-                    <circle cx="50" cy="50" r="41" pathLength="360" fill="none" stroke="#26262f" stroke-width="2.8" stroke-dasharray="270 90" />
-                    <circle id={`dial-arc-${d.id}`} cx="50" cy="50" r="41" pathLength="360" fill="none" stroke="#e4e4e7" stroke-width="3.2" stroke-dasharray="0 360" stroke-dashoffset="0" class="cs-dial-arc" />
+                    <circle cx="50" cy="50" r="41" pathLength="360" fill="none" stroke="#1b2432" stroke-width="2.8" stroke-dasharray="270 90" />
+                    <circle id={`dial-arc-${d.id}`} cx="50" cy="50" r="41" pathLength="360" fill="none" stroke="#22d3ee" stroke-width="3.2" stroke-dasharray="0 360" stroke-dashoffset="0" class="cs-dial-arc" />
                   </g>
-                  <path d="M16.06 83.94 A48 48 0 1 1 83.94 83.94" pathLength="270" fill="none" stroke="#52525b" stroke-width="2.2" stroke-dasharray="0.7 8.3" />
+                  <path d="M16.06 83.94 A48 48 0 1 1 83.94 83.94" pathLength="270" fill="none" stroke="#334155" stroke-width="2.2" stroke-dasharray="0.7 8.3" />
                   <g id={`dial-needle-${d.id}`} class="cs-dial-needle">
-                    <rect x="49" y="5" width="2" height="10" rx="1" fill="#fafafa" />
+                    <rect x="49" y="5" width="2" height="10" rx="1" fill="#22d3ee" />
                   </g>
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center pt-2">
@@ -144,7 +144,7 @@ const dials = [
                 data-throttle-preset={val}
                 class={`preset-btn cs-btn-tactile h-9 rounded-lg border px-2 text-xs font-medium sm:h-8 sm:px-2.5 ${
                   val === 42
-                    ? "border-[#32323b] bg-[#232329] text-[#fafafa]"
+                    ? "border-[#22d3ee]/40 bg-[#131e2c] text-[#f1f5f9]"
                     : "border-[#222228] bg-[#0e0e11] text-[#a1a1aa] hover:text-[#fafafa]"
                 }`}
               >
@@ -198,7 +198,7 @@ const dials = [
       <!-- PANEL 3: All-CAN FOC & SWD -->
       <div data-stage-panel="foc" class="hidden space-y-3.5">
         <div class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-          <button type="button" data-foc-mode="all_can" class="foc-mode-btn cs-btn-tactile h-9 rounded-lg border border-[#32323b] bg-[#232329] px-3 text-xs font-medium text-[#fafafa]">
+          <button type="button" data-foc-mode="all_can" class="foc-mode-btn cs-btn-tactile h-9 rounded-lg border border-[#22d3ee]/40 bg-[#131e2c] px-3 text-xs font-medium text-[#f1f5f9]">
             All-CAN Auto FOC (Dual ESC)
           </button>
           <button type="button" data-foc-mode="swd" class="foc-mode-btn cs-btn-tactile h-9 rounded-lg border border-[#222228] bg-[#141418] px-3 text-xs font-medium text-[#a1a1aa]">
@@ -251,7 +251,7 @@ const dials = [
               data-term-cmd={cmd}
               class={`term-cmd-btn cs-btn-tactile h-8 rounded-lg border px-2.5 font-mono text-xs ${
                 idx === 0
-                  ? "border-[#32323b] bg-[#232329] text-[#fafafa]"
+                  ? "border-[#22d3ee]/40 bg-[#131e2c] text-[#f1f5f9]"
                   : "border-[#222228] bg-[#141418] text-[#a1a1aa] hover:text-[#fafafa]"
               }`}
             >
@@ -420,7 +420,9 @@ const dials = [
     renderThrottle(val);
     document.querySelectorAll<HTMLButtonElement>(".preset-btn").forEach((btn) => {
       const match = Number(btn.dataset.throttlePreset) === val;
-      btn.classList.toggle("bg-[#232329]", match);
+      btn.classList.toggle("bg-[#131e2c]", match);
+      btn.classList.toggle("border", match);
+      btn.classList.toggle("border-[#22d3ee]/30", match);
       btn.classList.toggle("border-[#32323b]", match);
       btn.classList.toggle("text-[#fafafa]", match);
       btn.classList.toggle("bg-[#0e0e11]", !match);
@@ -441,7 +443,7 @@ const dials = [
       document.querySelectorAll<HTMLButtonElement>(".stage-tab").forEach((other) => {
         const active = other === btn;
         other.setAttribute("aria-selected", String(active));
-        other.classList.toggle("bg-[#232329]", active);
+        other.classList.toggle("bg-[#131e2c]", active);
         other.classList.toggle("text-[#fafafa]", active);
         other.classList.toggle("text-[#a1a1aa]", !active);
       });
@@ -481,7 +483,7 @@ const dials = [
       const mode = btn.dataset.focMode;
       document.querySelectorAll<HTMLButtonElement>(".foc-mode-btn").forEach((other) => {
         const active = other === btn;
-        other.classList.toggle("bg-[#232329]", active);
+        other.classList.toggle("bg-[#131e2c]", active);
         other.classList.toggle("border-[#32323b]", active);
         other.classList.toggle("text-[#fafafa]", active);
         other.classList.toggle("bg-[#141418]", !active);
@@ -501,7 +503,7 @@ const dials = [
       if (termOut) termOut.textContent = TERMINAL_REPLIES[cmd] ?? "";
       document.querySelectorAll<HTMLButtonElement>(".term-cmd-btn").forEach((other) => {
         const active = other === btn;
-        other.classList.toggle("bg-[#232329]", active);
+        other.classList.toggle("bg-[#131e2c]", active);
         other.classList.toggle("border-[#32323b]", active);
         other.classList.toggle("text-[#fafafa]", active);
         other.classList.toggle("bg-[#141418]", !active);

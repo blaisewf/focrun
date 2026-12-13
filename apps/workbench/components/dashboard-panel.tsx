@@ -41,27 +41,27 @@ function InstrumentDial({ name, value, units, min = 0, max, primary, power, bipo
   const magnitude = available ? (primary ? Math.abs(value) : value) : null;
   const position = magnitude == null ? start : (Math.min(max, Math.max(min, magnitude)) - min) / (max - min) * 270;
   const sweep = Math.abs(position - start);
-  const arcColor = !available ? "#e4e4e7"
-    : thermal && value >= 85 ? "#f87171"
+  const arcColor = !available ? "#22d3ee"
+    : thermal && value >= 85 ? "#fb7185"
     : thermal && value >= 70 ? "#fbbf24"
     : bipolar && value < -0.2 ? "#34d399"
-    : "#e4e4e7";
+    : "#22d3ee";
   const style = { "--needle": position - 135 + "deg" } as CSSProperties;
   return <section aria-label={name} className={"studio-instrument" + (primary ? " studio-instrument-primary" : "")}>
     <h2 className="studio-instrument-label">{name}</h2>
     <div className="studio-dial" style={style}>
       <svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" className="studio-dial-face" fill="none">
         <g transform="rotate(135 50 50)">
-          <circle cx="50" cy="50" r="41" pathLength="360" stroke="#2c2c34" strokeWidth="2.4" strokeDasharray="270 90" />
+          <circle cx="50" cy="50" r="41" pathLength="360" stroke="#1b2432" strokeWidth="2.4" strokeDasharray="270 90" />
           {sweep > 0 ? <circle cx="50" cy="50" r="41" pathLength="360" stroke={arcColor} strokeWidth="2.6"
             strokeDasharray={`${sweep} 360`} strokeDashoffset={-Math.min(start, position)} /> : null}
         </g>
         <path d="M16.06 83.94 A48 48 0 1 1 83.94 83.94" pathLength="270"
-          stroke="#52525b" strokeWidth="2.6" strokeDasharray="0.7 8.3" />
+          stroke="#334155" strokeWidth="2.6" strokeDasharray="0.7 8.3" />
       </svg>
       {available ? <div aria-hidden="true" className="studio-dial-needle" /> : null}
       <div className="studio-dial-value">
-        <p style={arcColor !== "#e4e4e7" ? { color: arcColor } : undefined} data-reading={available ? value : undefined} data-reading-power={power && available ? value : undefined}>{display(available ? value : null, power ? 0 : 1)}</p>
+        <p style={arcColor !== "#22d3ee" ? { color: arcColor } : undefined} data-reading={available ? value : undefined} data-reading-power={power && available ? value : undefined}>{display(available ? value : null, power ? 0 : 1)}</p>
         <span>{units}</span>
       </div>
       <div aria-hidden="true" className="studio-dial-scale"><span>{power ? (min / 1000) + "k" : min}</span><span>{power ? (max / 1000) + "k" : max}</span></div>
@@ -82,9 +82,9 @@ function CurrentHistory({ history }: { history: number[] }) {
       <span>{history.length ? (history.length === 1 ? copy.oneSample : copy.manySamples)
         .replace("{count}", history.length.toLocaleString()) : copy.waitingForSamples}</span>
     </figcaption>
-    <svg viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 32H240" stroke="currentColor" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" opacity=".25" />
-      {history.length > 1 ? <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /> : null}
+    <svg viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true" className="text-[#22d3ee]">
+      <path d="M0 32H240" stroke="currentColor" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" opacity=".22" />
+      {history.length > 1 ? <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.6" vectorEffect="non-scaling-stroke" /> : null}
     </svg>
     <p className="mt-2 text-xs text-muted-foreground">{copy.currentHelp}</p>
   </figure>;
