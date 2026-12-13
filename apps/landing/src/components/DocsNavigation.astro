@@ -1,0 +1,35 @@
+---
+import { DOC_GROUPS } from "../lib/docs-navigation";
+
+interface Props {
+  currentPath: string;
+}
+
+const { currentPath } = Astro.props;
+const normalize = (p: string) => (p.endsWith("/") ? p : `${p}/`);
+const active = normalize(currentPath);
+---
+
+<nav aria-label="Documentation sections">
+  {DOC_GROUPS.map((group) => (
+    <div class="docs-nav-group">
+      <div class="docs-nav-heading">{group.title}</div>
+      <ul class="docs-nav-list">
+        {group.items.map((item) => {
+          const isCurrent = normalize(item.href) === active;
+          return (
+            <li>
+              <a
+                href={item.href}
+                class="docs-nav-link"
+                aria-current={isCurrent ? "page" : undefined}
+              >
+                {item.label}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  ))}
+</nav>
