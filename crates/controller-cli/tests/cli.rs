@@ -501,3 +501,199 @@ fn runs_terminal_lisp_and_dbc_cli_commands() {
     assert_eq!(decoded["name"], "PACK");
     assert!((decoded["signals"][0]["value"].as_f64().unwrap() - 52.0).abs() < 1e-6);
 }
+
+#[test]
+fn runs_write_config_sd_mutations_lisp_upload_swd_and_sampling() {
+    let mut simulator = Simulator(
+        Command::new(CLI)
+            .args(["simulate", "0"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut ready = String::new();
+    BufReader::new(simulator.0.stdout.take().unwrap())
+        .read_line(&mut ready)
+        .unwrap();
+    let address = ready.split_whitespace().last().unwrap();
+    let tcp_url = format!("tcp://{address}");
+
+    // Unified tcp:// URL works on live commands.
+    let identity = run_json(&["firmware-version", &tcp_url, "--json"]);
+    assert_eq!(identity["hardware_name"], "SIM-LOCAL");
+
+    // 4-stage write-config dry-run + live verified write + readback check.
+    let schema = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../resources/schemas/8.00/parameters_mcconf.xml.qz");
+    let baseline_xml = Command::new(CLI)
+        .args(["read-config", &tcp_url, "motor", schema.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(
+        baseline_xml.status.success(),
+        "{}",
+        String::from_utf8_lossy(&baseline_xml.stderr)
+    );
+    let scratch = Scratch::new();
+    let edited_xml_path = scratch.file("edited-motor.xml");
+    std::fs::write(
+        &edited_xml_path,
+        "<MCConfiguration><l_current_max>55</l_current_max></MCConfiguration>",
+    )
+    .unwrap();
+
+    let dry = run_json(&[
+        "write-config",
+        &tcp_url,
+        "motor",
+        schema.to_str().unwrap(),
+        edited_xml_path.to_str().unwrap(),
+        "--dry-run",
+    ]);
+    assert_eq!(dry["dry_run"], true);
+    assert_eq!(dry["verified"], false);
+    assert!(!dry["changes"].as_array().unwrap().is_empty());
+
+    let committed = run_json(&[
+        "write-config",
+        &tcp_url,
+        "motor",
+        schema.to_str().unwrap(),
+        edited_xml_path.to_str().unwrap(),
+    ]);
+    assert_eq!(committed["dry_run"], false);
+    assert_eq!(committed["verified"], true);
+
+    let after_xml = Command::new(CLI)
+        .args(["read-config", &tcp_url, "motor", schema.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(after_xml.status.success());
+    assert!(String::from_utf8(after_xml.stdout)
+        .unwrap()
+        .contains("<l_current_max>55</l_current_max>"));
+
+    // SD card mkdir -> upload -> download -> remove lifecycle.
+    let mkdir = run_json(&["sd-mkdir", &tcp_url, "/bench"]);
+    assert_eq!(mkdir["created"], "/bench");
+
+    let local_payload = scratch.file("notes.txt");
+    let payload_bytes = b"controller-studio cli sd upload test\n";
+    std::fs::write(&local_payload, payload_bytes).unwrap();
+    let uploaded = run_json(&[
+        "sd-upload",
+        &tcp_url,
+        local_payload.to_str().unwrap(),
+        "/bench/notes.txt",
+    ]);
+    assert_eq!(uploaded["bytes_written"], payload_bytes.len());
+
+    let downloaded = scratch.file("downloaded.txt");
+    let dl = Command::new(CLI)
+        .args([
+            "sd-download",
+            &tcp_url,
+            "/bench/notes.txt",
+            downloaded.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        dl.status.success(),
+        "{}",
+        String::from_utf8_lossy(&dl.stderr)
+    );
+    assert_eq!(std::fs::read(&downloaded).unwrap(), payload_bytes);
+
+    let removed = run_json(&["sd-remove", &tcp_url, "/bench/notes.txt"]);
+    assert_eq!(removed["removed"], "/bench/notes.txt");
+
+    // LispBM upload + start/stop control + readback.
+    let lisp_src = scratch.file("test.lisp");
+    std::fs::write(&lisp_src, "(define x 77)\n(+ x 1)\n").unwrap();
+    let upload_res = run_json(&["write-lisp", &tcp_url, lisp_src.to_str().unwrap()]);
+    assert!(upload_res["uploaded_bytes"].as_u64().unwrap() > 0);
+    let stopped = run_json(&["lisp-control", &tcp_url, "stop"]);
+    assert_eq!(stopped["running"], false);
+    assert_eq!(stopped["acknowledged"], true);
+    let started = run_json(&["lisp-control", &tcp_url, "start"]);
+    assert_eq!(started["running"], true);
+    assert_eq!(started["acknowledged"], true);
+
+    // Emergency stop & telemetry streaming (--count 2 --watch 20).
+    let estop = run_json(&["stop", &tcp_url, "--duration-ms", "500"]);
+    assert_eq!(estop["stopped"], true);
+    let stream = Command::new(CLI)
+        .args(["telemetry", &tcp_url, "--count", "2", "--watch", "20"])
+        .output()
+        .unwrap();
+    assert!(
+        stream.status.success(),
+        "{}",
+        String::from_utf8_lossy(&stream.stderr)
+    );
+    let lines: Vec<_> = String::from_utf8(stream.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+        .collect();
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0]["input_voltage_v"].as_f64().unwrap() > 10.0);
+
+    // High-rate motor waveform sampling + FFT peak.
+    let sampled = run_json(&["sample-motor", &tcp_url, "--mode", "now", "--samples", "8"]);
+    assert_eq!(sampled["captured_samples"], 8);
+    assert_eq!(sampled["samples"].as_array().unwrap().len(), 8);
+
+    // Black Magic SWD connect + memory read.
+    let swd = run_json(&["swd-connect", &tcp_url]);
+    assert_eq!(swd["connected"], true);
+    let mem = run_json(&["swd-read", &tcp_url, "0x08000000", "16"]);
+    assert_eq!(mem["length"], 16);
+    assert_eq!(mem["hex"].as_str().unwrap().len(), 32);
+}
+
+#[test]
+fn runs_offline_firmware_match_catalog_log_info_and_udp_discovery() {
+    let exact = run_json(&["firmware-match", "VESC_60_mk5_6.06.bin", "60_mk5"]);
+    assert_eq!(exact["confidence"], "exact");
+
+    let mismatch = run_json(&["firmware-match", "VESC_75_300.bin", "60_mk5"]);
+    assert_eq!(mismatch["confidence"], "mismatch");
+
+    let catalog = run_json(&["firmware-catalog"]);
+    assert!(catalog.as_array().unwrap().len() >= 10);
+
+    let session_csv =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/simulator/session.csv");
+    let info = run_json(&["log-info", session_csv.to_str().unwrap()]);
+    assert!(info["samples"].as_u64().unwrap() > 0);
+    assert!(!info["columns"].as_array().unwrap().is_empty());
+
+    // Start UDP simulator and verify both udp:// URL and discover-lan find it.
+    let mut simulator = Simulator(
+        Command::new(CLI)
+            .args(["simulate-udp", "0"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut ready = String::new();
+    BufReader::new(simulator.0.stdout.take().unwrap())
+        .read_line(&mut ready)
+        .unwrap();
+    let address = ready.split_whitespace().last().unwrap();
+    let port = address.rsplit_once(':').unwrap().1;
+
+    let udp_identity = run_json(&["firmware-version", &format!("udp://{address}"), "--json"]);
+    assert_eq!(udp_identity["hardware_name"], "SIM-LOCAL");
+
+    let discovered = run_json(&["discover-lan", "--port", port, "--timeout-ms", "400"]);
+    let found = discovered.as_array().unwrap();
+    assert!(
+        found
+            .iter()
+            .any(|entry| entry["hardware_name"] == "SIM-LOCAL"),
+        "expected SIM-LOCAL in LAN discovery output: {discovered}"
+    );
+}

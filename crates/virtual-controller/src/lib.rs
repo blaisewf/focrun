@@ -700,11 +700,13 @@ fn swd_reply(target: &mut Target, command: u8, body: &[u8]) -> Option<Vec<u8>> {
             let base = u32::from_be_bytes([a, b, c, d]);
             let len = usize::from(u16::from_be_bytes([e, f]));
             if !target.swd_connected || len > 480 {
-                return frame::encode(&[BM_MEM_READ, 0]).ok();
+                let mut reply = vec![BM_MEM_READ];
+                reply.extend((-1i16).to_be_bytes());
+                return frame::encode(&reply).ok();
             }
-            let mut reply = Vec::with_capacity(2 + len);
+            let mut reply = Vec::with_capacity(3 + len);
             reply.push(BM_MEM_READ);
-            reply.push(1);
+            reply.extend(1i16.to_be_bytes());
             for idx in 0..len {
                 let byte = target
                     .swd_memory

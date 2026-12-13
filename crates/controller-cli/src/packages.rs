@@ -22,7 +22,7 @@ pub(super) fn pack_lisp(input: &Path, output: &Path) -> CommandResult {
     Ok(())
 }
 
-fn read_lisp_bundle(
+pub(super) fn read_lisp_bundle(
     input: &Path,
     root: Option<&Path>,
 ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {

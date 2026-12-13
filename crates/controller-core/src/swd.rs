@@ -126,9 +126,11 @@ pub fn parse_swd_mem_read(reply: &[u8]) -> Result<Vec<u8>, SwdError> {
     let rest = reply
         .strip_prefix(&[BM_MEM_READ])
         .ok_or(SwdError::WrongCommand)?;
-    let (&status, data) = rest.split_first().ok_or(SwdError::Truncated)?;
-    if status != 0 {
-        return Err(SwdError::TargetError(i16::from(status)));
+    // Matches bldc/comm/commands.c (4f42b961): packet_id + int16 status (1 = ok, <0 = error) + data.
+    let (status_bytes, data) = rest.split_first_chunk::<2>().ok_or(SwdError::Truncated)?;
+    let status = i16::from_be_bytes(*status_bytes);
+    if status <= 0 {
+        return Err(SwdError::TargetError(status));
     }
     Ok(data.to_vec())
 }
@@ -166,8 +168,12 @@ mod tests {
             1
         );
         assert_eq!(
-            parse_swd_mem_read(&[BM_MEM_READ, 0, 0x11, 0x22]).unwrap(),
+            parse_swd_mem_read(&[BM_MEM_READ, 0x00, 0x01, 0x11, 0x22]).unwrap(),
             [0x11, 0x22]
+        );
+        assert_eq!(
+            parse_swd_mem_read(&[BM_MEM_READ, 0xFF, 0xFF]),
+            Err(SwdError::TargetError(-1))
         );
     }
 }
