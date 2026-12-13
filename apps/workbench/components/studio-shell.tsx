@@ -44,7 +44,6 @@ const navigation = [
 const mobileQuickNav = [
   { id: "dashboard", icon: Gauge, short: "Dashboard" },
   { id: "configuration", icon: SlidersHorizontal, short: "Config" },
-  { id: "telemetry", icon: Activity, short: "Telemetry" },
   { id: "diagnostics", icon: HeartPulse, short: "Diag" },
 ] as const;
 
@@ -210,23 +209,15 @@ export function StudioShell({
         </p>
       </footer>
     </aside>
-    <div className="studio-mobile-header">
-      <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="icon" aria-label={messages.navigation.openNavigation}
-          aria-haspopup="dialog" aria-controls={drawerId} aria-expanded={drawerOpen}
-          onClick={() => { drawer.current?.showModal(); setDrawerOpen(true); }}>
-          <Menu aria-hidden="true" />
-        </Button>
-        <Brand compact />
-      </div>
-      <Connection {...connection} variant="mobile" />
-    </div>
     <dialog ref={drawer} id={drawerId} aria-labelledby={titleId} className="studio-dialog studio-nav-drawer"
       onClose={() => setDrawerOpen(false)}
       onClick={event => { if (event.target === event.currentTarget) drawer.current?.close(); }}>
       <div className="studio-dialog-frame">
-        <header className="flex items-center justify-between gap-2 border-b border-border p-3">
-          <h2 id={titleId} className="font-semibold">{messages.navigation.launcherTitle}</h2>
+        <header className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Brand compact />
+            <h2 id={titleId} className="sr-only">{messages.navigation.launcherTitle}</h2>
+          </div>
           <Button type="button" variant="ghost" size="icon" aria-label={messages.navigation.close} onClick={() => drawer.current?.close()}>
             <X aria-hidden="true" />
           </Button>
@@ -236,6 +227,9 @@ export function StudioShell({
             onQuickSearch={onQuickSearch ? () => { drawer.current?.close(); onQuickSearch(); } : undefined} />
           <StudioNavigation view={view} draftChangeCount={draftChangeCount} onNavigate={navigate} />
         </div>
+        <footer className="studio-sidebar-footer">
+          <Connection {...connection} variant="sidebar" />
+        </footer>
       </div>
     </dialog>
     <main ref={main} id="studio-main" tabIndex={-1} aria-label={title} className="studio-main rounded-lg focus:outline-none">
@@ -250,7 +244,17 @@ export function StudioShell({
           <span>{short}</span>
         </button>
       ))}
+      <button type="button" className="studio-mobile-nav-item" disabled={!ready}
+        aria-label={messages.connection.connect} aria-haspopup="dialog" aria-expanded={connectionOpen}
+        data-connected={Boolean(connected)} onClick={onConnect}>
+        <span className="relative inline-flex">
+          <Cable className="size-4 shrink-0" aria-hidden="true" />
+          {connected ? <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-[var(--success)]" aria-hidden="true" /> : null}
+        </span>
+        <span>{messages.connection.connect}</span>
+      </button>
       <button type="button" className="studio-mobile-nav-item"
+        aria-label={messages.navigation.openNavigation} aria-haspopup="dialog" aria-controls={drawerId} aria-expanded={drawerOpen}
         aria-current={!mobileQuickNav.some(item => item.id === view) ? "page" : undefined}
         onClick={() => { drawer.current?.showModal(); setDrawerOpen(true); }}>
         <Menu className="size-4 shrink-0" aria-hidden="true" />

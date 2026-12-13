@@ -82,7 +82,7 @@ const dials = [
                   </g>
                   <path d="M16.06 83.94 A48 48 0 1 1 83.94 83.94" pathLength="270" fill="none" stroke="#36363e" stroke-width="2" stroke-dasharray="0.7 8.3" />
                   <g id={`dial-needle-${d.id}`} class="cs-dial-needle">
-                    <rect x="49" y="5" width="2" height="10" rx="1" fill="#ffffff" />
+                    <rect x="48.9" y="5.5" width="2.2" height="7" rx="1.1" fill="#ffffff" />
                   </g>
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center pt-2">
@@ -254,7 +254,7 @@ const dials = [
       arc.setAttribute("stroke-dasharray", `${sweep.toFixed(2)} 360`);
       arc.setAttribute("stroke-dashoffset", `${(-Math.min(start, pos)).toFixed(2)}`);
     }
-    if (needle) needle.setAttribute("transform", `rotate(${(pos - 135).toFixed(2)} 50 50)`);
+    if (needle) needle.style.transform = `rotate(${(pos - 135).toFixed(2)}deg)`;
     if (valEl) {
       valEl.textContent = value.toFixed(1);
       valEl.style.color = stroke !== "#e4e4e7" ? stroke : "#fafafa";
