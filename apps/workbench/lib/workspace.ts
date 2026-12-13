@@ -314,6 +314,52 @@ export type DeviceWritePlan = {
   revision: number;
 };
 
+export type ClampedField = {
+  key: string;
+  expected: string;
+  actual: string;
+};
+
+export type FirmwareTransferMode =
+  | "single_application"
+  | "all_can_application"
+  | "bootloader"
+  | "all_can_bootloader";
+
+export type FirmwareMatchReport = {
+  confidence: "exact" | "family" | "unknown" | "mismatch";
+  connected_hardware: string;
+  inferred_image_hardware: string | null;
+  message: string;
+};
+
+export type FirmwareCatalogEntry = {
+  id: string;
+  hardware: string;
+  version: string;
+  filename: string;
+  mcu: string;
+  notes: string;
+};
+
+export type SwdActionKind =
+  | "connect"
+  | "erase_flash_all"
+  | "reboot"
+  | "disconnect"
+  | "map_pins_default"
+  | "map_pins_nrf5x"
+  | "halt";
+
+export type SwdStatusResult = { command: number; code: number; ok: boolean };
+export type SwdMemReadResult = { ok: boolean; data: number[] };
+
+export type LanController = {
+  address: string;
+  hardware_name: string;
+  firmware: string;
+};
+
 type Operation = {
   catalog: [undefined, Catalog];
   readSchema: [{ path: string; kind: Exclude<ConfigKind, "custom"> }, Schema];
@@ -351,7 +397,7 @@ type Operation = {
   prepareDeviceWrite: [{ canId: number | null }, DeviceWritePlan];
   checkDeviceBaseline: [{ revision: number; reply: Uint8Array }, undefined];
   acceptDeviceWriteAck: [{ revision: number; reply: Uint8Array }, undefined];
-  verifyDeviceReadback: [{ revision: number; reply: Uint8Array }, Draft];
+  verifyDeviceReadback: [{ revision: number; reply: Uint8Array }, Draft & { clamped?: ClampedField[] }];
   simulatorExchangeRaw: [{ payload: Uint8Array; expectedReplyId: number | null }, Uint8Array | null];
   simulatorCollectFrames: [{ payload: Uint8Array; replyId: number; maxFrames: number }, Uint8Array[]];
   startRawWire: [{ payload: Uint8Array; expectedReplyId: number | null }, { id: number; request: Uint8Array }];
@@ -373,6 +419,18 @@ type Operation = {
   parseDetectEncoder: [{ reply: Uint8Array }, EncoderDetectionResult];
   encodeNrfPairing: [{ timeoutMs: number; canId: number | null }, Uint8Array];
   parseNrfPairing: [{ reply: Uint8Array }, NrfPairResult];
+  encodeDetectApplyAllFoc: [{ detectCan: boolean; maxPowerLossW: number; minCurrentInA: number; maxCurrentInA: number; openloopRpm: number; slErpm: number; canId: number | null }, Uint8Array];
+  parseDetectApplyAllFoc: [{ reply: Uint8Array }, { code: number; ok: boolean }];
+  matchFirmwareHardware: [{ connectedHardware: string; filename: string }, FirmwareMatchReport];
+  firmwareReferenceCatalog: [undefined, FirmwareCatalogEntry[]];
+  encodeSwdAction: [{ action: SwdActionKind; canId: number | null }, Uint8Array];
+  encodeSwdWriteFlash: [{ address: number; data: Uint8Array; canId: number | null }, Uint8Array];
+  encodeSwdMemRead: [{ address: number; length: number; canId: number | null }, Uint8Array];
+  parseSwdStatus: [{ expectedCmd: number; reply: Uint8Array }, SwdStatusResult];
+  parseSwdMemRead: [{ reply: Uint8Array }, SwdMemReadResult];
+  decodePrint: [{ payload: Uint8Array }, string | null];
+  decodeLispPrint: [{ payload: Uint8Array }, string | null];
+  decodeCanFwdFrame: [{ payload: Uint8Array }, { id: number; extended: boolean; data: number[]; status: VescCanStatus | null } | null];
   encodeFileMutation: [{ kind: "write" | "mkdir" | "remove"; path: string; offset?: number; total?: number; data?: Uint8Array; canId: number | null }, Uint8Array];
   verifyFileMutation: [{ kind: "write" | "mkdir" | "remove"; path: string; offset?: number; total?: number; data?: Uint8Array; reply: Uint8Array }, undefined];
   encodeLispRunning: [{ running: boolean; canId: number | null }, Uint8Array];
@@ -382,7 +440,7 @@ type Operation = {
   nextCodeUpload: [{ id: number; canId: number | null }, Uint8Array | null];
   acceptCodeUpload: [{ id: number; reply: Uint8Array }, boolean];
   closeCodeUpload: [{ id: number }, undefined];
-  startFirmwareFlash: [{ input: Uint8Array; format: FirmwareFormat; canId: number | null }, { id: number; stagedBytes: number }];
+  startFirmwareFlash: [{ input: Uint8Array; format: FirmwareFormat; mode?: FirmwareTransferMode; canId: number | null }, { id: number; stagedBytes: number }];
   nextFirmwareFlash: [{ id: number }, { request: Uint8Array | null; state: unknown; acknowledgedBytes: number }];
   ackFirmwareFlash: [{ id: number; reply: Uint8Array }, { state: unknown; acknowledgedBytes: number }];
   closeFirmwareFlash: [{ id: number }, undefined];
@@ -543,4 +601,28 @@ export async function nativeCollect(address: string, payload: Uint8Array, replyI
   const { invoke } = await import("@tauri-apps/api/core");
   const frames = await invoke<number[][]>("controller_collect", { address, payload: Array.from(payload), replyId, maxFrames, timeoutMs });
   return frames.map(frame => new Uint8Array(frame));
+}
+
+export async function nativeHubRead(server: string, vescId: string, password: string, command: ConfigCommand, canId: number | null) {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const payload = await invoke<number[]>("controller_hub_read", { server, vescId, password, command, canId });
+  return new Uint8Array(payload);
+}
+
+export async function nativeHubExchange(server: string, vescId: string, password: string, payload: Uint8Array, expectedReplyId: number | null, timeoutMs: number) {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const reply = await invoke<number[] | null>("controller_hub_exchange", { server, vescId, password, payload: Array.from(payload), expectedReplyId, timeoutMs });
+  return reply ? new Uint8Array(reply) : null;
+}
+
+export async function nativeHubCollect(server: string, vescId: string, password: string, payload: Uint8Array, replyId: number, maxFrames: number, timeoutMs: number) {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const frames = await invoke<number[][]>("controller_hub_collect", { server, vescId, password, payload: Array.from(payload), replyId, maxFrames, timeoutMs });
+  return frames.map(frame => new Uint8Array(frame));
+}
+
+export async function nativeDiscoverLan(port = 65102, timeoutMs = 1500): Promise<LanController[]> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const rows = await invoke<[string, string, string][]>("controller_discover_lan", { port, timeoutMs });
+  return rows.map(([address, hardware_name, firmware]) => ({ address, hardware_name, firmware }));
 }

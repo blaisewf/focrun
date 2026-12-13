@@ -1,4 +1,4 @@
-import init, { CodeUploadSession, CustomSchemaReceiver, DeviceCode, DeviceDirectory, DeviceFile, FirmwareFlashSession, LegacyBackupFile, LogFile, PackageFile, RawWireExchange, Simulator, Workspace, WireExchange, build_package_bytes, calculate_setup, can_scan_json, compute_fft_json, decode_can_frame_json, diagnostics_json, encode_can_fwd_frame_payload, encode_code_erase_payload, encode_control_payload, encode_detect_encoder, encode_detect_flux, encode_detect_hall, encode_detect_rl, encode_file_mutation_payload, encode_imu_cal_payload, encode_lisp_running_payload, encode_nrf_pairing, encode_sample_payload, filter_signal_json, firmware_json, inspect_firmware, lisp_print_text, lisp_source_json, lisp_stats_json, model_motor_json, parse_code_bool_ack, parse_dbc_json, parse_detect_encoder_json, parse_detect_flux_json, parse_detect_hall_json, parse_detect_rl_json, parse_imu_cal_json, parse_nrf_pairing_json, parse_samples_json, qml_source, simulate_firmware, stage_firmware, telemetry_json, terminal_print_text, verify_file_mutation_reply } from "./wasm/controller_wasm.js";
+import init, { CodeUploadSession, CustomSchemaReceiver, DeviceCode, DeviceDirectory, DeviceFile, FirmwareFlashSession, LegacyBackupFile, LogFile, PackageFile, RawWireExchange, Simulator, Workspace, WireExchange, build_package_bytes, calculate_setup, can_scan_json, compute_fft_json, decode_can_frame_json, decode_can_fwd_frame_json, decode_lisp_print_text, decode_print_text, diagnostics_json, encode_can_fwd_frame_payload, encode_code_erase_payload, encode_control_payload, encode_detect_apply_all_foc, encode_detect_encoder, encode_detect_flux, encode_detect_hall, encode_detect_rl, encode_file_mutation_payload, encode_imu_cal_payload, encode_lisp_running_payload, encode_nrf_pairing, encode_sample_payload, encode_swd_action_payload, encode_swd_mem_read_payload, encode_swd_write_flash_payload, filter_signal_json, firmware_json, firmware_reference_catalog_json, inspect_firmware, lisp_print_text, lisp_source_json, lisp_stats_json, match_firmware_hardware_json, model_motor_json, parse_code_bool_ack, parse_dbc_json, parse_detect_apply_all_foc_json, parse_detect_encoder_json, parse_detect_flux_json, parse_detect_hall_json, parse_detect_rl_json, parse_imu_cal_json, parse_nrf_pairing_json, parse_samples_json, parse_swd_mem_read_json, parse_swd_status_json, qml_source, simulate_firmware, stage_firmware, telemetry_json, terminal_print_text, verify_file_mutation_reply } from "./wasm/controller_wasm.js";
 
 let wasm;
 const asset = path => new URL(path, import.meta.url);
@@ -159,11 +159,12 @@ export function createWorkspaceRuntime() {
         if (params.revision !== revision) throw new Error("The draft changed after review");
         workspace.accept_device_write_ack(params.reply);
         return;
-      case "verifyDeviceReadback":
+      case "verifyDeviceReadback": {
         if (params.revision !== revision) throw new Error("The draft changed after review");
-        workspace.verify_device_readback(params.reply);
+        const clamped = JSON.parse(workspace.verify_device_readback_report(params.reply));
         revision += 1;
-        return state();
+        return { ...state(), clamped };
+      }
       case "simulatorExchangeRaw": {
         const peer = simulator ??= new Simulator();
         return peer.exchange_raw(params.payload, params.expectedReplyId ?? undefined) ?? null;
@@ -220,6 +221,38 @@ export function createWorkspaceRuntime() {
         return encode_nrf_pairing(params.timeoutMs, params.canId ?? undefined);
       case "parseNrfPairing":
         return JSON.parse(parse_nrf_pairing_json(params.reply));
+      case "encodeDetectApplyAllFoc":
+        return encode_detect_apply_all_foc(
+          Boolean(params.detectCan),
+          params.maxPowerLossW,
+          params.minCurrentInA,
+          params.maxCurrentInA,
+          params.openloopRpm,
+          params.slErpm,
+          params.canId ?? undefined,
+        );
+      case "parseDetectApplyAllFoc":
+        return JSON.parse(parse_detect_apply_all_foc_json(params.reply));
+      case "matchFirmwareHardware":
+        return JSON.parse(match_firmware_hardware_json(params.connectedHardware, params.filename));
+      case "firmwareReferenceCatalog":
+        return JSON.parse(firmware_reference_catalog_json());
+      case "encodeSwdAction":
+        return encode_swd_action_payload(params.action, params.canId ?? undefined);
+      case "encodeSwdWriteFlash":
+        return encode_swd_write_flash_payload(params.address, params.data, params.canId ?? undefined);
+      case "encodeSwdMemRead":
+        return encode_swd_mem_read_payload(params.address, params.length, params.canId ?? undefined);
+      case "parseSwdStatus":
+        return JSON.parse(parse_swd_status_json(params.expectedCmd, params.reply));
+      case "parseSwdMemRead":
+        return JSON.parse(parse_swd_mem_read_json(params.reply));
+      case "decodePrint":
+        return decode_print_text(params.payload) ?? null;
+      case "decodeLispPrint":
+        return decode_lisp_print_text(params.payload) ?? null;
+      case "decodeCanFwdFrame":
+        return JSON.parse(decode_can_fwd_frame_json(params.payload));
       case "encodeFileMutation":
         return encode_file_mutation_payload(params.kind, params.path, params.offset ?? 0, params.total ?? 0, params.data ?? new Uint8Array(), params.canId ?? undefined);
       case "verifyFileMutation":
@@ -248,7 +281,12 @@ export function createWorkspaceRuntime() {
         uploadSessions.delete(params.id);
         return;
       case "startFirmwareFlash": {
-        const session = new FirmwareFlashSession(params.input, params.format, params.canId ?? undefined);
+        const session = FirmwareFlashSession.new_with_mode(
+          params.input,
+          params.format,
+          params.mode ?? "single_application",
+          params.canId ?? undefined,
+        );
         const id = nextFlashSession++;
         flashSessions.set(id, session);
         return { id, stagedBytes: session.staged_bytes() };

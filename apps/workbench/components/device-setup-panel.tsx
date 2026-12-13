@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Cable, Check, ClipboardCheck, Radio, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Cable, Check, ClipboardCheck, Radio, RefreshCw, ShieldAlert, Square } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 
 import { ControlHelp } from "@/components/control-help";
@@ -30,7 +30,7 @@ function NumberEntry({ name, label, description, initial, min = 0.000001, step =
   </div>;
 }
 
-export function DeviceSetupPanel({ connected, source, ready, onConnect, onClose, readTarget, detect, detectHall, detectEncoder, preview, openReview }: {
+export function DeviceSetupPanel({ connected, source, ready, onConnect, onClose, readTarget, detect, detectAllCanFoc, detectHall, detectEncoder, spinDirectionTest, stopMotor, invertDirection, preview, openReview }: {
   connected: boolean;
   source: string;
   ready: boolean;
@@ -38,8 +38,19 @@ export function DeviceSetupPanel({ connected, source, ready, onConnect, onClose,
   onClose: () => void;
   readTarget: () => Promise<MotorSetupTarget>;
   detect: (options: { currentA: number; erpmPerSec: number; duty: number }) => Promise<MotorMeasurements>;
+  detectAllCanFoc?: (params: {
+    detectCan: boolean;
+    maxPowerLossW: number;
+    minCurrentInA: number;
+    maxCurrentInA: number;
+    openloopRpm: number;
+    slErpm: number;
+  }) => Promise<{ code: number; ok: boolean }>;
   detectHall?: (currentA: number) => Promise<HallDetectionResult>;
   detectEncoder?: (currentA: number) => Promise<EncoderDetectionResult>;
+  spinDirectionTest?: (duty: number) => Promise<void>;
+  stopMotor?: () => Promise<void>;
+  invertDirection?: () => Promise<void>;
   preview: (input: NewMotorSetup) => Promise<OpenWorkspace>;
   openReview: (input: NewMotorSetup) => Promise<void>;
 }) {
@@ -47,9 +58,17 @@ export function DeviceSetupPanel({ connected, source, ready, onConnect, onClose,
   const [target, setTarget] = useState<MotorSetupTarget | null>(null);
   const [geometry, setGeometry] = useState<Geometry | null>(null);
   const [measurements, setMeasurements] = useState<MotorMeasurements | null>(null);
-  const [mode, setMode] = useState<"detect" | "measured">("detect");
+  const [mode, setMode] = useState<"detect" | "all_can" | "measured">("detect");
   const [spinConfirmed, setSpinConfirmed] = useState(false);
   const [detectCurrent, setDetectCurrent] = useState("10");
+  const [detectCanBus, setDetectCanBus] = useState(true);
+  const [maxPowerLoss, setMaxPowerLoss] = useState("60");
+  const [minCurrIn, setMinCurrIn] = useState("-40");
+  const [maxCurrIn, setMaxCurrIn] = useState("40");
+  const [openloopRpm, setOpenloopRpm] = useState("1500");
+  const [slErpm, setSlErpm] = useState("4000");
+  const [allCanMessage, setAllCanMessage] = useState("");
+  const [directionNotice, setDirectionNotice] = useState("");
   const [hallResult, setHallResult] = useState<HallDetectionResult | null>(null);
   const [encoderResult, setEncoderResult] = useState<EncoderDetectionResult | null>(null);
   const [review, setReview] = useState<{ input: NewMotorSetup; result: OpenWorkspace } | null>(null);
@@ -162,14 +181,109 @@ export function DeviceSetupPanel({ connected, source, ready, onConnect, onClose,
       {step === 2 && target ? <div className="space-y-4">
         <div className="studio-tabs" role="tablist" aria-label="Detection method">
           <button type="button" role="tab" className="studio-tab" aria-selected={mode === "detect"} disabled={pending} onClick={() => setMode("detect")}>
-            Automatic FOC detection
+            Single motor FOC
+          </button>
+          <button type="button" role="tab" className="studio-tab" aria-selected={mode === "all_can"} disabled={pending} onClick={() => setMode("all_can")}>
+            All-CAN Auto FOC
           </button>
           <button type="button" role="tab" className="studio-tab" aria-selected={mode === "measured"} disabled={pending} onClick={() => setMode("measured")}>
             Enter known values
           </button>
         </div>
 
-        {mode === "detect" ? <div className="space-y-4 rounded-lg border border-border bg-background p-4">
+        {mode === "all_can" ? <div className="space-y-4 rounded-lg border border-border bg-background p-4">
+          <div className="flex items-start gap-2.5 text-sm">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
+            <p className="text-muted-foreground">
+              Runs VESC firmware <code className="text-foreground">COMM_DETECT_APPLY_ALL_FOC</code> across the local controller and all CAN-linked ESCs (ideal for dual/4WD esk8, scooters, and e-bikes). All wheels must be lifted off the ground.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-1.5">
+              <label htmlFor="all-foc-power" className="text-xs font-medium">Max power loss (W)</label>
+              <Input id="all-foc-power" type="number" min={5} max={5000} value={maxPowerLoss} onChange={e => setMaxPowerLoss(e.currentTarget.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="all-foc-min-in" className="text-xs font-medium">Battery regen max (A)</label>
+              <Input id="all-foc-min-in" type="number" min={-500} max={0} value={minCurrIn} onChange={e => setMinCurrIn(e.currentTarget.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="all-foc-max-in" className="text-xs font-medium">Battery discharge max (A)</label>
+              <Input id="all-foc-max-in" type="number" min={1} max={500} value={maxCurrIn} onChange={e => setMaxCurrIn(e.currentTarget.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="all-foc-openloop" className="text-xs font-medium">Openloop eRPM</label>
+              <Input id="all-foc-openloop" type="number" min={100} max={50000} value={openloopRpm} onChange={e => setOpenloopRpm(e.currentTarget.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="all-foc-sl" className="text-xs font-medium">Sensorless eRPM</label>
+              <Input id="all-foc-sl" type="number" min={100} max={100000} value={slErpm} onChange={e => setSlErpm(e.currentTarget.value)} />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={detectCanBus} onChange={e => setDetectCanBus(e.currentTarget.checked)} />
+              Include all CAN-connected controllers
+            </label>
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <Checkbox checked={spinConfirmed} onChange={e => setSpinConfirmed(e.currentTarget.checked)} />
+              All wheels are clear to spin safely
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={pending || !spinConfirmed || !detectAllCanFoc}
+              onClick={() => void perform(async () => {
+                if (!detectAllCanFoc) return;
+                setAllCanMessage("");
+                const res = await detectAllCanFoc({
+                  detectCan: detectCanBus,
+                  maxPowerLossW: Number(maxPowerLoss) || 60,
+                  minCurrentInA: Number(minCurrIn) || -40,
+                  maxCurrentInA: Number(maxCurrIn) || 40,
+                  openloopRpm: Number(openloopRpm) || 1500,
+                  slErpm: Number(slErpm) || 4000,
+                });
+                if (!res.ok) throw new Error(`All-FOC detection failed on controller (code ${res.code}).`);
+                setAllCanMessage(`All-FOC detection completed (result ${res.code}). Parameters were computed and applied by firmware — run Motor Direction Check below.`);
+              })}>
+              <Radio aria-hidden="true" />{pending ? "Detecting all CAN motors…" : "Run All-CAN Auto FOC"}
+            </Button>
+          </div>
+          {allCanMessage ? <p role="status" className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground">{allCanMessage}</p> : null}
+          {spinDirectionTest ? (
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-xs font-medium text-muted-foreground">Motor direction check (5% duty pulse)</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" disabled={pending || !spinConfirmed}
+                  onClick={() => void perform(async () => {
+                    await spinDirectionTest(0.05);
+                    setDirectionNotice("Spinning motor forward at 5% duty. Press Stop or Invert if backwards.");
+                  })}>
+                  <Radio aria-hidden="true" />Test forward spin (5%)
+                </Button>
+                {stopMotor ? (
+                  <Button type="button" variant="destructive" disabled={pending}
+                    onClick={() => void perform(async () => {
+                      await stopMotor();
+                      setDirectionNotice("Motor stopped.");
+                    })}>
+                    <Square aria-hidden="true" />Stop motor
+                  </Button>
+                ) : null}
+                {invertDirection ? (
+                  <Button type="button" variant="outline" disabled={pending}
+                    onClick={() => void perform(async () => {
+                      await invertDirection();
+                      setDirectionNotice("Staged inverted motor direction (m_invert_direction) in your Motor configuration draft.");
+                    })}>
+                    <RefreshCw aria-hidden="true" />Invert motor direction
+                  </Button>
+                ) : null}
+              </div>
+              {directionNotice ? <p role="status" className="text-xs text-muted-foreground">{directionNotice}</p> : null}
+            </div>
+          ) : null}
+        </div> : mode === "detect" ? <div className="space-y-4 rounded-lg border border-border bg-background p-4">
           <div className="flex items-start gap-2.5 text-sm">
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
             <p className="text-muted-foreground">
@@ -244,9 +358,39 @@ export function DeviceSetupPanel({ connected, source, ready, onConnect, onClose,
             </div>;
           })}
         </dl> : <p className="text-sm text-muted-foreground">The controller configuration already matches these values.</p>}
-        <Button type="button" disabled={pending} onClick={() => void perform(() => openReview(review.input))}>
-          <ClipboardCheck aria-hidden="true" />Open configuration review
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" disabled={pending} onClick={() => void perform(() => openReview(review.input))}>
+            <ClipboardCheck aria-hidden="true" />Open configuration review
+          </Button>
+          {spinDirectionTest ? (
+            <Button type="button" variant="outline" disabled={pending || !spinConfirmed}
+              onClick={() => void perform(async () => {
+                await spinDirectionTest(0.05);
+                setDirectionNotice("Spinning motor at 5% duty for direction check.");
+              })}>
+              Test spin (5%)
+            </Button>
+          ) : null}
+          {stopMotor ? (
+            <Button type="button" variant="destructive" disabled={pending}
+              onClick={() => void perform(async () => {
+                await stopMotor();
+                setDirectionNotice("Motor stopped.");
+              })}>
+              <Square aria-hidden="true" />Stop
+            </Button>
+          ) : null}
+          {invertDirection ? (
+            <Button type="button" variant="outline" disabled={pending}
+              onClick={() => void perform(async () => {
+                await invertDirection();
+                setDirectionNotice("Inverted m_invert_direction in draft.");
+              })}>
+              <RefreshCw aria-hidden="true" />Invert direction
+            </Button>
+          ) : null}
+        </div>
+        {directionNotice ? <p role="status" className="text-xs text-muted-foreground">{directionNotice}</p> : null}
       </div> : null}
 
       {step > 0 ? <div className="border-t border-border pt-3">

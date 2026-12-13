@@ -1,11 +1,13 @@
 "use client";
 
+import { RotateCcw } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select } from "@/components/ui/select";
 import { useId, useState } from "react";
 
 import { ParameterDescription } from "@/components/parameter-description";
 import { Accordion } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { parameterGuidance } from "@/lib/parameter-guidance";
 import type { ParameterHelp } from "@/lib/parameter-help";
@@ -14,6 +16,7 @@ import { formattedValue, presentation, type Parameter, type Value } from "@/lib/
 type Props = {
   parameter: Parameter;
   value: Value | undefined;
+  baselineValue?: Value | undefined;
   changed: boolean;
   help: ParameterHelp | undefined;
   catalog: boolean;
@@ -21,7 +24,7 @@ type Props = {
   onCommit: (key: string, value: string) => Promise<void>;
 };
 
-export function ParameterField({ parameter, value, changed, help, catalog, disabled, onCommit }: Props) {
+export function ParameterField({ parameter, value, baselineValue, changed, help, catalog, disabled, onCommit }: Props) {
   const id = useId();
   const [error, setError] = useState("");
   const display = presentation(parameter);
@@ -63,15 +66,29 @@ export function ParameterField({ parameter, value, changed, help, catalog, disab
   }
 
   return (
-    <article className="studio-parameter rounded-lg border border-border bg-background">
+    <article className="studio-parameter rounded-lg border border-border" data-changed={changed ? "true" : undefined}>
       <div className="studio-parameter-label min-w-0">
-        <div className="flex items-baseline gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {changed ? <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[var(--warning)]" /> : null}
           {editor.type === "help" || (editor.type === "bits" && parameter.options.length > 0) ? (
             <p className="text-base font-semibold">{parameter.label}</p>
           ) : <label className="text-base font-semibold" htmlFor={id}>{parameter.label}</label>}
-          {changed ? <span className="rounded-lg bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-accent-foreground">Edited</span> : null}
+          {changed ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--warning)]">
+                Edited{baselineValue ? ` · Was ${formattedValue(parameter, baselineValue)}` : ""}
+              </span>
+              {baselineValue !== undefined ? (
+                <Button type="button" variant="ghost" size="icon-xs" disabled={disabled}
+                  title={`Revert ${parameter.label}`} aria-label={`Revert ${parameter.label}`}
+                  onClick={() => void onCommit(parameter.key, String(baselineValue.value))}>
+                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                </Button>
+              ) : null}
+            </span>
+          ) : null}
         </div>
-        <div className="mt-1 wrap-anywhere text-xs text-muted-foreground">{parameter.key}</div>
+        <div className="mt-1 wrap-anywhere font-mono text-xs text-muted-foreground">{parameter.key}</div>
       </div>
       {editor.type === "help" ? null : (
         <div className="studio-parameter-control min-w-0">
@@ -105,14 +122,14 @@ export function ParameterField({ parameter, value, changed, help, catalog, disab
           ) : (
             <div className="relative">
               <Input key={realValue} id={id} type={editor.type === "text" ? "text" : "number"}
-                className={display?.unit ? "h-11 pr-14 text-base tabular-nums md:h-11 md:text-base" : "h-11 text-base tabular-nums md:h-11 md:text-base"}
+                className={display?.unit ? "h-9 pr-14 text-base tabular-nums sm:text-sm" : "h-9 text-base tabular-nums sm:text-sm"}
                 maxLength={editor.type === "text" ? editor.max_length || undefined : undefined}
                 min={editor.type === "bits" ? 0 : display?.min} max={editor.type === "bits" ? 255 : display?.max}
                 step={display?.step ?? (editor.type === "bits" ? 1 : undefined)}
                 defaultValue={realValue} disabled={disabled} aria-invalid={Boolean(error)} aria-describedby={describedBy}
                 onBlur={(event) => void commit(event.currentTarget.value)}
                 onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
-              {display?.unit ? <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex max-w-10 items-center overflow-hidden text-xs font-medium text-muted-foreground">{display.unit}</span> : null}
+              {display?.unit ? <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex max-w-12 items-center overflow-hidden font-mono text-xs font-medium text-muted-foreground">{display.unit}</span> : null}
             </div>
           )}
           {error ? <div id={id + "-error"} role="alert" className="mt-1 text-xs text-destructive">{error}</div> : null}

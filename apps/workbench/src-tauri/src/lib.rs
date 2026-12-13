@@ -74,6 +74,83 @@ async fn controller_collect(
     .map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+async fn controller_hub_read(
+    server: String,
+    vesc_id: String,
+    password: String,
+    command: ReadCommand,
+    can_id: Option<u8>,
+) -> Result<Vec<u8>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        controller_host::query_tcp_hub(&server, &vesc_id, &password, command, can_id)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn controller_hub_exchange(
+    server: String,
+    vesc_id: String,
+    password: String,
+    payload: Vec<u8>,
+    expected_reply_id: Option<u8>,
+    timeout_ms: u32,
+) -> Result<Option<Vec<u8>>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        controller_host::exchange_tcp_hub(
+            &server,
+            &vesc_id,
+            &password,
+            &payload,
+            expected_reply_id,
+            timeout_ms,
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn controller_hub_collect(
+    server: String,
+    vesc_id: String,
+    password: String,
+    payload: Vec<u8>,
+    reply_id: u8,
+    max_frames: usize,
+    timeout_ms: u32,
+) -> Result<Vec<Vec<u8>>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        controller_host::collect_tcp_hub(
+            &server, &vesc_id, &password, &payload, reply_id, max_frames, timeout_ms,
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn controller_discover_lan(
+    port: u16,
+    timeout_ms: u32,
+) -> Result<Vec<(String, String, String)>, String> {
+    let found = tauri::async_runtime::spawn_blocking(move || {
+        controller_host::discover_lan_controllers(port, timeout_ms)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())?;
+    Ok(found
+        .into_iter()
+        .map(|entry| (entry.address, entry.hardware_name, entry.firmware))
+        .collect())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -85,6 +162,10 @@ pub fn run() {
             controller_read,
             controller_exchange,
             controller_collect,
+            controller_hub_read,
+            controller_hub_exchange,
+            controller_hub_collect,
+            controller_discover_lan,
             serial::serial_ports,
             serial::serial_open,
             serial::serial_read,
@@ -97,7 +178,11 @@ pub fn run() {
         controller_platform,
         controller_read,
         controller_exchange,
-        controller_collect
+        controller_collect,
+        controller_hub_read,
+        controller_hub_exchange,
+        controller_hub_collect,
+        controller_discover_lan
     ]);
     builder
         .run(tauri::generate_context!())

@@ -4,6 +4,7 @@ import { ClipboardCheck, Crosshair, Pause, Play, RefreshCw, RotateCcw } from "lu
 import { useEffect, useRef, useState } from "react";
 
 import { ControlHelp } from "@/components/control-help";
+import { GnssMap, type GnssTrackPoint } from "@/components/gnss-map";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -217,10 +218,25 @@ export function DiagnosticsPanel({ connected, read, source, suspended, onSendCon
   const [notice, setNotice] = useState("");
   const [monitoring, setMonitoring] = useState(false);
   const [capture, setCapture] = useState<Capture | null>(null);
+  const [gnssTrail, setGnssTrail] = useState<GnssTrackPoint[]>([]);
   const [imuYaw, setImuYaw] = useState("0");
   const [imuCal, setImuCal] = useState<ImuCalibration | null>(null);
   const existingRead = useRef(read);
   useEffect(() => { existingRead.current = read; }, [read]);
+
+  function recordGnss(values: DiagnosticSnapshot) {
+    if (values.kind !== "gnss") return;
+    const { latitude_deg, longitude_deg, speed_m_s, altitude_m } = values.values;
+    if (typeof latitude_deg === "number" && typeof longitude_deg === "number" && (Math.abs(latitude_deg) > 0.0001 || Math.abs(longitude_deg) > 0.0001)) {
+      const speed = typeof speed_m_s === "number" ? speed_m_s : null;
+      const altitude = typeof altitude_m === "number" ? altitude_m : null;
+      setGnssTrail(prev => {
+        const last = prev[prev.length - 1];
+        if (last && last.lat === latitude_deg && last.lon === longitude_deg) return prev;
+        return [...prev.slice(-999), { lat: latitude_deg, lon: longitude_deg, speed, altitude }];
+      });
+    }
+  }
 
   useEffect(() => {
     if (!connected || !monitoring || suspended) return;
@@ -232,6 +248,7 @@ export function DiagnosticsPanel({ connected, read, source, suspended, onSendCon
         const values = await existingRead.current(kind);
         if (!active) return;
         setSnapshot(values);
+        recordGnss(values);
         setCapture(current => current ? includeInput(current, values) : current);
         timer = setTimeout(() => void monitor(), 200);
       } catch (reason) {
@@ -255,7 +272,9 @@ export function DiagnosticsPanel({ connected, read, source, suspended, onSendCon
     setNotice("");
     setSnapshot(null);
     try {
-      setSnapshot(await read(kind));
+      const next = await read(kind);
+      setSnapshot(next);
+      recordGnss(next);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -301,14 +320,14 @@ export function DiagnosticsPanel({ connected, read, source, suspended, onSendCon
       <Button type="button" size="sm" disabled={!connected || busy || monitoring} onClick={() => void refresh()}>
         <RefreshCw aria-hidden="true" />Read snapshot
       </Button>
-      {isInput ? <Button type="button" variant="outline" size="sm" disabled={!connected || busy}
+      <Button type="button" variant="outline" size="sm" disabled={!connected || busy}
         onClick={() => {
           if (!monitoring) { setError(""); setSnapshot(null); }
           setMonitoring(!monitoring);
         }}>
         {monitoring ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-        {monitoring ? "Stop monitoring" : "Monitor input"}
-      </Button> : null}
+        {monitoring ? (isInput ? "Stop monitoring" : "Stop live poll") : (isInput ? "Monitor input" : "Live poll")}
+      </Button>
     </WorkspaceHeading>
 
     <div className="studio-status-bar">
@@ -329,6 +348,12 @@ export function DiagnosticsPanel({ connected, read, source, suspended, onSendCon
     {error ? <p role="alert" className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-destructive">{error}</p> : null}
     {notice ? <p role="status" className="text-sm text-muted-foreground">{notice}</p> : null}
     {snapshot ? <Details snapshot={snapshot} /> : null}
+    {kind === "gnss" && gnssTrail.length > 0 ? (
+      <div className="space-y-2">
+        <GnssMap points={gnssTrail} title="Live GNSS Position" />
+        <Button type="button" variant="outline" size="sm" onClick={() => setGnssTrail([])}>Clear trail</Button>
+      </div>
+    ) : null}
 
     {connected && onSendControl && kind === "bms" ? <section aria-label="BMS controls" className="space-y-3 rounded-lg border border-border bg-card p-4">
       <h2 className="text-sm font-semibold">BMS controls</h2>

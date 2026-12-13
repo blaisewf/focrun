@@ -2,11 +2,11 @@
 
 import { Select } from "@/components/ui/select";
 import { WorkspaceHeading } from "@/components/workspace-heading";
-import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, DatabaseBackup, FileCode2, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, DatabaseBackup, FileCode2, OctagonAlert, Search, SlidersHorizontal, Unplug } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { BackupsPanel } from "@/components/backups-panel";
-import { CanBusPanel } from "@/components/can-bus-panel";
+import { CanBusPanel, type LiveCanEntry } from "@/components/can-bus-panel";
 import { ConnectionPanel } from "@/components/connection-panel";
 import { DashboardPanel } from "@/components/dashboard-panel";
 import { DeviceFilesPanel } from "@/components/device-files-panel";
@@ -27,10 +27,12 @@ import { TerminalPanel } from "@/components/terminal-panel";
 import { ControlHelp, DescribedButton } from "@/components/control-help";
 import { detectHostPlatform, openLink, readDevice, simulatorLink, type DeviceLink, type HostPlatform, type Route } from "@/lib/device-link";
 import {
-  calibrateDeviceImu, captureDeviceSamples, detectDeviceEncoder, detectDeviceHall, detectDeviceMotorFoc,
-  eraseDeviceCode, flashDeviceFirmware, forwardCanFrame, mutateDeviceFile, sendDeviceControl,
-  setDeviceLispRunning, startDeviceNrfPairing, uploadDeviceCode, uploadDeviceFile, writeDeviceConfiguration,
+  calibrateDeviceImu, captureDeviceSamples, detectDeviceApplyAllFoc, detectDeviceEncoder, detectDeviceHall,
+  detectDeviceMotorFoc, eraseDeviceCode, flashDeviceFirmware, flashSwdImage, forwardCanFrame, mutateDeviceFile,
+  readSwdMemory, runSwdAction, sendDeviceControl, setDeviceLispRunning, startDeviceNrfPairing,
+  uploadDeviceCode, uploadDeviceFile, writeDeviceConfiguration,
 } from "@/lib/device-ops";
+import type { QmlCommandInvocation } from "@/lib/qml-runtime";
 import { ParameterField } from "@/components/parameter-field";
 import { ParameterDescription } from "@/components/parameter-description";
 import { StudioShell, type StudioView } from "@/components/studio-shell";
@@ -47,7 +49,7 @@ import { helpExcerpt, parseParameterHelp, type ParameterHelp } from "@/lib/param
 import { defaultPreferences, readPreferences, writePreferences, type Preferences } from "@/lib/preferences";
 import { deleteProfile, savedBackups, savedDraft, savedProfiles, saveBackup, saveDraft, saveProfileConfiguration, type Backup, type ProfileKind, type VehicleProfile } from "@/lib/drafts";
 import { publicUrl } from "@/lib/public-url";
-import { formattedValue, identityVersion, schemaAsset, WorkspaceWorker, type ConfigCommand, type ConfigKind, type ControlCommand, type DiagnosticKind, type Draft, type FirmwareFormat, type Group, type GroupItem, type Identity, type InputMapping, type NewMotorSetup, type OpenWorkspace, type Parameter, type SetupInput } from "@/lib/workspace";
+import { formattedValue, identityVersion, schemaAsset, WorkspaceWorker, type ConfigCommand, type ConfigKind, type ControlCommand, type DashboardTelemetry, type DiagnosticKind, type Draft, type FirmwareFormat, type FirmwareTransferMode, type Group, type GroupItem, type Identity, type InputMapping, type NewMotorSetup, type OpenWorkspace, type Parameter, type SetupInput, type SwdActionKind } from "@/lib/workspace";
 
 const DEFAULT_VERSION = "8.00";
 const CONTROLS = [
@@ -109,6 +111,11 @@ export function Workbench() {
   const [connected, setConnected] = useState("");
   const [connectedIdentity, setConnectedIdentity] = useState<Identity | null>(null);
   const [connectionGeneration, setConnectionGeneration] = useState(0);
+  const [liveVitals, setLiveVitals] = useState<DashboardTelemetry | null>(null);
+  const [terminalStream, setTerminalStream] = useState<{ id: number; time: string; text: string }[]>([]);
+  const [lispStream, setLispStream] = useState<{ id: number; time: string; text: string }[]>([]);
+  const [liveCanFrames, setLiveCanFrames] = useState<LiveCanEntry[]>([]);
+  const streamSeq = useRef(1);
   const [deviceLog, setDeviceLog] = useState<File | null>(null);
   const consumeDeviceLog = useCallback(() => setDeviceLog(null), []);
   const [customConfigs, setCustomConfigs] = useState(0);
@@ -273,7 +280,33 @@ export function Workbench() {
   const unmappedFields = Object.entries(workspace?.draft.unrecognized_xml ?? {});
   const draftChangeCount = changeCount + unmappedFields.length;
   const edited = useMemo(() => new Set(workspace?.changes.map(({ key }) => key)), [workspace?.changes]);
+  const baselineByKey = useMemo(() => new Map(workspace?.changes.map(({ key, before }) => [key, before])), [workspace?.changes]);
   const currentPath = localVersion ? schemaAsset(localVersion, kind) : null;
+
+  useEffect(() => {
+    const active = link.current;
+    const instance = client.current;
+    if (!active?.subscribe || !instance) return;
+    return active.subscribe((frame) => {
+      const cmd = frame[0];
+      const time = new Date().toLocaleTimeString();
+      if (cmd === 21) {
+        void instance.call("decodePrint", { payload: frame }).then((text) => {
+          if (text) setTerminalStream(prev => [...prev.slice(-199), { id: streamSeq.current++, time, text }]);
+        }, () => undefined);
+      } else if (cmd === 135) {
+        void instance.call("decodeLispPrint", { payload: frame }).then((text) => {
+          if (text) setLispStream(prev => [...prev.slice(-199), { id: streamSeq.current++, time, text }]);
+        }, () => undefined);
+      } else if (cmd === 85) {
+        void instance.call("decodeCanFwdFrame", { payload: frame }).then((decoded) => {
+          if (decoded) {
+            setLiveCanFrames(prev => [{ seq: streamSeq.current++, time, ...decoded }, ...prev].slice(0, 200));
+          }
+        }, () => undefined);
+      }
+    });
+  }, [connectionGeneration]);
 
   function requireActiveLink() {
     const instance = client.current;
@@ -691,9 +724,77 @@ export function Workbench() {
     format: FirmwareFormat,
     signal: AbortSignal,
     onProgress: (written: number, total: number, phase: string) => void,
+    mode: FirmwareTransferMode = "single_application",
   ) {
     const { instance, active } = requireActiveLink();
-    return flashDeviceFirmware(instance, active, input, format, signal, onProgress);
+    return flashDeviceFirmware(instance, active, input, format, signal, onProgress, mode);
+  }
+
+  async function handleSwdAction(action: SwdActionKind) {
+    const { instance, active } = requireActiveLink();
+    return runSwdAction(instance, active, action);
+  }
+
+  async function handleSwdReadMemory(address: number, length: number) {
+    const { instance, active } = requireActiveLink();
+    return readSwdMemory(instance, active, address, length);
+  }
+
+  async function handleSwdFlash(
+    baseAddress: number,
+    bytes: Uint8Array,
+    signal: AbortSignal,
+    onProgress: (written: number, total: number) => void,
+  ) {
+    const { instance, active } = requireActiveLink();
+    return flashSwdImage(instance, active, baseAddress, bytes, signal, onProgress);
+  }
+
+  async function handleDetectAllCanFoc(params: {
+    detectCan: boolean;
+    maxPowerLossW: number;
+    minCurrentInA: number;
+    maxCurrentInA: number;
+    openloopRpm: number;
+    slErpm: number;
+  }) {
+    const { instance, active } = requireActiveLink();
+    return detectDeviceApplyAllFoc(instance, active, params);
+  }
+
+  async function handleSpinDirectionTest(duty: number) {
+    const { instance, active } = requireActiveLink();
+    await sendDeviceControl(instance, active, { kind: "duty", duty });
+  }
+
+  async function handleStopMotor() {
+    const { instance, active } = requireActiveLink();
+    await sendDeviceControl(instance, active, { kind: "current", current_a: 0 });
+  }
+
+  async function handleInvertDirection() {
+    const instance = client.current;
+    if (!instance || !workspace) throw new Error("Open a motor configuration first.");
+    const current = workspace.draft.values["m_invert_direction"];
+    const nextVal = current?.type === "boolean" ? !current.value : true;
+    await applyDraft(await instance.call("edit", { key: "m_invert_direction", value: nextVal ? "true" : "false" }));
+  }
+
+  async function handleQmlAction(action: QmlCommandInvocation): Promise<string | void> {
+    if (action.kind === "terminal") return sendTerminal(action.command);
+    if (action.kind === "lisp_repl") return runLispRepl(action.expression);
+    if (action.kind === "duty") {
+      await handleDeviceControl({ kind: "duty", duty: action.value });
+      return `Set duty ${(action.value * 100).toFixed(1)}%`;
+    }
+    if (action.kind === "current") {
+      await handleDeviceControl({ kind: "current", current_a: action.value });
+      return `Set current ${action.value.toFixed(1)} A`;
+    }
+    if (action.kind === "status") {
+      setStatus(action.message);
+      return action.message;
+    }
   }
 
   async function handleLispUpload(lispSource: string) {
@@ -947,7 +1048,12 @@ export function Workbench() {
       await pendingMeasurement.current?.catch(() => undefined);
       const next = await writeDeviceConfiguration(instance, active, kind === "custom" ? undefined : storeBackup);
       await applyDraft(next);
-      setStatus("Controller acknowledged the write and readback verified.");
+      if (next.clamped && next.clamped.length > 0) {
+        const names = next.clamped.map(c => c.key).join(", ");
+        setStatus(`Controller accepted the write and clamped ${next.clamped.length} parameter${next.clamped.length === 1 ? "" : "s"} to hardware bounds (${names}).`);
+      } else {
+        setStatus("Controller acknowledged the write and readback verified.");
+      }
     });
   }
 
@@ -996,7 +1102,8 @@ export function Workbench() {
         return <div key={index} className="border-b border-border bg-muted/50 px-4 py-2 text-xs font-medium text-muted-foreground sm:px-5">{value}</div>;
       }
       const parameter = parameters.get(value);
-      return parameter && <ParameterField key={parameter.key} parameter={parameter} value={workspace?.draft.values[value]} changed={edited.has(value)}
+      return parameter && <ParameterField key={parameter.key} parameter={parameter} value={workspace?.draft.values[value]}
+        baselineValue={baselineByKey.get(value)} changed={edited.has(value)}
         catalog={kind !== "custom"} help={helpFor(parameter)} disabled={busy} onCommit={commit} />;
     });
   }
@@ -1007,8 +1114,54 @@ export function Workbench() {
     <NoticeToast message={status} onDismiss={dismissNotice} inDialog />
   </>;
 
+  const hardwareStrip = isConnected ? (
+    <div role="region" aria-label="Connected controller status" className="studio-hardware-strip">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="size-2 shrink-0 rounded-full bg-[var(--success)]" aria-hidden="true" />
+        <strong className="truncate font-medium text-foreground">{connected}</strong>
+        <span className="hidden text-muted-foreground sm:inline">·</span>
+        <span className="hidden truncate text-muted-foreground sm:inline">{liveSource}</span>
+        <button type="button" onClick={() => setView("can")}
+          className="rounded-lg border border-border bg-background px-2 py-0.5 font-mono text-[11px] text-muted-foreground hover:text-foreground">
+          {link.current?.canId != null ? `CAN ${link.current.canId}` : "Direct"}
+        </button>
+      </div>
+      <div className="studio-hardware-vitals">
+        {liveVitals ? (
+          <>
+            {liveVitals.input_voltage_v != null ? <span className="font-mono text-foreground">{liveVitals.input_voltage_v.toFixed(1)} V</span> : null}
+            {liveVitals.fet_temperature_c != null ? (
+              <span className={liveVitals.fet_temperature_c >= 85 ? "font-mono text-destructive" : liveVitals.fet_temperature_c >= 70 ? "font-mono text-[var(--warning)]" : "font-mono text-muted-foreground"}>
+                {liveVitals.fet_temperature_c.toFixed(0)} °C FET
+              </span>
+            ) : null}
+            {liveVitals.input_current_a != null ? (
+              <span className={liveVitals.input_current_a < -0.2 ? "font-mono text-[var(--success)]" : "font-mono text-muted-foreground"}>
+                {liveVitals.input_current_a.toFixed(1)} A
+              </span>
+            ) : null}
+            {liveVitals.fault_code ? (
+              <span className="rounded-lg border border-destructive/40 bg-destructive/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-destructive">
+                Fault {liveVitals.fault_code}
+              </span>
+            ) : (
+              <span className="hidden text-muted-foreground md:inline">No fault</span>
+            )}
+          </>
+        ) : null}
+        <Button type="button" variant="destructive" size="sm" aria-label="Global E-Stop" className="h-7 px-2.5 text-xs"
+          onClick={() => void handleDeviceControl({ kind: "emergency_stop", duration_ms: 5000 }).then(() => setStatus("Emergency stop sent (5 s lockout)."), e => setError(message(e)))}>
+          <OctagonAlert className="size-3.5" aria-hidden="true" />E-Stop
+        </Button>
+        <Button type="button" variant="outline" size="icon-xs" aria-label="Disconnect controller" title="Disconnect" onClick={() => void disconnect()}>
+          <Unplug className="size-3.5" aria-hidden="true" />
+        </Button>
+      </div>
+    </div>
+  ) : null;
+
   return (
-    <StudioShell view={view} ready={!busy && Boolean(workspace)} connected={connected}
+    <StudioShell view={view} ready={!busy && Boolean(workspace)} connected={connected} hardwareStrip={hardwareStrip}
       connectionOpen={showConnect} setupOpen={showSetup} onSetup={() => setShowSetup(true)}
       onNavigate={next => { setShowConnect(false); setView(next); }}
       onConnect={() => setShowConnect(open => !open)}
@@ -1018,8 +1171,10 @@ export function Workbench() {
           onConnect={() => setShowConnect(true)} onClose={() => {
             motorSetup.current = null;
             setShowSetup(false);
-          }} readTarget={readWizardTarget} detect={detectWizardMotor} detectHall={detectWizardHall}
-          detectEncoder={detectWizardEncoder} preview={previewWizardMotor} openReview={openWizardReview} /> : null}
+          }} readTarget={readWizardTarget} detect={detectWizardMotor} detectAllCanFoc={handleDetectAllCanFoc}
+          detectHall={detectWizardHall} detectEncoder={detectWizardEncoder}
+          spinDirectionTest={handleSpinDirectionTest} stopMotor={handleStopMotor} invertDirection={handleInvertDirection}
+          preview={previewWizardMotor} openReview={openWizardReview} /> : null}
         {showConnect ? <Modal title="Connect controller" description="Connect over USB serial, Bluetooth LE, or TCP/UDP." closeLabel="Close connection panel"
           onClose={() => setShowConnect(false)} busy={busy}>
           {dialogFeedback}
@@ -1031,7 +1186,8 @@ export function Workbench() {
             interval={Math.max(sampleInterval, preferences.dashboardInterval)} read={readDashboard}
             enabled={view === "dashboard" && !busy && !showConnect && !showSetup && motorConnected} legacy={legacyDashboard}
             units={preferences.speedUnits} onUnitsChange={speedUnits => changePreferences({ ...preferences, speedUnits })}
-            onConnect={() => setShowConnect(true)} onSetup={() => setShowSetup(true)} />
+            onConnect={() => setShowConnect(true)} onSetup={() => setShowSetup(true)}
+            onSample={setLiveVitals} />
         </div>
         {view === "dashboard" ? null
           : view === "settings" ? <PreferencesPanel preferences={preferences} onChange={changePreferences} storageWarning={storageWarning} />
@@ -1045,27 +1201,35 @@ export function Workbench() {
             source={liveSource} suspended={showSetup || showConnect || busy}
             onSendControl={handleDeviceControl} onCalibrateImu={handleImuCalibrate}
             mappingMessage={mappingStageMessage} onStageMapping={stageMapping} />
-          : view === "terminal" ? <TerminalPanel key={"terminal-" + connectionGeneration} connected={isConnected} source={liveSource} busy={busy} onSend={sendTerminal} />
+          : view === "terminal" ? <TerminalPanel key={"terminal-" + connectionGeneration} connected={isConnected} source={liveSource} busy={busy} onSend={sendTerminal} streamLines={terminalStream} />
           : view === "firmware" ? <div className="space-y-5">
-            <FirmwarePanel worker={client.current} connected={isConnected} source={liveSource} onFlash={handleFirmwareFlash} />
+            <FirmwarePanel worker={client.current} connected={isConnected} source={liveSource}
+              connectedHardware={connectedIdentity?.hardware_name ?? null}
+              onFlash={handleFirmwareFlash} onSwdAction={handleSwdAction}
+              onSwdReadMemory={handleSwdReadMemory} onSwdFlash={handleSwdFlash} />
             <FirmwareBackupPanel key={connectionGeneration} source={liveSource} ready={!busy && Boolean(client.current)} connected={isConnected}
               capture={backupFirmwareTarget} captureCan={backupCanTargets} worker={client.current} />
           </div>
           : view === "logs" ? <LogPanel worker={client.current} pendingFile={deviceLog} onConsume={consumeDeviceLog} />
           : view === "can" ? <CanBusPanel worker={client.current} connected={isConnected} source={liveSource} activeNode={link.current?.canId ?? null}
-            busy={busy} onScan={scanCanBus} onSelect={selectCanTarget} onForwardFrame={handleForwardCanFrame} />
+            busy={busy} onScan={scanCanBus} onSelect={selectCanTarget} onForwardFrame={handleForwardCanFrame}
+            liveFrames={liveCanFrames} onClearLiveFrames={() => setLiveCanFrames([])} />
           : view === "device-files" ? <DeviceFilesPanel key={liveSource} worker={client.current} connected={isConnected} source={liveSource}
             createReader={createFileReader} onMkdir={handleSdMkdir} onRemove={handleSdRemove} onUpload={handleSdUpload}
             onAnalyze={file => { setDeviceLog(file); setView("logs"); }} />
           : view === "lisp" ? <LispPanel key={"lisp-" + connectionGeneration} worker={client.current} connected={isConnected} source={liveSource}
             supported={!connectedIdentity || connectedIdentity.major >= 6}
             createReader={createFileReader} onUpload={handleLispUpload} onErase={handleLispErase} onSetRunning={handleLispSetRunning}
-            onStats={readLispStats} onRepl={runLispRepl} />
+            onStats={readLispStats} onRepl={runLispRepl} streamLines={lispStream} />
           : view === "packages" ? <div className="space-y-5">
-            <PackagePanel worker={client.current} connected={isConnected} source={liveSource} onInstall={handlePackageInstall} />
+            <PackagePanel worker={client.current} connected={isConnected} source={liveSource} onInstall={handlePackageInstall}
+              qmlTelemetry={{ hardware: connectedIdentity?.hardware_name, firmware: connectedIdentity ? identityVersion(connectedIdentity) : undefined }}
+              onQmlAction={handleQmlAction} />
             <DeviceQmlPanel key={connectionGeneration} worker={client.current} connected={isConnected} source={liveSource}
               modes={connectedIdentity?.qml_modes ?? null} createReader={createFileReader}
-              onUpload={handleQmlUpload} onErase={handleQmlErase} />
+              onUpload={handleQmlUpload} onErase={handleQmlErase}
+              qmlTelemetry={{ hardware: connectedIdentity?.hardware_name, firmware: connectedIdentity ? identityVersion(connectedIdentity) : undefined }}
+              onQmlAction={handleQmlAction} />
           </div> : <>
         <div className="mb-5">
           <WorkspaceHeading title="Configuration" description="Edit motor, application, and custom settings, review every diff, and verify writes with readback." actionsClassName="ml-auto">
@@ -1101,47 +1265,41 @@ export function Workbench() {
 
         <section className="studio-config-controls" aria-label="Configuration workspace">
           <div className="studio-config-modes">
-            <h2 className="studio-kicker">Configuration type</h2>
-            <div className="grid grid-cols-2 gap-2.5" aria-label="Configuration type" role="group">
+            <div className="flex flex-wrap items-center gap-1.5" aria-label="Configuration type" role="group">
               {CONTROLS.map(({ id, label, description }) => (
-                <button key={id} type="button" className="studio-config-mode" aria-label={label} aria-describedby={id + "-mode-help"}
+                <button key={id} type="button" className="studio-config-mode" aria-label={label} title={description}
                   aria-pressed={kind === id} disabled={busy || !workspace} onClick={() => void readFromController(id)}>
-                  <span className="block text-base font-semibold">{label}</span>
-                  <span id={id + "-mode-help"} className="mt-1 block text-xs leading-relaxed text-muted-foreground">{description}</span>
+                  {label}
                 </button>
               ))}
-            </div>
-            {kind === "custom" ? <p className="text-xs text-muted-foreground">Editing a custom configuration.</p> : null}
-            {customConfigs > 0 ? <div className="space-y-1.5 border-t border-border pt-3">
-              <label className="grid gap-1 text-sm font-medium">Custom device configuration
-                <Select aria-describedby="device-schema-help" className="w-fit max-w-full"
+              {customConfigs > 0 ? (
+                <Select aria-label="Custom device configuration" className="w-fit max-w-full"
                   value="" disabled={busy} onChange={(event) => void readCustomConfig(Number(event.currentTarget.value))}>
-                  <option value="" disabled>Read custom config</option>
+                  <option value="" disabled>Custom slot…</option>
                   {Array.from({ length: customConfigs }, (_, index) => <option key={index} value={index}>Custom config {index + 1}</option>)}
                 </Select>
-              </label>
-              <ControlHelp id="device-schema-help">Read the selected configuration slot and its schema from the connected controller.</ControlHelp>
-            </div> : null}
+              ) : null}
+            </div>
+            {kind === "custom" ? <span className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-muted-foreground">Custom schema</span> : null}
           </div>
           <div className="studio-config-schema">
-            <div className="space-y-1.5">
-              <label className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium" htmlFor="firmware-schema">
-                Firmware schema
-                <Select id="firmware-schema" className="w-fit max-w-full"
-                  aria-describedby="firmware-schema-help" value={kind === "custom" ? "" : version} disabled={busy || !workspace}
-                  onChange={(event) => void openCatalog(event.currentTarget.value, kind === "custom" ? "motor" : kind)}>
-                  {!versions.length ? <option value={DEFAULT_VERSION}>{DEFAULT_VERSION}</option> : null}
-                  {kind === "custom" ? <option value="" disabled>Custom</option> : null}
-                  {versions.map((item) => <option key={item} value={item}>{item}</option>)}
-                </Select>
-              </label>
-              <ControlHelp id="firmware-schema-help">Changing the version opens an offline workspace with that firmware’s settings. Use your hardware ratings to establish safe operating limits.</ControlHelp>
-            </div>
-            {schema ? <dl aria-label="Configuration source" className="space-y-1.5 border-t border-border pt-3 text-xs">
-              <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-muted-foreground">Source</dt><dd className="break-all font-medium">{source}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Wire signature</dt><dd className="tabular-nums">{schema.signature.toString(16).padStart(8, "0").toUpperCase()}</dd></div>
-              {connected ? <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-muted-foreground">Hardware</dt><dd className="break-all font-medium">{connected}</dd></div> : null}
-            </dl> : null}
+            <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground" htmlFor="firmware-schema">
+              Firmware schema
+              <Select id="firmware-schema" className="w-fit max-w-full"
+                value={kind === "custom" ? "" : version} disabled={busy || !workspace}
+                onChange={(event) => void openCatalog(event.currentTarget.value, kind === "custom" ? "motor" : kind)}>
+                {!versions.length ? <option value={DEFAULT_VERSION}>{DEFAULT_VERSION}</option> : null}
+                {kind === "custom" ? <option value="" disabled>Custom</option> : null}
+                {versions.map((item) => <option key={item} value={item}>{item}</option>)}
+              </Select>
+            </label>
+            {schema ? (
+              <span aria-label="Configuration source" className="inline-flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                <span>{source}</span>
+                <span aria-hidden="true">·</span>
+                <span>0x{schema.signature.toString(16).padStart(8, "0").toUpperCase()}</span>
+              </span>
+            ) : null}
           </div>
         </section>
 

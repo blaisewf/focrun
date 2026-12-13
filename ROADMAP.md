@@ -61,7 +61,7 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Port the battery cutoff preset and drivetrain gearing calculations. Support custom cutoff voltages, signed speed estimates and offline CLI output. Stage calculated motor settings at the selected firmware’s precision for review.
 - [x] Read PPM pulse width, both ADC channels and the Nunchuk axis in the simulator. Match the pinned firmware’s input reply layouts and exercise monitoring in the app.
 - [x] Capture PPM and ADC endpoints and choose a measured neutral or midpoint. Stage both ADC channels when selected and check all ranges at firmware wire precision. Verify capture and review with the simulator.
-- [x] Add a New Device Setup wizard with identity and configuration reads, vehicle details, real FOC detection (`COMM_DETECT_MOTOR_R_L`, `COMM_DETECT_MOTOR_FLUX_LINKAGE_OPENLOOP`), optional Hall/Encoder sensor detection (`COMM_DETECT_HALL_FOC`, `COMM_DETECT_ENCODER`), spin-safety confirmation, and verified write review.
+- [x] Add a New Device Setup wizard with identity and configuration reads, vehicle details, real FOC detection (`COMM_DETECT_MOTOR_R_L`, `COMM_DETECT_MOTOR_FLUX_LINKAGE_OPENLOOP`), All-CAN Auto FOC (`COMM_DETECT_APPLY_ALL_FOC`), optional Hall/Encoder sensor detection (`COMM_DETECT_HALL_FOC`, `COMM_DETECT_ENCODER`), low-duty Motor Direction Check + `m_invert_direction` staging, spin-safety confirmation, and verified write review with clamped-field reporting.
 - [x] Port PMSM/FOC motor comparison modeling and NRF remote pairing (`COMM_NRF_START_PAIRING`) in Setup & tools.
 - [ ] Qualify automatic motor detection, direction checks, multi-CAN detection, and guided IMU/input setup on representative physical benches.
 
@@ -70,8 +70,8 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Decode full and selective motor/setup telemetry. Plot bounded live motor history and show fault codes.
 - [x] Add a live home dashboard with speed and current gauges, vehicle readings, and a clean disconnected startup state (no simulation chrome in production release UI). Verify offline rendering and hardware read paths with mocked browser and native Tauri transports.
 - [x] Decode and display read-only BMS, IMU, ride statistics and GNSS snapshots. Verify legacy optional fields and selective layouts against pinned firmware buffer fixtures.
-- [x] Port BMS cell balance charts and live BMS controls, IMU attitude indicator and calibration (`COMM_GET_IMU_CALIBRATION`), ride statistics reset (`COMM_RESET_STATS`), armed motor bench controls and always-available E-Stop (`COMM_SET_*`, `COMM_MOTOR_ESTOP`), and real sampled phase waveforms (`COMM_SAMPLE_PRINT`) with Hann-windowed FFT and FIR low-pass filtering across all transports.
-- [ ] Qualify diagnostic reads, BMS controls, IMU calibration, motor drive controls, and sampled waveforms on physical hardware. Port live GNSS tracks and map display.
+- [x] Port BMS cell balance charts and live BMS controls, IMU attitude indicator and calibration (`COMM_GET_IMU_CALIBRATION`), ride statistics reset (`COMM_RESET_STATS`), armed motor bench controls and always-available E-Stop (`COMM_SET_*`, `COMM_MOTOR_ESTOP`), real sampled phase waveforms (`COMM_SAMPLE_PRINT`) with Hann-windowed FFT and FIR low-pass filtering, and offline-first Web-Mercator GNSS route maps across Diagnostics and Log Analysis.
+- [ ] Qualify diagnostic reads, BMS controls, IMU calibration, motor drive controls, and sampled waveforms on physical hardware.
 - [x] Open realtime and controller CSV logs with local parsing, missing-value handling and extrema-preserving plots.
 - [x] Record motor telemetry locally, reopen it offline and export it as a realtime CSV.
 - [x] Browse paginated SD directories, download files and open controller CSV logs directly from the app. Verify file bytes against the virtual device fixture.
@@ -82,10 +82,10 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [ ] Record all upstream log channels and controller-initiated logger streams. Port saved ride tracks, map display, and remaining analysis tools.
 - [x] Implement Classic CAN fragmentation and the Linux SocketCAN read adapter.
 - [x] Scan for CAN nodes from a connected gateway and switch the active configuration read target. Verify direct and forwarded targets in the simulator.
-- [x] Port VESC extended CAN status frame decoding (`CAN_PACKET_STATUS` through `STATUS_6`), `COMM_CAN_FWD_FRAME` transmission and decoding, and a pure-Rust `.dbc` parser and signal decoder in the core, CLI and CAN Bus workspace.
-- [ ] Qualify CAN discovery and routing on physical devices. Port direct CAN discovery, live bus capture, traces and import/export.
-- [x] Implement TCP and UDP read clients and loopback virtual peers.
-- [ ] Port production TCP/UDP bridging, LAN discovery and Hub compatibility. Qualify an optional local gateway for browser constraints.
+- [x] Port VESC extended CAN status frame decoding (`CAN_PACKET_STATUS` through `STATUS_6`), `COMM_CAN_FWD_FRAME` transmission/decoding, live CAN bus monitor with CSV trace export, unsolicited `COMM_PRINT`/`COMM_LISP_PRINT` streaming, and a pure-Rust `.dbc` parser and signal decoder in the core, CLI and CAN Bus workspace.
+- [ ] Qualify CAN discovery and routing on physical devices.
+- [x] Implement TCP, UDP, WebSocket Bridge, VESC TCP Hub (`VESCTOOL:<id>:<pass>`), and LAN UDP broadcast discovery (`controller_discover_lan`).
+- [ ] Qualify production TCP/UDP bridging, LAN discovery and Hub compatibility on representative physical networks.
 - [x] Compare Linux release window mapping, idle CPU and PSS, and stripped executable size with the original app.
 - [x] Measure first dashboard reading, first Configuration open and demand-loaded JavaScript across Studio releases. Publish raw browser trials alongside the native and codec results.
 - [ ] Compare time to usable UI, install sizes, sustained CPU and memory, data loss and chart frame times across platforms.
@@ -96,12 +96,11 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Back up the selected motor controller before firmware work. Verify identity, schema signatures and repeated reads, and save motor, application and advertised custom settings together. Test direct and legacy CAN-forwarded targets and reject changing settings without saving partial data.
 - [x] Import a Controller Studio archive offline with the same Rust decoder. Check the original replies against the exported XML and signatures. Open motor and application drafts, and restore custom drafts using the archived schema and wire reply. Verify exact custom XML re-export and reject conflicting archives before storing any settings.
 - [x] Back up the direct controller and discovered CAN motor nodes together. Recheck replies and the node list before storing all snapshots in one transaction. Verify selected-route preservation, a changing remote configuration, a changing node list and BMS exclusion.
-- [ ] Port firmware catalog selection and hardware/image matching. Qualify direct and multi-CAN read-only backup on physical controllers.
+- [x] Port firmware hardware-to-image matching (`exact` / `family` / `mismatch` override warning), reference VESC hardware catalog, all-CAN application/bootloader broadcast flashing (`COMM_*_ALL_CAN`, `COMM_ERASE_BOOTLOADER*`), and Black Magic SWD recovery programmer (`COMM_BM_*`) across core, simulator, WASM, and Firmware workspace.
 - [x] Wire real-device staged firmware flashing (confirmation dialog, flash erase, offset-verified chunk acknowledgements, progress, cancellation, and bootloader reboot) across all full-duplex transports alongside simulator verification.
 - [x] Cover the staged header in the erase extent and test recovery from stale or uncorrelated firmware acknowledgements.
 - [ ] Qualify older firmware without offset-bearing acknowledgements before enabling transfers along those routes.
-- [ ] Qualify transport and device-specific flashing commands and recovery.
-- [ ] Qualify multi-CAN, bootloader, SWD and ESP programming independently using target-specific fixtures and hardware benches.
+- [ ] Qualify direct, multi-CAN, bootloader, and SWD flashing on sacrificial physical boards.
 
 ### 5. Script, package and CLI parity
 
@@ -112,8 +111,8 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [x] Evaluate and build from existing QML descriptors through an isolated Qt Quick process. Verify the pinned 25-descriptor corpus.
 - [x] Read and export advertised hardware and application QML slots in the workbench and CLI. Verify the slot IDs, size and offset fields, and compressed source decoding with pinned firmware buffers and both simulator slots.
 - [ ] Qualify physical QML reads and uploads, application execution, mobile/WebAssembly hosts and host-specific module capabilities.
-- [x] Build local `.vescpkg` archives in the workbench and CLI, inspect/extract package fields, install LispBM/QML package payloads directly to controllers, and read/edit/upload/erase Device QML slots (`COMM_QMLUI_ERASE`, `COMM_QMLUI_WRITE`).
-- [ ] Port online package catalogs, display tooling and templates, and qualify full QML execution on physical hardware.
+- [x] Build local `.vescpkg` archives in the workbench and CLI, inspect/extract package fields, install LispBM/QML package payloads directly to controllers, read/edit/upload/erase Device QML slots (`COMM_QMLUI_ERASE`, `COMM_QMLUI_WRITE`), and run QML interfaces interactively in a sandboxed web-safe QML UI runner with live VESC bindings and unsupported Qt module detection.
+- [ ] Qualify full QML execution and online package catalog parity on physical hardware.
 - [x] Add optional JSON firmware identity output for TCP, UDP and Linux SocketCAN. Verify the TCP and UDP output on the simulator, including forwarded legacy replies with absent capability fields.
 - [x] Document the CLI's JSON, XML, file outputs and exit behavior. Expose native serial enumeration, firmware identity and motor telemetry, and verify direct and CAN-forwarded reads on a Linux pseudo-terminal.
 - [ ] Port remaining CLI host adapters and qualify serial, Bluetooth and CAN workflows on physical controllers.

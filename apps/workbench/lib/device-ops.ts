@@ -1,6 +1,6 @@
 import { downloadDeviceFile } from "@/lib/device-files";
 import { readDevice, type DeviceLink } from "@/lib/device-link";
-import type { ControlCommand, Draft, FirmwareFormat, WorkspaceWorker } from "@/lib/workspace";
+import type { ClampedField, ControlCommand, Draft, FirmwareFormat, FirmwareTransferMode, SwdActionKind, WorkspaceWorker } from "@/lib/workspace";
 
 const SD_CHUNK_BYTES = 384;
 export const DEVICE_UPLOAD_LIMIT = 16 * 1024 * 1024;
@@ -9,7 +9,7 @@ export async function writeDeviceConfiguration(
   worker: WorkspaceWorker,
   link: DeviceLink,
   storeBackup?: (xml: string) => Promise<void>,
-): Promise<Draft> {
+): Promise<Draft & { clamped?: ClampedField[] }> {
   const plan = await worker.call("prepareDeviceWrite", { canId: link.canId });
   const current = await readDevice(link, plan.read_command);
   await worker.call("checkDeviceBaseline", { revision: plan.revision, reply: current });
@@ -28,8 +28,11 @@ export async function flashDeviceFirmware(
   format: FirmwareFormat,
   signal: AbortSignal,
   onProgress?: (written: number, total: number, phase: string) => void,
+  mode: FirmwareTransferMode = "single_application",
 ) {
-  const { id, stagedBytes } = await worker.call("startFirmwareFlash", { input, format, canId: link.canId });
+  const isAllCan = mode === "all_can_application" || mode === "all_can_bootloader";
+  const targetCan = isAllCan ? null : link.canId;
+  const { id, stagedBytes } = await worker.call("startFirmwareFlash", { input, format, mode, canId: targetCan });
   let chunkRequests = 0;
   try {
     for (;;) {
@@ -39,20 +42,25 @@ export async function flashDeviceFirmware(
         if (step.state === "ready_to_reboot") continue;
         break;
       }
-      const cmdId = link.canId === null ? step.request[0] : step.request[2];
-      if (cmdId === 2) {
-        onProgress?.(0, stagedBytes, "Erasing application flash…");
-        const reply = await link.exchangeRaw(step.request, 2, 15_000);
+      const cmdId = targetCan === null ? step.request[0] : step.request[2];
+      if (cmdId === 2 || cmdId === 60) {
+        onProgress?.(0, stagedBytes, cmdId === 60 ? "Erasing application flash across all CAN nodes…" : "Erasing application flash…");
+        const reply = await link.exchangeRaw(step.request, 2, 20_000);
         if (!reply) throw new Error("Controller did not acknowledge flash erase.");
         await worker.call("ackFirmwareFlash", { id, reply });
-      } else if (cmdId === 3) {
+      } else if (cmdId === 73 || cmdId === 74) {
+        onProgress?.(0, stagedBytes, cmdId === 74 ? "Erasing bootloader across all CAN nodes…" : "Erasing bootloader flash…");
+        const reply = await link.exchangeRaw(step.request, 73, 20_000);
+        if (!reply) throw new Error("Controller did not acknowledge bootloader erase.");
+        await worker.call("ackFirmwareFlash", { id, reply });
+      } else if (cmdId === 3 || cmdId === 61) {
         chunkRequests += 1;
-        const reply = await link.exchangeRaw(step.request, 3, 5_000);
+        const reply = await link.exchangeRaw(step.request, 3, 6_000);
         if (!reply) throw new Error("Controller did not acknowledge firmware chunk.");
         const acked = await worker.call("ackFirmwareFlash", { id, reply });
-        onProgress?.(acked.acknowledgedBytes, stagedBytes, "Writing firmware…");
-      } else if (cmdId === 1) {
-        onProgress?.(stagedBytes, stagedBytes, "Rebooting into bootloader…");
+        onProgress?.(acked.acknowledgedBytes, stagedBytes, mode.includes("bootloader") ? "Writing bootloader…" : "Writing firmware…");
+      } else if (cmdId === 1 || cmdId === 59) {
+        onProgress?.(stagedBytes, stagedBytes, cmdId === 59 ? "Rebooting all CAN controllers into bootloader…" : "Rebooting into bootloader…");
         await link.exchangeRaw(step.request, null, 2_000);
         break;
       }
@@ -181,6 +189,75 @@ export async function startDeviceNrfPairing(worker: WorkspaceWorker, link: Devic
   const reply = await link.exchangeRaw(payload, 37, 5_000);
   if (!reply) throw new Error("Controller did not reply to NRF pairing request.");
   return worker.call("parseNrfPairing", { reply });
+}
+
+export async function detectDeviceApplyAllFoc(
+  worker: WorkspaceWorker,
+  link: DeviceLink,
+  params: {
+    detectCan: boolean;
+    maxPowerLossW: number;
+    minCurrentInA: number;
+    maxCurrentInA: number;
+    openloopRpm: number;
+    slErpm: number;
+  },
+) {
+  const payload = await worker.call("encodeDetectApplyAllFoc", { ...params, canId: link.canId });
+  const reply = await link.exchangeRaw(payload, 58, 45_000);
+  if (!reply) throw new Error("Controller did not reply to All-FOC detection.");
+  return worker.call("parseDetectApplyAllFoc", { reply });
+}
+
+const SWD_ACTION_CMD: Record<SwdActionKind, number> = {
+  connect: 66,
+  erase_flash_all: 67,
+  reboot: 69,
+  disconnect: 70,
+  map_pins_default: 71,
+  map_pins_nrf5x: 72,
+  halt: 116,
+};
+
+export async function runSwdAction(worker: WorkspaceWorker, link: DeviceLink, action: SwdActionKind) {
+  const payload = await worker.call("encodeSwdAction", { action, canId: link.canId });
+  const expectedCmd = SWD_ACTION_CMD[action];
+  const timeout = action === "erase_flash_all" ? 25_000 : 8_000;
+  const reply = await link.exchangeRaw(payload, expectedCmd, timeout);
+  if (!reply) throw new Error(`SWD target did not reply to ${action}.`);
+  return worker.call("parseSwdStatus", { expectedCmd, reply });
+}
+
+export async function readSwdMemory(worker: WorkspaceWorker, link: DeviceLink, address: number, length: number) {
+  const payload = await worker.call("encodeSwdMemRead", { address, length, canId: link.canId });
+  const reply = await link.exchangeRaw(payload, 80, 6_000);
+  if (!reply) throw new Error("SWD target did not reply to memory read.");
+  return worker.call("parseSwdMemRead", { reply });
+}
+
+export async function flashSwdImage(
+  worker: WorkspaceWorker,
+  link: DeviceLink,
+  baseAddress: number,
+  bytes: Uint8Array,
+  signal: AbortSignal,
+  onProgress?: (written: number, total: number) => void,
+) {
+  const chunkSize = 384;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    signal.throwIfAborted();
+    const chunk = bytes.subarray(offset, offset + chunkSize);
+    const payload = await worker.call("encodeSwdWriteFlash", {
+      address: (baseAddress + offset) >>> 0,
+      data: chunk,
+      canId: link.canId,
+    });
+    const reply = await link.exchangeRaw(payload, 68, 8_000);
+    if (!reply) throw new Error(`SWD write timed out at 0x${(baseAddress + offset).toString(16)}.`);
+    const status = await worker.call("parseSwdStatus", { expectedCmd: 68, reply });
+    if (!status.ok) throw new Error(`SWD flash write failed (status ${status.code}) at 0x${(baseAddress + offset).toString(16)}.`);
+    onProgress?.(Math.min(offset + chunk.length, bytes.length), bytes.length);
+  }
 }
 
 export async function mutateDeviceFile(

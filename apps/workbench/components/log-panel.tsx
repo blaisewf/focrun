@@ -5,6 +5,7 @@ import { WorkspaceHeading } from "@/components/workspace-heading";
 import { ArrowDownToLine, ChartNoAxesCombined, FolderOpen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { GnssMap, type GnssTrackPoint } from "@/components/gnss-map";
 import { LogPlayback } from "@/components/log-playback";
 import { ControlHelp, DescribedButton } from "@/components/control-help";
 import { readRecording, savedRecordings, type LogRecording } from "@/lib/recordings";
@@ -23,6 +24,7 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [recordings, setRecordings] = useState<LogRecording[]>([]);
+  const [gpsTrack, setGpsTrack] = useState<GnssTrackPoint[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -58,6 +60,38 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
       setFile({ name: input.name, generation, summary });
       setField(key);
       setSeries({ ...series, range: null });
+
+      // Detect latitude & longitude columns for offline GPS route map
+      const latCol = summary.columns.find(c => /^(gnss_)?lat(itude)?$/i.test(c.key) || /latitude/i.test(c.name));
+      const lonCol = summary.columns.find(c => /^(gnss_)?lon(gitude)?$/i.test(c.key) || /longitude/i.test(c.name));
+      if (latCol && lonCol) {
+        const speedCol = summary.columns.find(c => /speed/i.test(c.key) || /speed/i.test(c.name));
+        const currCol = summary.columns.find(c => /current_motor|motor_current/i.test(c.key));
+        const altCol = summary.columns.find(c => /alt(itude)?/i.test(c.key) || /altitude/i.test(c.name));
+        const [latS, lonS, spdS, curS, altS] = await Promise.all([
+          worker.call("logSeries", { key: latCol.key, points: 1200 }),
+          worker.call("logSeries", { key: lonCol.key, points: 1200 }),
+          speedCol ? worker.call("logSeries", { key: speedCol.key, points: 1200 }) : Promise.resolve(null),
+          currCol ? worker.call("logSeries", { key: currCol.key, points: 1200 }) : Promise.resolve(null),
+          altCol ? worker.call("logSeries", { key: altCol.key, points: 1200 }) : Promise.resolve(null),
+        ]);
+        if (loadGeneration.current === generation) {
+          const count = Math.min(latS.points.length, lonS.points.length);
+          const track: GnssTrackPoint[] = [];
+          for (let i = 0; i < count; i += 1) {
+            track.push({
+              lat: latS.points[i].value,
+              lon: lonS.points[i].value,
+              speed: spdS?.points[i]?.value ?? null,
+              current: curS?.points[i]?.value ?? null,
+              altitude: altS?.points[i]?.value ?? null,
+            });
+          }
+          setGpsTrack(track);
+        }
+      } else {
+        setGpsTrack([]);
+      }
     } catch (error) {
       if (loadGeneration.current === generation) setError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -155,6 +189,11 @@ export function LogPanel({ worker, pendingFile, onConsume }: {
                 range={range} onRange={next => void choose(field, next)} />
             ) : <p className="p-3 text-sm text-muted-foreground">No numeric values in this series.</p>}
           </div>
+          {gpsTrack.length > 0 ? (
+            <div className="border-t border-border p-3 sm:p-4">
+              <GnssMap points={gpsTrack} title="GPS Route Track" />
+            </div>
+          ) : null}
         </div>
       ) : null}
       {recordings.length ? (

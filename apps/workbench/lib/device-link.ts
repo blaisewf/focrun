@@ -1,4 +1,15 @@
-import { nativeCollect, nativeExchange, nativeRead, type ConfigCommand, type WorkspaceWorker } from "@/lib/workspace";
+import {
+  nativeCollect,
+  nativeDiscoverLan,
+  nativeExchange,
+  nativeHubCollect,
+  nativeHubExchange,
+  nativeHubRead,
+  nativeRead,
+  type ConfigCommand,
+  type LanController,
+  type WorkspaceWorker,
+} from "@/lib/workspace";
 
 const UART_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 const UART_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
@@ -26,10 +37,13 @@ export async function detectHostPlatform(): Promise<HostPlatform> {
 export type Route =
   | { type: "simulator"; forwarded: boolean }
   | { type: "tcp" | "udp"; address: string; canId: number | null }
+  | { type: "tcp_hub"; server: string; vescId: string; password: string; canId: number | null }
   | { type: "native_serial"; path: string; baudRate: number; canId: number | null }
   | { type: "web_serial"; baudRate: number; canId: number | null }
   | { type: "web_ble"; canId: number | null }
   | { type: "web_socket"; url: string; canId: number | null };
+
+export type UnsolicitedFrameListener = (payload: Uint8Array) => void;
 
 export type DeviceLink = {
   source: string;
@@ -39,6 +53,7 @@ export type DeviceLink = {
   readAt(command: ConfigCommand, canId: number | null): Promise<Uint8Array>;
   exchangeRaw(payload: Uint8Array, expectedReplyId: number | null, timeoutMs?: number): Promise<Uint8Array | null>;
   collectFrames(payload: Uint8Array, replyId: number, maxFrames: number, timeoutMs?: number): Promise<Uint8Array[]>;
+  subscribe?(listener: UnsolicitedFrameListener): () => void;
   close(): Promise<void>;
 };
 
@@ -72,6 +87,10 @@ export async function nativeSerialPorts() {
   return invoke<[string, string | null][]>("serial_ports");
 }
 
+export async function discoverLanControllers(port = 65102): Promise<LanController[]> {
+  return nativeDiscoverLan(port, 1500);
+}
+
 export async function openLink(worker: WorkspaceWorker, route: Route): Promise<DeviceLink> {
   switch (route.type) {
     case "simulator":
@@ -90,6 +109,19 @@ export async function openLink(worker: WorkspaceWorker, route: Route): Promise<D
           if (route.type === "udp") throw new Error("Multi-frame waveform capture requires TCP, USB/Serial, or Bluetooth");
           return nativeCollect(route.address, payload, replyId, maxFrames, timeoutMs);
         },
+        close: async () => {},
+      };
+    case "tcp_hub":
+      return {
+        source: "TCP Hub · " + route.vescId,
+        interval: 450,
+        canId: route.canId,
+        simulated: false,
+        readAt: (command, node) => nativeHubRead(route.server, route.vescId, route.password, command, node),
+        exchangeRaw: (payload, expectedReplyId, timeoutMs = 5000) =>
+          nativeHubExchange(route.server, route.vescId, route.password, payload, expectedReplyId, timeoutMs),
+        collectFrames: (payload, replyId, maxFrames, timeoutMs = 8000) =>
+          nativeHubCollect(route.server, route.vescId, route.password, payload, replyId, maxFrames, timeoutMs),
         close: async () => {},
       };
     case "native_serial": {
@@ -138,6 +170,8 @@ export async function openLink(worker: WorkspaceWorker, route: Route): Promise<D
 function framedLink(worker: WorkspaceWorker, channel: ByteChannel, source: string, canId: number | null): DeviceLink {
   let closed = false;
   let active = false;
+  const listeners = new Set<UnsolicitedFrameListener>();
+  let streamDecoderId: number | undefined;
   let pending: {
     mode: "read" | "raw" | "collect";
     id: number;
@@ -146,14 +180,34 @@ function framedLink(worker: WorkspaceWorker, channel: ByteChannel, source: strin
     fail: (error: Error) => void;
   } | undefined;
 
+  async function ensureStreamDecoder() {
+    if (streamDecoderId !== undefined || closed) return streamDecoderId;
+    const started = await worker.call("startRawWire", { payload: new Uint8Array([0]), expectedReplyId: null });
+    streamDecoderId = started.id;
+    return streamDecoderId;
+  }
+
   async function close(error = new Error("Device connection closed")) {
     if (closed) return;
     closed = true;
+    listeners.clear();
     pending?.fail(error);
+    if (streamDecoderId !== undefined) {
+      const id = streamDecoderId;
+      streamDecoderId = undefined;
+      void worker.call("endRawWire", { id }).catch(() => undefined);
+    }
     await channel.close();
   }
 
   channel.listen((bytes) => {
+    if (listeners.size > 0 && streamDecoderId !== undefined) {
+      void worker.call("feedRawWireAll", { id: streamDecoderId, bytes }).then((frames) => {
+        for (const frame of frames) {
+          for (const listener of listeners) listener(frame);
+        }
+      }, () => undefined);
+    }
     const exchange = pending;
     if (!exchange) return;
     if (exchange.mode === "read") {
@@ -176,6 +230,11 @@ function framedLink(worker: WorkspaceWorker, channel: ByteChannel, source: strin
     interval: 150,
     canId,
     simulated: false,
+    subscribe(listener) {
+      listeners.add(listener);
+      void ensureStreamDecoder().catch(() => undefined);
+      return () => { listeners.delete(listener); };
+    },
     async readAt(command, node) {
       if (closed) throw new Error("Reconnect this device before trying again");
       if (active) throw new Error("A device query is already in progress");

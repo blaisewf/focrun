@@ -17,11 +17,12 @@ type Entry = {
 
 const QUICK_COMMANDS = ["help", "version", "hw_status", "faults", "uptime", "can_devs", "foc_status", "mem", "threads", "ping"] as const;
 
-export function TerminalPanel({ connected, source, busy, onSend }: {
+export function TerminalPanel({ connected, source, busy, onSend, streamLines = [] }: {
   connected: boolean;
   source: string;
   busy: boolean;
   onSend: (command: string) => Promise<string>;
+  streamLines?: { id: number; time: string; text: string }[];
 }) {
   const [input, setInput] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -94,8 +95,18 @@ export function TerminalPanel({ connected, source, busy, onSend }: {
     </WorkspaceHeading>
     <div className="studio-status-bar">
       <span className="text-muted-foreground">Target: <strong className="text-foreground">{connected ? source : "Not connected"}</strong></span>
-      <span className="text-muted-foreground">COMM_TERMINAL_CMD_SYNC</span>
+      <span className="text-muted-foreground">COMM_TERMINAL_CMD_SYNC{streamLines.length ? ` · ${streamLines.length} live print${streamLines.length === 1 ? "" : "s"}` : ""}</span>
     </div>
+    {streamLines.length > 0 ? (
+      <div className="rounded-lg border border-border bg-card p-3">
+        <div className="mb-1.5 text-xs font-medium text-muted-foreground">Live COMM_PRINT stream</div>
+        <div className="max-h-32 overflow-auto font-mono text-xs text-foreground">
+          {streamLines.map(line => (
+            <div key={line.id}><span className="text-muted-foreground">[{line.time}] </span>{line.text}</div>
+          ))}
+        </div>
+      </div>
+    ) : null}
     <div className="flex flex-wrap gap-2 rounded-lg border border-border bg-card p-3.5" role="group" aria-label="Common terminal commands">
       {QUICK_COMMANDS.map(cmd => (
         <Button key={cmd} type="button" variant="outline" size="sm" disabled={!connected || running || busy}

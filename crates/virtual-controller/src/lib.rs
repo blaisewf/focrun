@@ -40,6 +40,10 @@ use controller_core::package::pack_device_qml;
 use controller_core::read_command::ReadCommand;
 use controller_core::sampled_data::SAMPLE_PRINT;
 use controller_core::setup::MotorMeasurements;
+use controller_core::swd::{
+    BM_CONNECT, BM_DISCONNECT, BM_ERASE_FLASH_ALL, BM_HALT_REQ, BM_MAP_PINS_DEFAULT,
+    BM_MAP_PINS_NRF5X, BM_MEM_READ, BM_MEM_WRITE, BM_REBOOT, BM_WRITE_FLASH,
+};
 use controller_core::terminal::{TERMINAL_CMD, TERMINAL_CMD_SYNC};
 use device_files::SimDeviceFiles;
 use lisp_vm::{terminal_reply, SimLispVm};
@@ -80,6 +84,8 @@ struct Target {
     qml_app: Option<Vec<u8>>,
     input_sweep: telemetry::InputSweep,
     motor_model: Option<MotorMeasurements>,
+    swd_connected: bool,
+    swd_memory: BTreeMap<u32, u8>,
 }
 
 impl Target {
@@ -99,6 +105,8 @@ impl Target {
             qml_app: None,
             input_sweep: telemetry::InputSweep::default(),
             motor_model: None,
+            swd_connected: false,
+            swd_memory: BTreeMap::new(),
         })
     }
 
@@ -278,12 +286,33 @@ impl VirtualController {
                 controller_core::firmware::ERASE_APPLICATION
                     | controller_core::firmware::WRITE_APPLICATION
                     | controller_core::firmware::REBOOT_TO_BOOTLOADER
+                    | controller_core::firmware::ERASE_APPLICATION_ALL_CAN
+                    | controller_core::firmware::WRITE_APPLICATION_ALL_CAN
+                    | controller_core::firmware::REBOOT_ALL_CAN
+                    | controller_core::firmware::ERASE_BOOTLOADER
+                    | controller_core::firmware::ERASE_BOOTLOADER_ALL_CAN
             ) {
                 if let Some(reply) = target
                     .bootloader
                     .as_mut()
                     .and_then(|bootloader| bootloader.receive(command, body))
                 {
+                    transmit(&reply);
+                }
+            } else if matches!(
+                command,
+                BM_CONNECT
+                    | BM_ERASE_FLASH_ALL
+                    | BM_WRITE_FLASH
+                    | BM_REBOOT
+                    | BM_DISCONNECT
+                    | BM_MAP_PINS_DEFAULT
+                    | BM_MAP_PINS_NRF5X
+                    | BM_MEM_READ
+                    | BM_HALT_REQ
+                    | BM_MEM_WRITE
+            ) {
+                if let Some(reply) = swd_reply(target, command, body) {
                     transmit(&reply);
                 }
             } else if matches!(command, TERMINAL_CMD | TERMINAL_CMD_SYNC) {
@@ -612,6 +641,82 @@ fn detection_reply(target: &Target, command: u8, _body: &[u8]) -> Option<Vec<u8>
         _ => return None,
     }
     frame::encode(&reply).ok()
+}
+
+fn swd_reply(target: &mut Target, command: u8, body: &[u8]) -> Option<Vec<u8>> {
+    match command {
+        BM_CONNECT => {
+            target.swd_connected = true;
+            let mut reply = vec![BM_CONNECT];
+            reply.extend(1i16.to_be_bytes());
+            frame::encode(&reply).ok()
+        }
+        BM_DISCONNECT => {
+            target.swd_connected = false;
+            frame::encode(&[BM_DISCONNECT]).ok()
+        }
+        BM_HALT_REQ => frame::encode(&[BM_HALT_REQ]).ok(),
+        BM_MAP_PINS_DEFAULT | BM_MAP_PINS_NRF5X => {
+            let mut reply = vec![command];
+            reply.extend(1i16.to_be_bytes());
+            frame::encode(&reply).ok()
+        }
+        BM_ERASE_FLASH_ALL => {
+            if !target.swd_connected {
+                let mut reply = vec![BM_ERASE_FLASH_ALL];
+                reply.extend((-1i16).to_be_bytes());
+                return frame::encode(&reply).ok();
+            }
+            target.swd_memory.clear();
+            let mut reply = vec![BM_ERASE_FLASH_ALL];
+            reply.extend(1i16.to_be_bytes());
+            frame::encode(&reply).ok()
+        }
+        BM_WRITE_FLASH | BM_MEM_WRITE => {
+            if !target.swd_connected {
+                let mut reply = vec![command];
+                reply.extend((-1i16).to_be_bytes());
+                return frame::encode(&reply).ok();
+            }
+            let (addr_bytes, data) = body.split_first_chunk::<4>()?;
+            let base = u32::from_be_bytes(*addr_bytes);
+            for (idx, &byte) in data.iter().enumerate() {
+                target
+                    .swd_memory
+                    .insert(base.wrapping_add(idx as u32), byte);
+            }
+            let mut reply = vec![command];
+            reply.extend(1i16.to_be_bytes());
+            frame::encode(&reply).ok()
+        }
+        BM_REBOOT => {
+            let status: i16 = if target.swd_connected { 1 } else { -1 };
+            let mut reply = vec![BM_REBOOT];
+            reply.extend(status.to_be_bytes());
+            frame::encode(&reply).ok()
+        }
+        BM_MEM_READ => {
+            let &[a, b, c, d, e, f] = <&[u8; 6]>::try_from(body).ok()?;
+            let base = u32::from_be_bytes([a, b, c, d]);
+            let len = usize::from(u16::from_be_bytes([e, f]));
+            if !target.swd_connected || len > 480 {
+                return frame::encode(&[BM_MEM_READ, 0]).ok();
+            }
+            let mut reply = Vec::with_capacity(2 + len);
+            reply.push(BM_MEM_READ);
+            reply.push(1);
+            for idx in 0..len {
+                let byte = target
+                    .swd_memory
+                    .get(&base.wrapping_add(idx as u32))
+                    .copied()
+                    .unwrap_or(0xff);
+                reply.push(byte);
+            }
+            frame::encode(&reply).ok()
+        }
+        _ => None,
+    }
 }
 
 fn demo_config(target: &mut Target, motor: &[u8], app: &[u8]) -> Result<(), ProfileError> {

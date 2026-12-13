@@ -24,7 +24,7 @@ function display(value: number | null | undefined, digits = 1) {
 const currentExtent = 60;
 const traceLength = 40;
 
-function InstrumentDial({ name, value, units, min = 0, max, primary, power, children }: {
+function InstrumentDial({ name, value, units, min = 0, max, primary, power, bipolar, thermal, children }: {
   name: string;
   value: number | null | undefined;
   units: string;
@@ -32,6 +32,8 @@ function InstrumentDial({ name, value, units, min = 0, max, primary, power, chil
   max: number;
   primary?: boolean;
   power?: boolean;
+  bipolar?: boolean;
+  thermal?: boolean;
   children?: ReactNode;
 }) {
   const available = value != null && Number.isFinite(value);
@@ -39,22 +41,27 @@ function InstrumentDial({ name, value, units, min = 0, max, primary, power, chil
   const magnitude = available ? (primary ? Math.abs(value) : value) : null;
   const position = magnitude == null ? start : (Math.min(max, Math.max(min, magnitude)) - min) / (max - min) * 270;
   const sweep = Math.abs(position - start);
+  const arcColor = !available ? "#e4e4e7"
+    : thermal && value >= 85 ? "#f87171"
+    : thermal && value >= 70 ? "#fbbf24"
+    : bipolar && value < -0.2 ? "#34d399"
+    : "#e4e4e7";
   const style = { "--needle": position - 135 + "deg" } as CSSProperties;
   return <section aria-label={name} className={"studio-instrument" + (primary ? " studio-instrument-primary" : "")}>
     <h2 className="studio-instrument-label">{name}</h2>
     <div className="studio-dial" style={style}>
       <svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" className="studio-dial-face" fill="none">
         <g transform="rotate(135 50 50)">
-          <circle cx="50" cy="50" r="41" pathLength="360" stroke="#333338" strokeWidth="2.2" strokeDasharray="270 90" />
-          {sweep > 0 ? <circle cx="50" cy="50" r="41" pathLength="360" stroke="#e4e4e7" strokeWidth="2.2"
+          <circle cx="50" cy="50" r="41" pathLength="360" stroke="#2c2c34" strokeWidth="2.4" strokeDasharray="270 90" />
+          {sweep > 0 ? <circle cx="50" cy="50" r="41" pathLength="360" stroke={arcColor} strokeWidth="2.6"
             strokeDasharray={`${sweep} 360`} strokeDashoffset={-Math.min(start, position)} /> : null}
         </g>
         <path d="M16.06 83.94 A48 48 0 1 1 83.94 83.94" pathLength="270"
-          stroke="#71717a" strokeWidth="2.6" strokeDasharray="0.7 8.3" />
+          stroke="#52525b" strokeWidth="2.6" strokeDasharray="0.7 8.3" />
       </svg>
       {available ? <div aria-hidden="true" className="studio-dial-needle" /> : null}
       <div className="studio-dial-value">
-        <p data-reading={available ? value : undefined} data-reading-power={power && available ? value : undefined}>{display(available ? value : null, power ? 0 : 1)}</p>
+        <p style={arcColor !== "#e4e4e7" ? { color: arcColor } : undefined} data-reading={available ? value : undefined} data-reading-power={power && available ? value : undefined}>{display(available ? value : null, power ? 0 : 1)}</p>
         <span>{units}</span>
       </div>
       <div aria-hidden="true" className="studio-dial-scale"><span>{power ? (min / 1000) + "k" : min}</span><span>{power ? (max / 1000) + "k" : max}</span></div>
@@ -143,7 +150,7 @@ function RideDetails({ values, unit, topSpeed, peakPower, consumption }: {
   </section>;
 }
 
-export function DashboardPanel({ connected, source, interval, read, enabled, legacy, units, onUnitsChange, onConnect, onSetup }: {
+export function DashboardPanel({ connected, source, interval, read, enabled, legacy, units, onUnitsChange, onConnect, onSetup, onSample }: {
   connected: boolean;
   source: string;
   interval: number;
@@ -154,6 +161,7 @@ export function DashboardPanel({ connected, source, interval, read, enabled, leg
   onUnitsChange: (units: Preferences["speedUnits"]) => void;
   onConnect: () => void;
   onSetup: () => void;
+  onSample?: (sample: DashboardTelemetry) => void;
 }) {
   const { dashboard: copy, views } = useStudioMessages();
   const [{ values, currentHistory, topSpeed, peakPower }, setSample] = useState<{
@@ -190,6 +198,7 @@ export function DashboardPanel({ connected, source, interval, read, enabled, leg
           peakPower: power == null ? previous.peakPower : Math.max(previous.peakPower ?? 0, power),
         }));
         setLastReading(Date.now());
+        onSample?.(next);
         timer = setTimeout(() => void sample(), Math.max(0, interval - (performance.now() - start)));
       } catch (reason) {
         if (!active) return;
@@ -234,24 +243,35 @@ export function DashboardPanel({ connected, source, interval, read, enabled, leg
     </WorkspaceHeading>
 
     <div className="studio-instrument-panel">
-      <div className="studio-instrument-toolbar flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p role="status" className="studio-sampling-state" data-live={connected && live && enabled && Boolean(values)}>{state}</p>
-          <p className="mt-0.5 wrap-anywhere text-xs text-muted-foreground">{connected ? source : copy.disconnectedHint}</p>
+      {!connected ? (
+        <div className="studio-launchpad">
+          <div className="min-w-0 space-y-1">
+            <p role="status" className="studio-sampling-state" data-live="false">{state}</p>
+            <p className="wrap-anywhere text-xs text-muted-foreground">{copy.disconnectedHint}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" onClick={onConnect}><Cable aria-hidden="true" />{copy.connectController}</Button>
+            <Button type="button" variant="outline" onClick={onSetup}><ClipboardPlus aria-hidden="true" />{views["device-setup"].title}</Button>
+          </div>
         </div>
-        {!connected ? (
-          <Button type="button" variant="outline" onClick={onSetup}><ClipboardPlus aria-hidden="true" />{views["device-setup"].title}</Button>
-        ) : !live && lastReading ? (
-          <p className="text-xs text-muted-foreground">{copy.lastReading.replace("{time}", new Date(lastReading).toLocaleTimeString())}</p>
-        ) : null}
-      </div>
+      ) : (
+        <div className="studio-instrument-toolbar flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p role="status" className="studio-sampling-state" data-live={connected && live && enabled && Boolean(values)}>{state}</p>
+            <p className="mt-0.5 wrap-anywhere text-xs text-muted-foreground">{source}</p>
+          </div>
+          {!live && lastReading ? (
+            <p className="text-xs text-muted-foreground">{copy.lastReading.replace("{time}", new Date(lastReading).toLocaleTimeString())}</p>
+          ) : null}
+        </div>
+      )}
       {error ? <p role="alert" className="border-b border-border p-3 text-sm text-destructive">{error}</p> : null}
-      <div className="studio-cluster">
+      <div className={"studio-cluster" + (!connected ? " studio-cluster-dimmed" : "")}>
         <div className="studio-cluster-row">
-          <InstrumentDial name={copy.current} value={values?.input_current_a} units="A" min={-currentExtent} max={currentExtent}>
+          <InstrumentDial name={copy.current} value={values?.input_current_a} units="A" min={-currentExtent} max={currentExtent} bipolar>
             <span>{copy.motorCurrentReading.replace("{value}", display(values?.motor_current_a))}</span>
           </InstrumentDial>
-          <InstrumentDial name={copy.inputPower} value={power} units="W" min={-8000} max={8000} power />
+          <InstrumentDial name={copy.inputPower} value={power} units="W" min={-8000} max={8000} power bipolar />
           <InstrumentDial name={copy.dutyCycle} value={values?.duty_ratio == null ? null : values.duty_ratio * 100} units="%" min={-100} max={100} />
         </div>
         <div className="studio-cluster-main">
@@ -266,11 +286,11 @@ export function DashboardPanel({ connected, source, interval, read, enabled, leg
           </InstrumentDial>
         </div>
         <div className="studio-cluster-row">
-          <InstrumentDial name={copy.escTemperature} value={values?.fet_temperature_c} units="°C" max={120} />
-          <InstrumentDial name={copy.instantConsumption} value={instantUse} units={"Wh/" + unit.distance} min={-50} max={50}>
+          <InstrumentDial name={copy.escTemperature} value={values?.fet_temperature_c} units="°C" max={120} thermal />
+          <InstrumentDial name={copy.instantConsumption} value={instantUse} units={"Wh/" + unit.distance} min={-50} max={50} bipolar>
             <span>{copy.averageShort} <strong>{display(consumption)}</strong></span>
           </InstrumentDial>
-          <InstrumentDial name={copy.motorTemperature} value={values?.motor_temperature_c} units="°C" max={120} />
+          <InstrumentDial name={copy.motorTemperature} value={values?.motor_temperature_c} units="°C" max={120} thermal />
         </div>
         <dl aria-label={copy.tripAndFaults} className="studio-trip-grid rounded-lg border border-border bg-card">
           <div><dt>{copy.odometer}</dt><dd>{values?.odometer_m == null ? "—" : display(values.odometer_m / unit.metresPerUnit) + " " + unit.distance}</dd></div>

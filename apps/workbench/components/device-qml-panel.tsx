@@ -1,18 +1,20 @@
 "use client";
 
-import { ArrowDownToLine, FileCode2, FileUp, Trash2, Upload } from "lucide-react";
+import { ArrowDownToLine, FileCode2, FileUp, Play, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { ControlHelp, DescribedButton } from "@/components/control-help";
+import { QmlRunner } from "@/components/qml-runner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select } from "@/components/ui/select";
 import { downloadCode, type DeviceRead } from "@/lib/device-files";
+import type { QmlCommandInvocation, QmlTelemetryContext } from "@/lib/qml-runtime";
 import type { QmlSlot, WorkspaceWorker } from "@/lib/workspace";
 
 const slots = ["hardware", "application"] as const;
 const labels = { hardware: "Hardware interface", application: "Application interface" };
 
-export function DeviceQmlPanel({ worker, connected, modes, source, createReader, onUpload, onErase }: {
+export function DeviceQmlPanel({ worker, connected, modes, source, createReader, onUpload, onErase, qmlTelemetry, onQmlAction }: {
   worker: WorkspaceWorker | null;
   connected: boolean;
   modes: [number, number] | null;
@@ -20,8 +22,11 @@ export function DeviceQmlPanel({ worker, connected, modes, source, createReader,
   createReader: () => DeviceRead;
   onUpload?: (qmlSource: string, fullscreen: boolean) => Promise<void>;
   onErase?: () => Promise<void>;
+  qmlTelemetry?: QmlTelemetryContext;
+  onQmlAction?: (action: QmlCommandInvocation) => Promise<string | void> | string | void;
 }) {
   const filePicker = useRef<HTMLInputElement>(null);
+  const [view, setView] = useState<"source" | "preview">("source");
   const [selected, setSelected] = useState<QmlSlot | null>(null);
   const [backup, setBackup] = useState<{ slot: QmlSlot; text: string } | null>(null);
   const [editorText, setEditorText] = useState("");
@@ -162,9 +167,16 @@ export function DeviceQmlPanel({ worker, connected, modes, source, createReader,
     {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
     {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
-    <div className="space-y-2 border-t border-border pt-3">
+    <div className="space-y-3 border-t border-border pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor="device-qml-editor" className="text-xs font-medium">QML interface source</label>
+        <div role="tablist" aria-label="QML view" className="studio-tabs">
+          <button type="button" role="tab" aria-selected={view === "source"} className="studio-tab" data-active={view === "source"} onClick={() => setView("source")}>
+            Source editor
+          </button>
+          <button type="button" role="tab" aria-selected={view === "preview"} className="studio-tab" data-active={view === "preview"} onClick={() => setView("preview")}>
+            <Play className="size-3.5" aria-hidden="true" />Run QML UI
+          </button>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-xs">
             <Checkbox checked={fullscreen} onChange={e => setFullscreen(e.currentTarget.checked)} />
@@ -177,9 +189,13 @@ export function DeviceQmlPanel({ worker, connected, modes, source, createReader,
           ) : null}
         </div>
       </div>
-      <textarea id="device-qml-editor" aria-label="Device QML source" value={editorText} onChange={e => setEditorText(e.currentTarget.value)}
-        rows={8} spellCheck={false} placeholder="Read a controller QML slot, load a .qml file, or write QML source to upload..."
-        className="w-full rounded-lg border border-input bg-background p-3 font-mono text-xs" />
+      {view === "source" ? (
+        <textarea id="device-qml-editor" aria-label="Device QML source" value={editorText} onChange={e => setEditorText(e.currentTarget.value)}
+          rows={8} spellCheck={false} placeholder="Read a controller QML slot, load a .qml file, or write QML source to upload..."
+          className="w-full rounded-lg border border-input bg-background p-3 font-mono text-xs" />
+      ) : (
+        <QmlRunner source={editorText} telemetry={qmlTelemetry} onExecuteAction={onQmlAction} />
+      )}
     </div>
   </section>;
 }

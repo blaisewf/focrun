@@ -1,12 +1,13 @@
 "use client";
 
-import { Bluetooth, Cable, RefreshCw, Unplug, Wifi, Zap } from "lucide-react";
+import { Bluetooth, Cable, Globe, Radar, RefreshCw, Unplug, Wifi, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { ControlHelp } from "@/components/control-help";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { nativeSerialPorts, type HostPlatform, type Route } from "@/lib/device-link";
+import { discoverLanControllers, nativeSerialPorts, type HostPlatform, type Route } from "@/lib/device-link";
+import type { LanController } from "@/lib/workspace";
 
 export function ConnectionPanel({ host, connected, busy, onConnect, onDisconnect, onAutoconnect }: {
   host: HostPlatform;
@@ -29,6 +30,11 @@ export function ConnectionPanel({ host, connected, busy, onConnect, onDisconnect
 
   const [mode, setMode] = useState<Route["type"]>(defaultMode);
   const [address, setAddress] = useState(mobile ? "192.168.4.1:65102" : "127.0.0.1:65102");
+  const [hubServer, setHubServer] = useState("hub.vesc-project.com:65101");
+  const [hubVescId, setHubVescId] = useState("");
+  const [hubPassword, setHubPassword] = useState("");
+  const [lanControllers, setLanControllers] = useState<LanController[]>([]);
+  const [discoveringLan, setDiscoveringLan] = useState(false);
   const [wsUrl, setWsUrl] = useState(typeof location !== "undefined" && location.protocol === "https:" ? "wss://192.168.4.1:65103" : "ws://192.168.4.1:65103");
   const [path, setPath] = useState("");
   const [ports, setPorts] = useState<[string, string | null][]>([]);
@@ -72,9 +78,24 @@ export function ConnectionPanel({ host, connected, busy, onConnect, onDisconnect
     { type: "web_socket", label: "WebSocket Bridge", icon: Wifi, enabled: web },
     { type: "tcp", label: "TCP Network", icon: Wifi, enabled: !web },
     { type: "udp", label: "UDP Network", icon: Wifi, enabled: !web },
+    { type: "tcp_hub", label: "VESC TCP Hub", icon: Globe, enabled: !web },
   ] as const;
   const availableChoices = choices.filter(c => c.enabled);
   const hasBaud = mode === "native_serial" || mode === "web_serial";
+
+  async function scanLan() {
+    if (web) return;
+    setDiscoveringLan(true);
+    try {
+      const found = await discoverLanControllers(65102);
+      setLanControllers(found);
+      if (found[0]) setAddress(found[0].address);
+    } catch {
+      setLanControllers([]);
+    } finally {
+      setDiscoveringLan(false);
+    }
+  }
 
   function submit(readSettings: boolean) {
     if (!availableChoices.some(choice => choice.type === mode)) return;
@@ -83,6 +104,7 @@ export function ConnectionPanel({ host, connected, busy, onConnect, onDisconnect
     switch (mode) {
       case "tcp":
       case "udp": return onConnect({ type: mode, address: address.trim(), canId }, readSettings);
+      case "tcp_hub": return onConnect({ type: "tcp_hub", server: hubServer.trim(), vescId: hubVescId.trim(), password: hubPassword, canId }, readSettings);
       case "native_serial": return onConnect({ type: mode, path: path.trim(), baudRate, canId }, readSettings);
       case "web_serial": return onConnect({ type: mode, baudRate, canId }, readSettings);
       case "web_ble": return onConnect({ type: mode, canId }, readSettings);
@@ -171,14 +193,50 @@ export function ConnectionPanel({ host, connected, busy, onConnect, onDisconnect
 
             {mode === "tcp" || mode === "udp" ? (
               <div className="space-y-1.5 sm:col-span-2">
-                <label htmlFor="connection-address" className="text-sm font-medium">IP address and port</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="connection-address" className="text-sm font-medium">IP address and port</label>
+                  <Button type="button" size="sm" variant="ghost" disabled={busy || discoveringLan} onClick={() => void scanLan()}>
+                    <Radar aria-hidden="true" className={discoveringLan ? "animate-spin" : undefined} />
+                    {discoveringLan ? "Scanning LAN…" : "Discover on LAN"}
+                  </Button>
+                </div>
                 <Input id="connection-address" value={address} placeholder="192.168.4.1:65102" aria-describedby="connection-address-help"
                   required autoCapitalize="off" disabled={busy} onChange={(event) => setAddress(event.currentTarget.value)} />
+                {lanControllers.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {lanControllers.map(ctrl => (
+                      <Button key={ctrl.address} type="button" size="sm" variant="outline"
+                        onClick={() => setAddress(ctrl.address)}>
+                        {ctrl.hardware_name} ({ctrl.firmware}) · {ctrl.address}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
                 <ControlHelp id="connection-address-help">
                   {host === "ios" ? "Enter the VESC Express or bridge IP and port. Allow Local Network access if iOS prompts."
-                    : "Enter the IP address and port of your VESC Express or TCP/UDP bridge (default port 65102)."}
+                    : "Enter the IP address and port of your VESC Express or TCP/UDP bridge (default port 65102), or click Discover on LAN."}
                 </ControlHelp>
               </div>
+            ) : null}
+
+            {mode === "tcp_hub" ? (
+              <>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label htmlFor="connection-hub-server" className="text-sm font-medium">VESC TCP Hub server</label>
+                  <Input id="connection-hub-server" value={hubServer} placeholder="hub.vesc-project.com:65101" required autoCapitalize="off" disabled={busy}
+                    onChange={(event) => setHubServer(event.currentTarget.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="connection-hub-id" className="text-sm font-medium">VESC Hub ID</label>
+                  <Input id="connection-hub-id" value={hubVescId} placeholder="my-vesc-id" required autoCapitalize="off" disabled={busy}
+                    onChange={(event) => setHubVescId(event.currentTarget.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="connection-hub-pass" className="text-sm font-medium">Hub password</label>
+                  <Input id="connection-hub-pass" type="password" value={hubPassword} placeholder="Optional password" disabled={busy}
+                    onChange={(event) => setHubPassword(event.currentTarget.value)} />
+                </div>
+              </>
             ) : null}
 
             {hasBaud ? (

@@ -1,12 +1,14 @@
 "use client";
 
-import { ArrowDownToLine, PackageOpen, PackagePlus, Upload } from "lucide-react";
+import { ArrowDownToLine, PackageOpen, PackagePlus, Play, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { ControlHelp, DescribedButton } from "@/components/control-help";
+import { QmlRunner } from "@/components/qml-runner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { WorkspaceHeading } from "@/components/workspace-heading";
+import type { QmlCommandInvocation, QmlTelemetryContext } from "@/lib/qml-runtime";
 import type { PackageSummary, WorkspaceWorker } from "@/lib/workspace";
 
 const fieldExtensions: Record<string, string> = {
@@ -16,15 +18,18 @@ const fieldExtensions: Record<string, string> = {
 
 type PackageTab = "inspect" | "build";
 
-export function PackagePanel({ worker, connected, source, onInstall }: {
+export function PackagePanel({ worker, connected, source, onInstall, qmlTelemetry, onQmlAction }: {
   worker: WorkspaceWorker | null;
   connected: boolean;
   source: string;
   onInstall?: (payload: { lispBytes?: Uint8Array; qmlSource?: string; qmlFullscreen?: boolean }) => Promise<void>;
+  qmlTelemetry?: QmlTelemetryContext;
+  onQmlAction?: (action: QmlCommandInvocation) => Promise<string | void> | string | void;
 }) {
   const selector = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<PackageTab>("inspect");
-  const [loaded, setLoaded] = useState<{ file: string; summary: PackageSummary } | null>(null);
+  const [loaded, setLoaded] = useState<{ file: string; summary: PackageSummary; qmlPreview?: string } | null>(null);
+  const [showQmlPreview, setShowQmlPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -46,7 +51,10 @@ export function PackagePanel({ worker, connected, source, onInstall }: {
     try {
       if (file.size > 33 * 1024 * 1024) throw new Error("Choose a package up to 33 MiB");
       const summary = await worker.call("openPackage", { input: new Uint8Array(await file.arrayBuffer()) });
-      setLoaded({ file: file.name, summary });
+      const qmlBytes = await worker.call("packageField", { name: "qmlFile" }).catch(() => null);
+      const qmlPreview = qmlBytes?.length ? new TextDecoder().decode(qmlBytes) : undefined;
+      setShowQmlPreview(false);
+      setLoaded({ file: file.name, summary, qmlPreview });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally { setBusy(false); }
@@ -164,13 +172,26 @@ export function PackagePanel({ worker, connected, source, onInstall }: {
                 <h2 className="break-all font-semibold">{loaded.summary.name ?? loaded.file}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">{loaded.file}</p>
               </div>
-              {hasInstallableCode && onInstall ? (
-                <DescribedButton description="Flash this package's LispBM script and/or QML interface to the connected controller."
-                  disabled={busy || !connected} onClick={() => void installPackage()}>
-                  <Upload aria-hidden="true" />Install to controller
-                </DescribedButton>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                {loaded.qmlPreview ? (
+                  <DescribedButton variant="outline" size="sm" description="Run this package's QML UI inside the sandboxed live preview."
+                    onClick={() => setShowQmlPreview(v => !v)}>
+                    <Play aria-hidden="true" />{showQmlPreview ? "Hide QML preview" : "Preview QML UI"}
+                  </DescribedButton>
+                ) : null}
+                {hasInstallableCode && onInstall ? (
+                  <DescribedButton description="Flash this package's LispBM script and/or QML interface to the connected controller."
+                    disabled={busy || !connected} onClick={() => void installPackage()}>
+                    <Upload aria-hidden="true" />Install to controller
+                  </DescribedButton>
+                ) : null}
+              </div>
             </div>
+            {showQmlPreview && loaded.qmlPreview ? (
+              <div className="border-b border-border p-4">
+                <QmlRunner source={loaded.qmlPreview} telemetry={qmlTelemetry} onExecuteAction={onQmlAction} />
+              </div>
+            ) : null}
             <ul>
               {fields.map(({ name, bytes }) => (
                 <li key={name} className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 last:border-0">

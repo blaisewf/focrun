@@ -9,6 +9,21 @@ use crate::version::FORWARD_CAN_COMMAND;
 pub const REBOOT_TO_BOOTLOADER: u8 = 1;
 pub const ERASE_APPLICATION: u8 = 2;
 pub const WRITE_APPLICATION: u8 = 3;
+pub const REBOOT_ALL_CAN: u8 = 59;
+pub const ERASE_APPLICATION_ALL_CAN: u8 = 60;
+pub const WRITE_APPLICATION_ALL_CAN: u8 = 61;
+pub const ERASE_BOOTLOADER: u8 = 73;
+pub const ERASE_BOOTLOADER_ALL_CAN: u8 = 74;
+pub const BOOTLOADER_FLASH_OFFSET: u32 = 0x0008_0000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FirmwareTransferMode {
+    SingleApplication,
+    AllCanApplication,
+    Bootloader,
+    AllCanBootloader,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -42,27 +57,62 @@ pub struct FirmwareTransfer {
     envelope: Vec<u8>,
     erased_size: u32,
     offset: usize,
+    base_offset: u32,
     target: Option<u8>,
+    mode: FirmwareTransferMode,
     state: TransferState,
 }
 
 impl FirmwareTransfer {
     pub fn new(image: &[u8], target: Option<u8>) -> Result<Self, FirmwareError> {
+        Self::new_with_mode(image, target, FirmwareTransferMode::SingleApplication)
+    }
+
+    pub fn new_with_mode(
+        image: &[u8],
+        target: Option<u8>,
+        mode: FirmwareTransferMode,
+    ) -> Result<Self, FirmwareError> {
         if target == Some(255) {
             return Err(FirmwareError::BroadcastTarget);
         }
-        let staged = StagedApplication::pack(image)?;
-        let envelope = staged.to_bytes();
-        // The erase range must include the last byte sent, including the header
-        // on raw images ending near a flash sector boundary.
-        let erased_size = image.len().max(envelope.len()) as u32;
+        let is_bootloader = matches!(
+            mode,
+            FirmwareTransferMode::Bootloader | FirmwareTransferMode::AllCanBootloader
+        );
+        let (envelope, erased_size, base_offset) = if is_bootloader {
+            if image.is_empty() {
+                return Err(FirmwareError::Empty);
+            }
+            if image.len() > super::MAX_IMAGE_BYTES {
+                return Err(FirmwareError::TooLarge(super::MAX_IMAGE_BYTES));
+            }
+            (image.to_vec(), image.len() as u32, BOOTLOADER_FLASH_OFFSET)
+        } else {
+            let staged = StagedApplication::pack(image)?;
+            let envelope = staged.to_bytes();
+            let erased_size = image.len().max(envelope.len()) as u32;
+            (envelope, erased_size, 0)
+        };
+        let effective_target = match mode {
+            FirmwareTransferMode::AllCanApplication | FirmwareTransferMode::AllCanBootloader => {
+                None
+            }
+            _ => target,
+        };
         Ok(Self {
             envelope,
             erased_size,
             offset: 0,
-            target,
+            base_offset,
+            target: effective_target,
+            mode,
             state: TransferState::ReadyToErase,
         })
+    }
+
+    pub fn mode(&self) -> FirmwareTransferMode {
+        self.mode
     }
 
     pub fn state(&self) -> TransferState {
@@ -80,9 +130,20 @@ impl FirmwareTransfer {
         match self.state {
             TransferState::ReadyToErase => {
                 self.state = TransferState::WaitingForErase;
-                let mut packet = self.command(ERASE_APPLICATION);
-                packet.extend(self.erased_size.to_be_bytes());
-                Some(packet)
+                match self.mode {
+                    FirmwareTransferMode::SingleApplication => {
+                        let mut packet = self.command(ERASE_APPLICATION);
+                        packet.extend(self.erased_size.to_be_bytes());
+                        Some(packet)
+                    }
+                    FirmwareTransferMode::AllCanApplication => {
+                        let mut packet = vec![ERASE_APPLICATION_ALL_CAN];
+                        packet.extend(self.erased_size.to_be_bytes());
+                        Some(packet)
+                    }
+                    FirmwareTransferMode::Bootloader => Some(self.command(ERASE_BOOTLOADER)),
+                    FirmwareTransferMode::AllCanBootloader => Some(vec![ERASE_BOOTLOADER_ALL_CAN]),
+                }
             }
             TransferState::ReadyToWrite => {
                 while self.offset < self.envelope.len() {
@@ -96,32 +157,58 @@ impl FirmwareTransfer {
                         offset: self.offset,
                         length: chunk.len(),
                     };
-                    let mut packet = self.command(WRITE_APPLICATION);
-                    packet.extend((self.offset as u32).to_be_bytes());
+                    let cmd = match self.mode {
+                        FirmwareTransferMode::AllCanApplication
+                        | FirmwareTransferMode::AllCanBootloader => WRITE_APPLICATION_ALL_CAN,
+                        _ => WRITE_APPLICATION,
+                    };
+                    let mut packet = self.command(cmd);
+                    let wire_offset = self.base_offset + self.offset as u32;
+                    packet.extend(wire_offset.to_be_bytes());
                     packet.extend_from_slice(chunk);
                     return Some(packet);
                 }
-                self.state = TransferState::ReadyToReboot;
+                if matches!(
+                    self.mode,
+                    FirmwareTransferMode::Bootloader | FirmwareTransferMode::AllCanBootloader
+                ) {
+                    self.state = TransferState::Reconnected;
+                } else {
+                    self.state = TransferState::ReadyToReboot;
+                }
                 None
             }
             TransferState::ReadyToReboot => {
                 self.state = TransferState::WaitingForReconnect;
-                Some(self.command(REBOOT_TO_BOOTLOADER))
+                let cmd = match self.mode {
+                    FirmwareTransferMode::AllCanApplication => REBOOT_ALL_CAN,
+                    _ => REBOOT_TO_BOOTLOADER,
+                };
+                Some(self.command(cmd))
             }
             _ => None,
         }
     }
 
     pub fn acknowledge(&mut self, reply: &[u8]) -> Result<(), TransferError> {
+        let expected_erase_reply = match self.mode {
+            FirmwareTransferMode::Bootloader | FirmwareTransferMode::AllCanBootloader => {
+                ERASE_BOOTLOADER
+            }
+            _ => ERASE_APPLICATION,
+        };
         match (self.state, reply) {
-            (TransferState::WaitingForErase, [ERASE_APPLICATION, 1]) => {
+            (TransferState::WaitingForErase, [cmd, 1]) if *cmd == expected_erase_reply => {
                 self.state = TransferState::ReadyToWrite;
             }
-            (TransferState::WaitingForErase, [ERASE_APPLICATION, 0]) => return self.rejected(),
+            (TransferState::WaitingForErase, [cmd, 0]) if *cmd == expected_erase_reply => {
+                return self.rejected();
+            }
             (
                 TransferState::WaitingForChunk { offset, length },
                 [WRITE_APPLICATION, success, rest @ ..],
             ) => {
+                let expected_wire_offset = self.base_offset + offset as u32;
                 match rest {
                     [] => {
                         // A delayed legacy reply is indistinguishable from an
@@ -129,7 +216,8 @@ impl FirmwareTransfer {
                         self.state = TransferState::Recovery;
                         return Err(TransferError::UncorrelatedChunkAcknowledgement);
                     }
-                    [a, b, c, d] if u32::from_be_bytes([*a, *b, *c, *d]) as usize == offset => {}
+                    [a, b, c, d]
+                        if u32::from_be_bytes([*a, *b, *c, *d]) == expected_wire_offset => {}
                     _ => return Err(TransferError::UnexpectedReply),
                 }
                 if *success != 1 {

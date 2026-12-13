@@ -11,7 +11,7 @@ import type { LispPreview, LispStats, WorkspaceWorker } from "@/lib/workspace";
 
 type ReplEntry = { id: number; expr: string; output: string; error?: boolean };
 
-export function LispPanel({ worker, connected, source, supported, createReader, onUpload, onErase, onSetRunning, onStats, onRepl }: {
+export function LispPanel({ worker, connected, source, supported, createReader, onUpload, onErase, onSetRunning, onStats, onRepl, streamLines = [] }: {
   worker: WorkspaceWorker | null;
   connected: boolean;
   source: string;
@@ -22,6 +22,7 @@ export function LispPanel({ worker, connected, source, supported, createReader, 
   onSetRunning?: (running: boolean) => Promise<boolean>;
   onStats: () => Promise<LispStats>;
   onRepl: (expression: string) => Promise<string>;
+  streamLines?: { id: number; time: string; text: string }[];
 }) {
   const operation = useRef<AbortController | null>(null);
   const [received, setReceived] = useState<number | null>(null);
@@ -175,77 +176,89 @@ export function LispPanel({ worker, connected, source, supported, createReader, 
     {error ? <p role="alert" className="rounded-lg border border-border bg-card p-4 text-sm text-destructive">{error}</p> : null}
     {status ? <p role="status" className="text-sm text-muted-foreground">{status}</p> : null}
 
-    <div className="space-y-4 rounded-lg border border-border bg-card p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">LispBM source &amp; runtime</h2>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" disabled={!connected || !supported || busyAction || !editorSource.trim() || !onUpload} onClick={() => void uploadProgram()}>
-            <ArrowUpToLine aria-hidden="true" />Upload to controller
-          </Button>
-          <Button type="button" variant="outline" size="sm" disabled={!connected || !supported || busyAction || !onSetRunning} onClick={() => void toggleRunning(true)}>
-            <Play aria-hidden="true" />Start
-          </Button>
-          <Button type="button" variant="outline" size="sm" disabled={!connected || !supported || busyAction || !onSetRunning} onClick={() => void toggleRunning(false)}>
-            <Square aria-hidden="true" />Stop
-          </Button>
-          <Button type="button" variant="outline" size="sm" disabled={!connected || !supported || busyAction || !onErase} onClick={() => void eraseProgram()}>
-            <Trash2 aria-hidden="true" />Erase
-          </Button>
-          {backup ? <Button type="button" variant="outline" size="sm" onClick={save}>
-            <ArrowDownToLine aria-hidden="true" />Download backup
-          </Button> : null}
+    <div className="studio-split-pane">
+      <div className="space-y-4 rounded-lg border border-border bg-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold">LispBM source &amp; runtime</h2>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" disabled={!connected || !supported || busyAction || !editorSource.trim() || !onUpload} onClick={() => void uploadProgram()}>
+              <ArrowUpToLine aria-hidden="true" />Upload to controller
+            </Button>
+            <Button type="button" variant="outline" size="sm" disabled={!connected || !supported || busyAction || !onSetRunning} onClick={() => void toggleRunning(true)}>
+              <Play aria-hidden="true" />Start
+            </Button>
+            <Button type="button" variant="outline" size="sm" disabled={!connected || !supported || busyAction || !onSetRunning} onClick={() => void toggleRunning(false)}>
+              <Square aria-hidden="true" />Stop
+            </Button>
+            <Button type="button" variant="outline" size="sm" disabled={!connected || !supported || busyAction || !onErase} onClick={() => void eraseProgram()}>
+              <Trash2 aria-hidden="true" />Erase
+            </Button>
+            {backup ? <Button type="button" variant="outline" size="sm" onClick={save}>
+              <ArrowDownToLine aria-hidden="true" />Download backup
+            </Button> : null}
+          </div>
+        </div>
+        <textarea id="lisp-source-editor" aria-label="LispBM source" rows={14} value={editorSource} spellCheck={false}
+          onChange={event => setEditorSource(event.currentTarget.value)}
+          className="w-full rounded-lg border border-input bg-background p-3.5 font-mono text-sm leading-relaxed focus:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+        {backup?.preview?.imports.length ? <details className="rounded-lg border border-border bg-background p-3">
+          <summary className="cursor-pointer text-xs font-medium">Embedded imports ({backup.preview.imports.length})</summary>
+          <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-muted-foreground">
+            {backup.preview.imports.map((tag, index) => <li key={index}>{tag}</li>)}
+          </ul>
+        </details> : null}
+      </div>
+
+      <div className="space-y-4">
+        {stats ? <div className="space-y-3 rounded-lg border border-border bg-card p-5">
+          <h2 className="text-sm font-semibold">LispBM VM statistics</h2>
+          <dl className="grid grid-cols-2 gap-3">
+            <div className="rounded-lg border border-border bg-background p-3"><dt className="text-xs text-muted-foreground">CPU use</dt><dd className="mt-1 font-mono font-semibold tabular-nums">{stats.cpu_use_percent.toFixed(1)}%</dd></div>
+            <div className="rounded-lg border border-border bg-background p-3"><dt className="text-xs text-muted-foreground">Heap use</dt><dd className="mt-1 font-mono font-semibold tabular-nums">{stats.heap_use_percent.toFixed(1)}%</dd></div>
+            <div className="rounded-lg border border-border bg-background p-3"><dt className="text-xs text-muted-foreground">Memory use</dt><dd className="mt-1 font-mono font-semibold tabular-nums">{stats.mem_use_percent.toFixed(1)}%</dd></div>
+            <div className="rounded-lg border border-border bg-background p-3"><dt className="text-xs text-muted-foreground">Globals</dt><dd className="mt-1 font-mono font-semibold tabular-nums">{stats.bindings.length}</dd></div>
+          </dl>
+          {stats.bindings.length ? <dl className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2">
+            {stats.bindings.map(({ name, value }) => (
+              <div key={name} className="bg-card px-3 py-2">
+                <dt className="text-xs text-muted-foreground">{name}</dt>
+                <dd className="font-mono text-sm font-medium tabular-nums">{value.toLocaleString(undefined, { maximumFractionDigits: 3 })}</dd>
+              </div>
+            ))}
+          </dl> : null}
+        </div> : null}
+
+        <div className="space-y-3 rounded-lg border border-border bg-card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Interactive REPL &amp; live print stream</h2>
+            {streamLines.length > 0 ? <span className="font-mono text-xs text-muted-foreground">{streamLines.length} live message{streamLines.length === 1 ? "" : "s"}</span> : null}
+          </div>
+          {streamLines.length > 0 ? (
+            <div className="max-h-32 overflow-auto rounded-lg border border-border bg-background p-2.5 font-mono text-xs text-foreground">
+              {streamLines.map(line => <div key={line.id}><span className="text-muted-foreground">[{line.time}] </span>{line.text}</div>)}
+            </div>
+          ) : null}
+          <div aria-label="LispBM REPL output" aria-live="polite" className="max-h-64 min-h-32 overflow-auto rounded-lg border border-border bg-background p-3 font-mono text-xs">
+            {replLog.length ? <div className="space-y-2">
+              {replLog.map(item => (
+                <div key={item.id} className="space-y-0.5">
+                  <div className="text-foreground">lbm&gt; {item.expr}</div>
+                  <pre className={"whitespace-pre-wrap wrap-anywhere " + (item.error ? "text-destructive" : "text-muted-foreground")}>{item.output}</pre>
+                </div>
+              ))}
+            </div> : <p className="text-muted-foreground">{connected ? "Evaluate expressions like (+ 20 22), (get-vin), (get-rpm), :info, or :env." : "Connect a controller with firmware 6.00+ to use the LispBM REPL."}</p>}
+          </div>
+          <form className="flex flex-wrap items-center gap-2" onSubmit={event => void runRepl(event)}>
+            <label htmlFor="lisp-repl-input" className="sr-only">LispBM REPL expression</label>
+            <Input id="lisp-repl-input" className="min-w-0 flex-1 font-mono" value={replInput} disabled={!connected || !supported || busyAction}
+              autoComplete="off" spellCheck={false} placeholder="(+ 20 22) or (get-vin) or :info"
+              onChange={event => setReplInput(event.currentTarget.value)} />
+            <Button type="submit" variant="outline" size="sm" disabled={!connected || !supported || busyAction || !replInput.trim()}>
+              <Send aria-hidden="true" />Evaluate
+            </Button>
+          </form>
         </div>
       </div>
-      <textarea id="lisp-source-editor" aria-label="LispBM source" rows={9} value={editorSource} spellCheck={false}
-        onChange={event => setEditorSource(event.currentTarget.value)}
-        className="w-full rounded-lg border border-input bg-background p-3.5 font-mono text-sm leading-relaxed focus:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-      {backup?.preview?.imports.length ? <details className="rounded-lg border border-border bg-background p-3">
-        <summary className="cursor-pointer text-xs font-medium">Embedded imports ({backup.preview.imports.length})</summary>
-        <ul className="mt-2 list-inside list-disc space-y-1 text-xs text-muted-foreground">
-          {backup.preview.imports.map((tag, index) => <li key={index}>{tag}</li>)}
-        </ul>
-      </details> : null}
-    </div>
-
-    {stats ? <div className="space-y-3 rounded-lg border border-border bg-card p-5">
-      <h2 className="text-sm font-semibold">LispBM VM statistics</h2>
-      <dl className="grid gap-3 sm:grid-cols-4">
-        <div className="rounded-lg border border-border bg-background p-3"><dt className="text-xs text-muted-foreground">CPU use</dt><dd className="mt-1 font-semibold tabular-nums">{stats.cpu_use_percent.toFixed(1)}%</dd></div>
-        <div className="rounded-lg border border-border bg-background p-3"><dt className="text-xs text-muted-foreground">Heap use</dt><dd className="mt-1 font-semibold tabular-nums">{stats.heap_use_percent.toFixed(1)}%</dd></div>
-        <div className="rounded-lg border border-border bg-background p-3"><dt className="text-xs text-muted-foreground">Memory use</dt><dd className="mt-1 font-semibold tabular-nums">{stats.mem_use_percent.toFixed(1)}%</dd></div>
-        <div className="rounded-lg border border-border bg-background p-3"><dt className="text-xs text-muted-foreground">Globals</dt><dd className="mt-1 font-semibold tabular-nums">{stats.bindings.length}</dd></div>
-      </dl>
-      {stats.bindings.length ? <dl className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-        {stats.bindings.map(({ name, value }) => (
-          <div key={name} className="bg-card px-3 py-2">
-            <dt className="text-xs text-muted-foreground">{name}</dt>
-            <dd className="font-mono text-sm font-medium tabular-nums">{value.toLocaleString(undefined, { maximumFractionDigits: 3 })}</dd>
-          </div>
-        ))}
-      </dl> : null}
-    </div> : null}
-
-    <div className="space-y-3 rounded-lg border border-border bg-card p-5">
-      <h2 className="text-sm font-semibold">Interactive REPL</h2>
-      <div aria-label="LispBM REPL output" aria-live="polite" className="max-h-56 min-h-24 overflow-auto rounded-lg border border-border bg-background p-3 font-mono text-xs">
-        {replLog.length ? <div className="space-y-2">
-          {replLog.map(item => (
-            <div key={item.id} className="space-y-0.5">
-              <div className="text-foreground">lbm&gt; {item.expr}</div>
-              <pre className={"whitespace-pre-wrap wrap-anywhere " + (item.error ? "text-destructive" : "text-muted-foreground")}>{item.output}</pre>
-            </div>
-          ))}
-        </div> : <p className="text-muted-foreground">{connected ? "Evaluate expressions like (+ 20 22), (get-vin), (get-rpm), :info, or :env." : "Connect a controller with firmware 6.00+ to use the LispBM REPL."}</p>}
-      </div>
-      <form className="flex flex-wrap items-center gap-2" onSubmit={event => void runRepl(event)}>
-        <label htmlFor="lisp-repl-input" className="sr-only">LispBM REPL expression</label>
-        <Input id="lisp-repl-input" className="min-w-0 flex-1" value={replInput} disabled={!connected || !supported || busyAction}
-          autoComplete="off" spellCheck={false} placeholder="(+ 20 22) or (get-vin) or :info"
-          onChange={event => setReplInput(event.currentTarget.value)} />
-        <Button type="submit" variant="outline" size="sm" disabled={!connected || !supported || busyAction || !replInput.trim()}>
-          <Send aria-hidden="true" />Evaluate
-        </Button>
-      </form>
     </div>
   </section>;
 }

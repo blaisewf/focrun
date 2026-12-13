@@ -270,12 +270,17 @@ export function TelemetryPanel({ connected, read, source, suspended, interval, w
             <OctagonAlert aria-hidden="true" />Emergency stop
           </Button>
         </div>
-        <div className="flex items-start gap-2.5 rounded-lg border border-border bg-background p-3.5 text-sm">
-          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
-          <label className="flex items-center gap-2.5 font-medium">
-            <Checkbox checked={armed} disabled={!connected} onChange={event => setArmed(event.currentTarget.checked)} />
-            Arm live motor output (confirm wheel or propeller is free to spin safely)
-          </label>
+        <div className="studio-safety-banner text-sm">
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert className="size-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
+            <label className="flex items-center gap-2.5 font-medium">
+              <Checkbox checked={armed} disabled={!connected} onChange={event => setArmed(event.currentTarget.checked)} />
+              Arm live motor output (confirm wheel or propeller is free to spin safely)
+            </label>
+          </div>
+          <span className={armed ? "rounded-lg border border-[var(--warning)]/50 bg-[var(--warning)]/20 px-2 py-0.5 font-mono text-xs font-semibold text-[var(--warning)]" : "font-mono text-xs text-muted-foreground"}>
+            {armed ? "OUTPUT ARMED" : "SAFE / DISARMED"}
+          </span>
         </div>
         <div className="grid items-end gap-3 sm:grid-cols-3">
           <div className="space-y-1.5">

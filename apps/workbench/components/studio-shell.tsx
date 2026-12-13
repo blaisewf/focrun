@@ -116,9 +116,10 @@ function Connection({ connected, ready, open, onConnect, onDisconnect }: {
 }
 
 export function StudioShell({
-  children, view, ready, connected, connectionOpen, setupOpen, onNavigate, onConnect, onDisconnect, onSetup,
+  children, hardwareStrip, view, ready, connected, connectionOpen, setupOpen, onNavigate, onConnect, onDisconnect, onSetup,
 }: NavigationProps & {
   children: ReactNode;
+  hardwareStrip?: ReactNode;
   ready: boolean;
   connected: string;
   connectionOpen: boolean;
@@ -199,6 +200,7 @@ export function StudioShell({
       </div>
     </dialog>
     <main ref={main} id="studio-main" tabIndex={-1} aria-label={title} className="studio-main rounded-lg focus:outline-none">
+      {hardwareStrip}
       {children}
     </main>
     <nav aria-label="Quick navigation" className="studio-mobile-nav">

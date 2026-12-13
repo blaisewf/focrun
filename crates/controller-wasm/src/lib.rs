@@ -9,9 +9,9 @@ use controller_core::config::{
 use controller_core::control::{ControlCommand, ImuCalibration, GET_IMU_CALIBRATION};
 use controller_core::dbc::DbcDatabase;
 use controller_core::detection::{
-    parse_encoder, parse_flux_linkage_openloop, parse_hall_foc, parse_motor_rl, parse_nrf_pairing,
-    request_encoder, request_flux_linkage_openloop, request_hall_foc, request_motor_rl,
-    request_nrf_pairing,
+    parse_detect_apply_all_foc, parse_encoder, parse_flux_linkage_openloop, parse_hall_foc,
+    parse_motor_rl, parse_nrf_pairing, request_detect_apply_all_foc, request_encoder,
+    request_flux_linkage_openloop, request_hall_foc, request_motor_rl, request_nrf_pairing,
 };
 use controller_core::device_code::{
     encode_lisp_set_running, parse_bool_ack, parse_lisp_print, parse_lisp_stats, CodeUpload,
@@ -19,7 +19,10 @@ use controller_core::device_code::{
 };
 use controller_core::device_files::{DirectoryListing, FileDownload, FileMutation};
 use controller_core::diagnostics::DiagnosticSnapshot;
-use controller_core::firmware::{FirmwareTransfer, HexImage, StagedApplication};
+use controller_core::firmware::{
+    FirmwareTransfer, FirmwareTransferMode, HexImage, StagedApplication,
+};
+use controller_core::firmware_catalog::{check_firmware_hardware_match, reference_catalog};
 use controller_core::frame::{encode, Decoder};
 use controller_core::input_mapping::InputMapping;
 use controller_core::legacy_backups::{self, LegacyBackup};
@@ -239,6 +242,21 @@ impl Workspace {
         } else {
             self.use_wire_config(reply, false)
         }
+    }
+
+    /// Verify readback allowing firmware-clamped edits while rejecting any untouched-field mutation.
+    /// Returns a JSON array of `{ key, expected, actual }` clamped fields (empty when byte-identical).
+    pub fn verify_device_readback_report(&mut self, reply: &[u8]) -> Result<String, String> {
+        let plan = self.write_plan()?;
+        let clamped = plan
+            .verify_with_report(&self.schema, reply)
+            .map_err(message)?;
+        if let Some(index) = self.custom_index {
+            self.use_custom_config(reply, index)?;
+        } else {
+            self.use_wire_config(reply, false)?;
+        }
+        json(&clamped)
     }
 
     pub fn apply_simulated(&mut self, peer: &mut Simulator, forwarded: bool) -> Result<(), String> {
@@ -944,12 +962,10 @@ impl RawWireExchange {
     }
 
     pub fn receive_all(&mut self, chunk: &[u8]) -> Result<String, String> {
-        let Some(expected) = self.expected_reply_id else {
-            return Ok("[]".into());
-        };
         let mut replies: Vec<Vec<u8>> = Vec::new();
         self.decoder.push(chunk, |frame| {
-            if frame.first() == Some(&expected) {
+            if self.expected_reply_id.is_none() || frame.first() == self.expected_reply_id.as_ref()
+            {
                 replies.push(frame.to_vec());
             }
         });
@@ -1059,6 +1075,37 @@ pub fn encode_nrf_pairing(timeout_ms: i32, can_id: Option<u8>) -> Result<Vec<u8>
 #[wasm_bindgen]
 pub fn parse_nrf_pairing_json(reply: &[u8]) -> Result<String, String> {
     json(&parse_nrf_pairing(reply).map_err(message)?)
+}
+
+#[wasm_bindgen]
+pub fn encode_detect_apply_all_foc(
+    detect_can: bool,
+    max_power_loss_w: f64,
+    min_current_in_a: f64,
+    max_current_in_a: f64,
+    openloop_rpm: f64,
+    sl_erpm: f64,
+    can_id: Option<u8>,
+) -> Result<Vec<u8>, String> {
+    request_detect_apply_all_foc(
+        detect_can,
+        max_power_loss_w,
+        min_current_in_a,
+        max_current_in_a,
+        openloop_rpm,
+        sl_erpm,
+        can_id,
+    )
+    .map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn parse_detect_apply_all_foc_json(reply: &[u8]) -> Result<String, String> {
+    let code = parse_detect_apply_all_foc(reply).map_err(message)?;
+    json(&serde_json::json!({
+        "code": code,
+        "ok": code >= 0,
+    }))
 }
 
 #[wasm_bindgen]
@@ -1190,6 +1237,22 @@ impl FirmwareFlashSession {
         format: &str,
         can_id: Option<u8>,
     ) -> Result<FirmwareFlashSession, String> {
+        Self::new_with_mode(input, format, "single_application", can_id)
+    }
+
+    pub fn new_with_mode(
+        input: &[u8],
+        format: &str,
+        mode: &str,
+        can_id: Option<u8>,
+    ) -> Result<FirmwareFlashSession, String> {
+        let transfer_mode = match mode {
+            "single_application" => FirmwareTransferMode::SingleApplication,
+            "all_can_application" => FirmwareTransferMode::AllCanApplication,
+            "bootloader" => FirmwareTransferMode::Bootloader,
+            "all_can_bootloader" => FirmwareTransferMode::AllCanBootloader,
+            _ => return Err("unknown firmware transfer mode".into()),
+        };
         let raw_image = match format {
             "bin" => input.to_vec(),
             "hex" => {
@@ -1204,7 +1267,7 @@ impl FirmwareFlashSession {
             _ => return Err("unknown firmware image format".into()),
         };
         Ok(Self(
-            FirmwareTransfer::new(&raw_image, can_id).map_err(message)?,
+            FirmwareTransfer::new_with_mode(&raw_image, can_id, transfer_mode).map_err(message)?,
         ))
     }
 
@@ -1308,4 +1371,104 @@ pub fn encode_can_fwd_frame_payload(
             wrapped
         }
     })
+}
+
+#[wasm_bindgen]
+pub fn decode_can_fwd_frame_json(payload: &[u8]) -> Result<String, String> {
+    let Some((id, extended, data)) = controller_core::can::decode_can_fwd_frame(payload) else {
+        return Ok("null".into());
+    };
+    let status = decode_vesc_status(id, extended, &data);
+    json(&serde_json::json!({
+        "id": id,
+        "extended": extended,
+        "data": data,
+        "status": status,
+    }))
+}
+
+#[wasm_bindgen]
+pub fn decode_print_text(payload: &[u8]) -> Option<String> {
+    parse_print(payload).ok()
+}
+
+#[wasm_bindgen]
+pub fn decode_lisp_print_text(payload: &[u8]) -> Option<String> {
+    parse_lisp_print(payload).ok()
+}
+
+#[wasm_bindgen]
+pub fn match_firmware_hardware_json(
+    connected_hardware: &str,
+    filename: &str,
+) -> Result<String, String> {
+    json(&check_firmware_hardware_match(connected_hardware, filename))
+}
+
+#[wasm_bindgen]
+pub fn firmware_reference_catalog_json() -> Result<String, String> {
+    json(&reference_catalog())
+}
+
+#[wasm_bindgen]
+pub fn encode_swd_action_payload(action: &str, can_id: Option<u8>) -> Result<Vec<u8>, String> {
+    let action = match action {
+        "connect" => controller_core::swd::SwdAction::Connect,
+        "erase_flash_all" => controller_core::swd::SwdAction::EraseAll,
+        "reboot" => controller_core::swd::SwdAction::Reboot,
+        "disconnect" => controller_core::swd::SwdAction::Disconnect,
+        "map_pins_default" => controller_core::swd::SwdAction::MapPinsDefault,
+        "map_pins_nrf5x" => controller_core::swd::SwdAction::MapPinsNrf5x,
+        "halt" => controller_core::swd::SwdAction::Halt,
+        _ => return Err("unknown SWD action".into()),
+    };
+    Ok(controller_core::swd::encode_swd_action(action, can_id))
+}
+
+#[wasm_bindgen]
+pub fn encode_swd_write_flash_payload(
+    address: u32,
+    data: &[u8],
+    can_id: Option<u8>,
+) -> Result<Vec<u8>, String> {
+    controller_core::swd::encode_swd_write_flash(address, data, can_id).map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn encode_swd_mem_read_payload(
+    address: u32,
+    length: u16,
+    can_id: Option<u8>,
+) -> Result<Vec<u8>, String> {
+    controller_core::swd::encode_swd_mem_read(address, length, can_id).map_err(message)
+}
+
+#[wasm_bindgen]
+pub fn parse_swd_status_json(expected_cmd: u8, reply: &[u8]) -> Result<String, String> {
+    let code = if matches!(
+        expected_cmd,
+        controller_core::swd::BM_DISCONNECT | controller_core::swd::BM_HALT_REQ
+    ) {
+        if reply.first() == Some(&expected_cmd) {
+            1
+        } else {
+            return Err("unexpected SWD reply command".into());
+        }
+    } else {
+        controller_core::swd::parse_swd_status(expected_cmd, reply).map_err(message)?
+    };
+    json(&serde_json::json!({
+        "command": expected_cmd,
+        "code": code,
+        "ok": code >= 0,
+    }))
+}
+
+#[wasm_bindgen]
+pub fn parse_swd_mem_read_json(reply: &[u8]) -> Result<String, String> {
+    let data = controller_core::swd::parse_swd_mem_read(reply).map_err(message)?;
+    json(&serde_json::json!({
+        "ok": true,
+        "data": data,
+    }))
 }

@@ -3,11 +3,12 @@
 //! Native read-only transport entry points used by the GUI and CLI.
 
 use std::io::{self, Read, Write};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
 
 use controller_core::frame::{self, Decoder};
 use controller_core::read_command::{ReadCommand, ReadExchange};
+use controller_core::version::{FirmwareVersion, FIRMWARE_VERSION_COMMAND};
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod serial;
@@ -16,6 +17,153 @@ pub mod serial;
 pub mod can;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Discovered VESC controller on the local network.
+#[derive(Debug, Clone)]
+pub struct DiscoveredController {
+    pub address: String,
+    pub hardware_name: String,
+    pub firmware: String,
+}
+
+fn connect_tcp_hub(server: &str, vesc_id: &str, password: &str) -> io::Result<TcpStream> {
+    let vesc_id = vesc_id.trim();
+    if vesc_id.is_empty() || vesc_id.contains(['\n', '\r', '\0']) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Enter a valid VESC Hub device ID",
+        ));
+    }
+    if password.contains(['\n', '\r', '\0']) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Hub password contains invalid control characters",
+        ));
+    }
+    let addr = server
+        .to_socket_addrs()?
+        .next()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "could not resolve VESC TCP Hub"))?;
+    let mut stream = TcpStream::connect_timeout(&addr, REQUEST_TIMEOUT)?;
+    stream.set_write_timeout(Some(REQUEST_TIMEOUT))?;
+    // Official VESC Tool TCP Hub login handshake (vescinterface.cpp:3254).
+    let login = format!("VESCTOOL:{vesc_id}:{password}\n\0");
+    stream.write_all(login.as_bytes())?;
+    stream.flush()?;
+    Ok(stream)
+}
+
+/// Send a read command through a VESC TCP Hub relay (`VESCTOOL:<id>:<pass>\n\0`).
+pub fn query_tcp_hub(
+    server: &str,
+    vesc_id: &str,
+    password: &str,
+    command: ReadCommand,
+    can_id: Option<u8>,
+) -> io::Result<Vec<u8>> {
+    validate_node(can_id)?;
+    let mut stream = connect_tcp_hub(server, vesc_id, password)?;
+    exchange(&mut stream, command, can_id, |stream, remaining| {
+        stream.set_read_timeout(Some(remaining))
+    })
+}
+
+/// Send a raw framed payload through a VESC TCP Hub relay.
+pub fn exchange_tcp_hub(
+    server: &str,
+    vesc_id: &str,
+    password: &str,
+    payload: &[u8],
+    expected_reply_id: Option<u8>,
+    timeout_ms: u32,
+) -> io::Result<Option<Vec<u8>>> {
+    let mut stream = connect_tcp_hub(server, vesc_id, password)?;
+    exchange_raw_stream(
+        &mut stream,
+        payload,
+        expected_reply_id,
+        timeout_ms,
+        |stream, remaining| stream.set_read_timeout(Some(remaining)),
+    )
+}
+
+/// Collect multiple framed replies through a VESC TCP Hub relay.
+pub fn collect_tcp_hub(
+    server: &str,
+    vesc_id: &str,
+    password: &str,
+    payload: &[u8],
+    reply_id: u8,
+    max_frames: usize,
+    timeout_ms: u32,
+) -> io::Result<Vec<Vec<u8>>> {
+    let mut stream = connect_tcp_hub(server, vesc_id, password)?;
+    collect_raw_stream(
+        &mut stream,
+        payload,
+        reply_id,
+        max_frames,
+        timeout_ms,
+        |stream, remaining| stream.set_read_timeout(Some(remaining)),
+    )
+}
+
+/// Broadcast a `COMM_FW_VERSION` probe over UDP to discover VESC Express / Wi-Fi bridges on LAN.
+pub fn discover_lan_controllers(
+    port: u16,
+    timeout_ms: u32,
+) -> io::Result<Vec<DiscoveredController>> {
+    let probe = frame::encode(&[FIRMWARE_VERSION_COMMAND])
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+    let socket = UdpSocket::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0))?;
+    let _ = socket.set_broadcast(true);
+    let _ = socket.send_to(
+        &probe,
+        SocketAddr::new(IpAddr::V4(Ipv4Addr::BROADCAST), port),
+    );
+    let _ = socket.send_to(
+        &probe,
+        SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port),
+    );
+    let deadline = Instant::now() + Duration::from_millis(u64::from(timeout_ms.clamp(250, 5_000)));
+    let mut found = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut buffer = [0u8; 4096];
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        let _ = socket.set_read_timeout(Some(remaining));
+        let (count, peer) = match socket.recv_from(&mut buffer) {
+            Ok(pair) => pair,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                ) =>
+            {
+                break;
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(_) => break,
+        };
+        let mut decoder = Decoder::default();
+        decoder.push(&buffer[..count], |frame| {
+            if let Ok(version) = FirmwareVersion::parse(frame) {
+                let addr = peer.to_string();
+                if seen.insert(addr.clone()) {
+                    found.push(DiscoveredController {
+                        address: addr,
+                        hardware_name: version.hardware_name.to_owned(),
+                        firmware: format!("{}.{:02}", version.major, version.minor),
+                    });
+                }
+            }
+        });
+    }
+    Ok(found)
+}
 
 /// Send a framed raw payload over TCP and optionally wait for one matching reply frame.
 pub fn exchange_tcp(

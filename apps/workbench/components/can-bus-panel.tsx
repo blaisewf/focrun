@@ -1,6 +1,6 @@
 "use client";
 
-import { FileUp, Network, Send } from "lucide-react";
+import { ArrowDownToLine, FileUp, Network, Send, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { ControlHelp, DescribedButton } from "@/components/control-help";
@@ -21,9 +21,18 @@ function summarizeVescStatus(status: VescCanStatus | null) {
   }
 }
 
-type CanTab = "nodes" | "analyzer";
+type CanTab = "nodes" | "analyzer" | "monitor";
 
-export function CanBusPanel({ worker, connected, source, activeNode, busy, onScan, onSelect, onForwardFrame }: {
+export type LiveCanEntry = {
+  seq: number;
+  time: string;
+  id: number;
+  extended: boolean;
+  data: number[];
+  status: VescCanStatus | null;
+};
+
+export function CanBusPanel({ worker, connected, source, activeNode, busy, onScan, onSelect, onForwardFrame, liveFrames = [], onClearLiveFrames }: {
   worker: WorkspaceWorker | null;
   connected: boolean;
   source: string;
@@ -32,6 +41,8 @@ export function CanBusPanel({ worker, connected, source, activeNode, busy, onSca
   onScan: () => Promise<number[]>;
   onSelect: (node: number | null) => Promise<void>;
   onForwardFrame?: (id: number, extended: boolean, data: number[]) => Promise<void>;
+  liveFrames?: LiveCanEntry[];
+  onClearLiveFrames?: () => void;
 }) {
   const dbcPicker = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<CanTab>("nodes");
@@ -140,6 +151,9 @@ export function CanBusPanel({ worker, connected, source, activeNode, busy, onSca
       <button type="button" role="tab" aria-selected={tab === "analyzer"} className="studio-tab" data-active={tab === "analyzer"} onClick={() => setTab("analyzer")}>
         CAN analyzer &amp; DBC
       </button>
+      <button type="button" role="tab" aria-selected={tab === "monitor"} className="studio-tab" data-active={tab === "monitor"} onClick={() => setTab("monitor")}>
+        Live monitor ({liveFrames.length})
+      </button>
     </div>
 
     {scanning ? <p role="status" className="text-sm text-muted-foreground">Scanning CAN bus…</p> : null}
@@ -167,7 +181,7 @@ export function CanBusPanel({ worker, connected, source, activeNode, busy, onSca
         {activeNode !== null ? <DescribedButton variant="outline" description="Return to the directly connected controller on the same link."
           disabled={!connected || busy || scanning} onClick={() => void onSelect(null)}>Return to direct controller</DescribedButton> : null}
       </div>
-    ) : (
+    ) : tab === "analyzer" ? (
       <div className="space-y-4 rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -226,6 +240,71 @@ export function CanBusPanel({ worker, connected, source, activeNode, busy, onSca
             </dl>
           </div> : null}
         </div> : null}
+      </div>
+    ) : (
+      <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold">Live CAN Bus Monitor</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">Captures incoming <code className="text-foreground">COMM_CAN_FWD_FRAME</code> packets on streaming links (Web Serial, BLE, WebSocket) and exports CSV traces.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <DescribedButton variant="outline" size="sm" disabled={!liveFrames.length}
+              description="Export captured CAN frames as CSV."
+              onClick={() => {
+                const header = "time,id_hex,extended,dlc,data_hex,summary\n";
+                const rows = liveFrames.map(f => {
+                  const hexId = "0x" + f.id.toString(16).toUpperCase();
+                  const hexData = f.data.map(b => b.toString(16).toUpperCase().padStart(2, "0")).join(" ");
+                  const sum = summarizeVescStatus(f.status).replaceAll('"', '""');
+                  return `${f.time},${hexId},${f.extended},${f.data.length},"${hexData}","${sum}"`;
+                }).join("\n");
+                const url = URL.createObjectURL(new Blob([header + rows + "\n"], { type: "text/csv;charset=utf-8" }));
+                const anchor = document.createElement("a");
+                anchor.href = url;
+                anchor.download = "can-bus-trace.csv";
+                anchor.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}>
+              <ArrowDownToLine aria-hidden="true" />Export CSV
+            </DescribedButton>
+            {onClearLiveFrames ? (
+              <DescribedButton variant="outline" size="sm" disabled={!liveFrames.length}
+                description="Clear captured CAN frames."
+                onClick={onClearLiveFrames}>
+                <Trash2 aria-hidden="true" />Clear
+              </DescribedButton>
+            ) : null}
+          </div>
+        </div>
+        {liveFrames.length ? (
+          <div className="max-h-72 overflow-auto rounded-lg border border-border bg-background">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="border-b border-border text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2">Time</th>
+                  <th className="px-3 py-2">ID</th>
+                  <th className="px-3 py-2">Data</th>
+                  <th className="px-3 py-2">Decoded</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {liveFrames.map(frame => (
+                  <tr key={frame.seq}>
+                    <td className="px-3 py-1.5 text-muted-foreground">{frame.time}</td>
+                    <td className="px-3 py-1.5 text-foreground">0x{frame.id.toString(16).toUpperCase()}{frame.extended ? " (29b)" : ""}</td>
+                    <td className="px-3 py-1.5 text-foreground">{frame.data.map(b => b.toString(16).toUpperCase().padStart(2, "0")).join(" ")}</td>
+                    <td className="px-3 py-1.5 font-sans text-muted-foreground">{summarizeVescStatus(frame.status)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="rounded-lg border border-border bg-background p-4 text-sm text-muted-foreground">
+            No forwarded CAN frames captured yet. Enable CAN forwarding on your controller or transmit a frame in the Analyzer tab.
+          </p>
+        )}
       </div>
     )}
   </section>;

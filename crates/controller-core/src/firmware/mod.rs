@@ -12,8 +12,9 @@ pub use packed::{
 };
 use thiserror::Error;
 pub use transfer::{
-    FirmwareTransfer, TransferError, TransferState, ERASE_APPLICATION, REBOOT_TO_BOOTLOADER,
-    WRITE_APPLICATION,
+    FirmwareTransfer, FirmwareTransferMode, TransferError, TransferState, BOOTLOADER_FLASH_OFFSET,
+    ERASE_APPLICATION, ERASE_APPLICATION_ALL_CAN, ERASE_BOOTLOADER, ERASE_BOOTLOADER_ALL_CAN,
+    REBOOT_ALL_CAN, REBOOT_TO_BOOTLOADER, WRITE_APPLICATION, WRITE_APPLICATION_ALL_CAN,
 };
 
 pub const MAX_IMAGE_BYTES: usize = 8_000_000;

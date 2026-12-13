@@ -154,6 +154,59 @@ impl ConfigWritePlan {
             Err(WritePlanError::ReadbackMismatch)
         }
     }
+
+    /// Compare readback against the candidate, identifying fields the controller
+    /// clamped (e.g. hardware-enforced current/voltage limits on real STM32 boards).
+    /// Returns `Ok(clamped)` if only edited fields differed or bytes matched exactly,
+    /// or `Err(ReadbackMismatch)` if an untouched field changed or decoding failed.
+    pub fn verify_with_report(
+        &self,
+        schema: &Schema,
+        reply: &[u8],
+    ) -> Result<Vec<ClampedField>, WritePlanError> {
+        let actual = self
+            .read
+            .reply_body(reply)
+            .ok_or(WritePlanError::ReadbackMismatch)?;
+        if actual == self.candidate.as_slice() {
+            return Ok(Vec::new());
+        }
+        let baseline = schema
+            .decode_config(&self.original)
+            .map_err(|_| WritePlanError::ReadbackMismatch)?;
+        let expected = schema
+            .decode_config(&self.candidate)
+            .map_err(|_| WritePlanError::ReadbackMismatch)?;
+        let readback = schema
+            .decode_config(actual)
+            .map_err(|_| WritePlanError::ReadbackMismatch)?;
+
+        let edited_keys: std::collections::BTreeSet<&str> = baseline
+            .diff(&expected, schema)
+            .into_iter()
+            .map(|c| c.key)
+            .collect();
+
+        let mut clamped = Vec::new();
+        for diff in expected.diff(&readback, schema) {
+            if !edited_keys.contains(diff.key) {
+                return Err(WritePlanError::ReadbackMismatch);
+            }
+            clamped.push(ClampedField {
+                key: diff.key.to_owned(),
+                expected: diff.before.map(|v| format!("{v:?}")).unwrap_or_default(),
+                actual: diff.after.map(|v| format!("{v:?}")).unwrap_or_default(),
+            });
+        }
+        Ok(clamped)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ClampedField {
+    pub key: String,
+    pub expected: String,
+    pub actual: String,
 }
 
 fn validate_changes(
