@@ -1,0 +1,81 @@
+import { createDocsConfig } from "@blaisewf/astro-docs";
+
+const STUDIO_URL =
+  import.meta.env.PUBLIC_STUDIO_URL || "https://focrun.app.pascalaznar.tech";
+const SITE_URL =
+  import.meta.env.PUBLIC_SITE_URL || "https://focrun.pascalaznar.tech";
+const REPO_URL = "https://github.com/blaisewf/focrun";
+
+export const docsConfig = createDocsConfig({
+  siteName: "Focrun",
+  badge: "Docs",
+  basePath: "/docs",
+  homeHref: "/",
+  siteUrl: SITE_URL,
+  logo: {
+    src: "/app-icon.svg",
+    alt: "Focrun",
+    width: 24,
+    height: 24,
+  },
+  favicon: "/app-icon.svg",
+  headerLinks: [
+    { label: "Home", href: "/", desktopOnly: true },
+    {
+      label: "GitHub",
+      href: REPO_URL,
+      external: true,
+      icon: "github",
+      desktopOnly: true,
+    },
+    { label: "Launch App", href: STUDIO_URL, primary: true },
+  ],
+  navigation: [
+    {
+      title: "Getting Started",
+      items: [
+        { label: "Introduction", href: "/docs/" },
+        { label: "Installation & Platforms", href: "/docs/installation/" },
+        { label: "Connecting Hardware", href: "/docs/connections/" },
+      ],
+    },
+    {
+      title: "Focrun Workbench App",
+      items: [
+        { label: "Configuration & Safe Writes", href: "/docs/app/configuration/" },
+        { label: "Motor Setup, FOC & Inputs", href: "/docs/app/foc-and-setup/" },
+        { label: "Firmware, Bootloaders & SWD", href: "/docs/app/firmware-and-swd/" },
+        { label: "Telemetry, Waveforms & SD", href: "/docs/app/telemetry-and-logs/" },
+        { label: "LispBM, Packages & QML", href: "/docs/app/lisp-and-qml/" },
+      ],
+    },
+    {
+      title: "Command Line (focrun)",
+      items: [
+        { label: "CLI Quick Start", href: "/docs/cli/overview/" },
+        { label: "Command Reference", href: "/docs/cli/commands/" },
+        { label: "Scripting & Fleet Automation", href: "/docs/cli/automation/" },
+      ],
+    },
+  ],
+  search: {
+    provider: "json",
+    endpoint: "/docs/search.json",
+    placeholder: "Search: focrun config, All-CAN FOC, SWD, USB serial…",
+    emptyStatus: "Type to search guides, VESC protocols, and focrun CLI commands.",
+  },
+  editUrlBase: `${REPO_URL}/edit/main/apps/landing/src/content/docs`,
+  footerNote: "Focrun · GPL-3.0-or-later",
+  tocCallout: {
+    title: "Try without hardware",
+    body: "Run focrun sim locally to launch a virtual dual-ESC VESC controller.",
+    href: "/docs/cli/overview/",
+    linkLabel: "CLI quick start →",
+  },
+  theme: {
+    bg: "#08080a",
+    surface: "#0e0e12",
+    surfaceElevated: "#141419",
+    radius: "8px",
+  },
+});
