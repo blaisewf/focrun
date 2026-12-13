@@ -3,6 +3,7 @@ const chapters = [
   {
     id: "foc",
     num: "01",
+    shortLabel: "01 · All-CAN FOC",
     title: "Guided All-CAN FOC & Spin Direction Check",
     body: "Configure single motors or dual/4WD CAN setups in one guided workflow. Measure phase R/L, open-loop flux linkage, Hall tables, and encoders behind explicit spin-safety gates—then verify rotation with a 5% duty pulse and invert m_invert_direction in one click.",
     meta: "COMM_DETECT_APPLY_ALL_FOC · COMM_DETECT_HALL_FOC · COMM_DETECT_ENCODER",
@@ -10,6 +11,7 @@ const chapters = [
   {
     id: "firmware",
     num: "02",
+    shortLabel: "02 · Firmware & SWD",
     title: "Hardware-Matched Firmware, Bootloaders & SWD",
     body: "Never accidentally flash the wrong binary. Studio checks image filenames against the connected controller's hardware name, supports single & All-CAN application/bootloader updates, and turns any working VESC into a Black Magic SWD probe to unbrick dead boards.",
     meta: "Hardware match guard · All-CAN broadcast · COMM_BM_* SWD recovery",
@@ -17,6 +19,7 @@ const chapters = [
   {
     id: "gnss",
     num: "03",
+    shortLabel: "03 · GNSS & FFT",
     title: "Offline GNSS Route Maps, FFT & Phase Waveforms",
     body: "Inspect high-rate motor phase currents via COMM_SAMPLE_PRINT with Hann-windowed FFT and 15-tap Hamming FIR filtering. Scrub CSV ride logs, browse and upload to controller SD cards, and plot color-coded Web-Mercator GPS routes completely offline.",
     meta: "Web-Mercator SVG map · Hann FFT · Hamming FIR · SD readback",
@@ -24,6 +27,7 @@ const chapters = [
   {
     id: "qml",
     num: "04",
+    shortLabel: "04 · LispBM & QML",
     title: "LispBM IDE, .vescpkg Builder & Live QML Runner",
     body: "Write, deploy, start/stop, and evaluate interactive LispBM REPL expressions alongside live VM CPU and heap metrics. Package .vescpkg bundles locally and preview QML user interfaces inside a static-safe sandboxed runner with live controller bindings.",
     meta: "COMM_LISP_REPL_CMD · .vescpkg heatshrink · Sandboxed QML runtime",
@@ -32,7 +36,7 @@ const chapters = [
 ---
 
 <section id="capabilities" class="border-t border-[#1b1b21]">
-  <div class="cs-rail-container px-5 py-16 sm:px-10 sm:py-24">
+  <div class="cs-rail-container px-4 py-12 sm:px-10 sm:py-24">
     <div class="max-w-2xl">
       <div class="font-mono text-xs text-[#71717a]">01 / CAPABILITIES</div>
       <h2 class="mt-2 text-balance text-2xl font-semibold tracking-[-0.035em] text-[#fafafa] sm:text-4xl">
@@ -40,9 +44,28 @@ const chapters = [
       </h2>
     </div>
 
-    <div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
-      <!-- Left: Scroll/click chapters -->
-      <div class="space-y-2">
+    <!-- Mobile chapter selector pills (prevents 1800px of stacked text above the visual panel) -->
+    <div class="mt-6 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:hidden" role="tablist" aria-label="Capability chapters">
+      {chapters.map((c, idx) => (
+        <button
+          type="button"
+          role="tab"
+          data-mobile-chapter={c.id}
+          aria-selected={idx === 0 ? "true" : "false"}
+          class={`mobile-chapter-btn cs-btn-tactile h-9 rounded-lg border px-2.5 text-left font-mono text-[11px] font-medium ${
+            idx === 0
+              ? "border-[#31313a] bg-[#222229] text-[#fafafa]"
+              : "border-[#202026] bg-[#0c0c0f] text-[#9b9ba6]"
+          }`}
+        >
+          {c.shortLabel}
+        </button>
+      ))}
+    </div>
+
+    <div class="mt-4 grid gap-6 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-10">
+      <!-- Left: Desktop scroll/click chapters -->
+      <div class="hidden space-y-2 lg:block">
         {chapters.map((c, idx) => (
           <button
             type="button"
@@ -58,8 +81,18 @@ const chapters = [
         ))}
       </div>
 
-      <!-- Right: Sticky live instrumentation viewport -->
-      <div class="lg:sticky lg:top-20">
+      <!-- Right: Sticky live instrumentation viewport (+ mobile active description) -->
+      <div class="space-y-4 lg:sticky lg:top-20">
+        <!-- Mobile active chapter summary -->
+        <div class="lg:hidden">
+          {chapters.map((c, idx) => (
+            <div data-mobile-copy={c.id} class={idx === 0 ? "space-y-2" : "hidden space-y-2"}>
+              <h3 class="text-base font-semibold tracking-tight text-[#fafafa]">{c.title}</h3>
+              <p class="text-sm leading-relaxed text-[#9b9ba6]">{c.body}</p>
+              <p class="font-mono text-[10px] leading-relaxed text-[#71717a]">{c.meta}</p>
+            </div>
+          ))}
+        </div>
         <div class="overflow-hidden rounded-lg border border-[#24242d] bg-[#0c0c0f] shadow-[0_24px_70px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.06)]">
           <!-- Panel 01: FOC -->
           <div data-chapter-view="foc" class="cs-scroll-panel p-5 sm:p-6">
@@ -176,6 +209,8 @@ const chapters = [
 
 <script>
   const triggers = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-chapter-trigger]"));
+  const mobileTriggers = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-mobile-chapter]"));
+  const mobileCopies = Array.from(document.querySelectorAll<HTMLElement>("[data-mobile-copy]"));
   const views = Array.from(document.querySelectorAll<HTMLElement>("[data-chapter-view]"));
 
   function activateChapter(id: string) {
@@ -183,6 +218,19 @@ const chapters = [
       const active = btn.dataset.chapterTrigger === id;
       btn.setAttribute("data-active", String(active));
       btn.style.opacity = active ? "1" : "0.62";
+    });
+    mobileTriggers.forEach((btn) => {
+      const active = btn.dataset.mobileChapter === id;
+      btn.setAttribute("aria-selected", String(active));
+      btn.classList.toggle("border-[#31313a]", active);
+      btn.classList.toggle("bg-[#222229]", active);
+      btn.classList.toggle("text-[#fafafa]", active);
+      btn.classList.toggle("border-[#202026]", !active);
+      btn.classList.toggle("bg-[#0c0c0f]", !active);
+      btn.classList.toggle("text-[#9b9ba6]", !active);
+    });
+    mobileCopies.forEach((copy) => {
+      copy.classList.toggle("hidden", copy.dataset.mobileCopy !== id);
     });
     views.forEach((view) => {
       view.classList.toggle("hidden", view.dataset.chapterView !== id);
@@ -192,6 +240,11 @@ const chapters = [
   triggers.forEach((btn) => {
     btn.addEventListener("click", () => {
       if (btn.dataset.chapterTrigger) activateChapter(btn.dataset.chapterTrigger);
+    });
+  });
+  mobileTriggers.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.mobileChapter) activateChapter(btn.dataset.mobileChapter);
     });
   });
 

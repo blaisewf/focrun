@@ -61,11 +61,26 @@ code, kbd, pre, .font-mono {
   outline-offset: 3px;
 }
 
-/* Precision drafting frame rails */
+/* Precision drafting frame rails (framed on tablet/desktop; full-bleed on phones) */
 .cs-rail-container {
   max-width: 78rem;
   margin-inline: auto;
-  border-inline: 1px solid #1b1b21;
+}
+@media (min-width: 768px) {
+  .cs-rail-container {
+    border-inline: 1px solid #1b1b21;
+  }
+}
+
+section[id] {
+  scroll-margin-top: 4.25rem;
+}
+
+.cs-no-scrollbar {
+  scrollbar-width: none;
+}
+.cs-no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Hairline ruled architectural grid (zero nested card clutter) */

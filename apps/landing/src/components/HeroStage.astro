@@ -11,27 +11,31 @@ const dials = [
   <div class="cs-stage-beam" aria-hidden="true"></div>
 
   <!-- Persistent live hardware strip -->
-  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#222228] bg-[#141418]/95 px-3.5 py-2.5 text-xs">
-    <div class="flex items-center gap-2.5">
-      <img src="/app-icon.svg" alt="" width="20" height="20" class="h-5 w-5" />
-      <span class="inline-flex items-center gap-1.5 font-medium text-[#fafafa]">
-        <span class="relative flex size-2">
-          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34d399] opacity-60"></span>
-          <span class="relative inline-flex size-2 rounded-full bg-[#34d399]"></span>
+  <div class="flex flex-col gap-2 border-b border-[#222228] bg-[#141418]/95 px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex items-center justify-between gap-2 sm:justify-start sm:gap-2.5">
+      <div class="flex items-center gap-2">
+        <img src="/app-icon.svg" alt="" width="20" height="20" class="h-5 w-5" />
+        <span class="inline-flex items-center gap-1.5 font-medium text-[#fafafa]">
+          <span class="relative flex size-2">
+            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34d399] opacity-60"></span>
+            <span class="relative inline-flex size-2 rounded-full bg-[#34d399]"></span>
+          </span>
+          VESC 6 MkV
         </span>
-        VESC 6 MkV
-      </span>
-      <span class="hidden font-mono text-[11px] text-[#a1a1aa] sm:inline">USB · /dev/ttyACM0</span>
+        <span class="hidden font-mono text-[11px] text-[#a1a1aa] sm:inline">USB · /dev/ttyACM0</span>
+      </div>
       <span class="rounded-lg border border-[#222228] bg-[#08080a] px-2 py-0.5 font-mono text-[10px] text-[#a1a1aa]">
         CAN 0 + 7
       </span>
     </div>
-    <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums">
-      <span id="strip-voltage" class="text-[#fafafa]">49.4 V</span>
-      <span id="strip-fet" class="text-[#a1a1aa]">55 °C FET</span>
-      <span id="strip-curr" class="text-[#a1a1aa]">23.1 A</span>
+    <div class="flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums sm:justify-end sm:gap-3">
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <span id="strip-voltage" class="text-[#fafafa]">49.4 V</span>
+        <span id="strip-fet" class="text-[#a1a1aa]">55 °C FET</span>
+        <span id="strip-curr" class="text-[#a1a1aa]">23.1 A</span>
+      </div>
       <button id="strip-estop" type="button"
-        class="cs-btn-tactile inline-flex items-center gap-1 rounded-lg border border-[#f87171]/35 bg-[#f87171]/15 px-2 py-0.5 text-[11px] font-semibold text-[#f87171] hover:bg-[#f87171]/25">
+        class="cs-btn-tactile inline-flex items-center gap-1 rounded-lg border border-[#f87171]/35 bg-[#f87171]/15 px-2.5 py-1 text-[11px] font-semibold text-[#f87171] hover:bg-[#f87171]/25 sm:px-2 sm:py-0.5">
         <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2" />
           <line x1="12" y1="8" x2="12" y2="12" />
@@ -44,7 +48,7 @@ const dials = [
 
   <!-- Framed interactive studio preview -->
   <div class="grid lg:grid-cols-[13rem_minmax(0,1fr)]">
-    <aside class="flex gap-1 overflow-x-auto border-b border-[#222228] bg-[#0b0b0e] p-2.5 lg:flex-col lg:border-r lg:border-b-0" role="tablist" aria-label="Interactive preview tabs">
+    <aside class="grid grid-cols-2 gap-1.5 border-b border-[#222228] bg-[#0b0b0e] p-2.5 sm:flex sm:gap-1 lg:flex-col lg:border-r lg:border-b-0" role="tablist" aria-label="Interactive preview tabs">
       <span class="hidden px-2.5 pt-1 pb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717a] lg:block">
         Workspace
       </span>
@@ -81,11 +85,11 @@ const dials = [
     <div class="min-w-0 bg-[#08080a] p-4 sm:p-5">
       <!-- PANEL 1: Live Cockpit + 60fps Oscilloscope -->
       <div data-stage-panel="cockpit" class="space-y-3.5">
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
           {dials.map((d) => (
-            <div class="flex flex-col items-center justify-between rounded-lg border border-[#222228] bg-[linear-gradient(165deg,#18181f,#101014_78%)] p-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+            <div class="flex flex-col items-center justify-between rounded-lg border border-[#222228] bg-[linear-gradient(165deg,#18181f,#101014_78%)] p-2.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] sm:p-3">
               <span class="text-[11px] font-medium text-[#a1a1aa]">{d.label}</span>
-              <div class={d.large ? "relative my-1 aspect-[1.08] w-32 sm:w-40" : "relative my-1 aspect-[1.08] w-24 sm:w-28"}>
+              <div class={d.large ? "relative my-1 aspect-[1.08] w-24 sm:w-40" : "relative my-1 aspect-[1.08] w-24 sm:w-28"}>
                 <svg viewBox="0 0 100 100" class="h-full w-full" aria-hidden="true">
                   <g transform="rotate(135 50 50)">
                     <circle cx="50" cy="50" r="41" pathLength="360" fill="none" stroke="#26262f" stroke-width="2.8" stroke-dasharray="270 90" />
@@ -97,13 +101,13 @@ const dials = [
                   </g>
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center pt-2">
-                  <span id={`dial-val-${d.id}`} class={d.large ? "text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl" : "text-lg font-semibold tracking-tight tabular-nums sm:text-xl"}>
+                  <span id={`dial-val-${d.id}`} class={d.large ? "text-xl font-semibold tracking-tight tabular-nums sm:text-4xl" : "text-lg font-semibold tracking-tight tabular-nums sm:text-xl"}>
                     {d.initial}
                   </span>
                   <span class="text-[11px] text-[#a1a1aa]">{d.unit}</span>
                 </div>
               </div>
-              <div class="flex w-full justify-between px-2 font-mono text-[10px] text-[#a1a1aa]/70">
+              <div class="flex w-full justify-between px-1.5 font-mono text-[10px] text-[#a1a1aa]/70 sm:px-2">
                 <span>{d.min}</span>
                 <span>{d.max}</span>
               </div>
@@ -112,23 +116,23 @@ const dials = [
         </div>
 
         <!-- Live 60fps current trace oscilloscope (bencho / 60fps.design inspired) -->
-        <div class="rounded-lg border border-[#222228] bg-[#111115] px-3.5 py-2.5">
-          <div class="mb-1.5 flex items-center justify-between font-mono text-[10px] text-[#a1a1aa]">
-            <span>LIVE BATTERY CURRENT WAVEFORM</span>
+        <div class="rounded-lg border border-[#222228] bg-[#111115] px-3 py-2.5 sm:px-3.5">
+          <div class="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono text-[10px] text-[#a1a1aa]">
+            <span>BATTERY CURRENT WAVEFORM</span>
             <span id="hero-wave-label" class="text-[#fafafa]">+23.1 A · Discharge</span>
           </div>
-          <canvas id="hero-scope" class="h-12 w-full" aria-label="Live battery current waveform"></canvas>
+          <canvas id="hero-scope" class="h-11 w-full sm:h-12" aria-label="Live battery current waveform"></canvas>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#222228] bg-[#141418] px-4 py-3">
-          <div class="min-w-0 flex-1 space-y-1.5">
-            <div class="flex items-center justify-between text-xs">
-              <label for="hero-throttle" class="font-medium text-[#fafafa]">Interactive throttle &amp; regen simulator</label>
-              <span id="hero-power-readout" class="font-mono text-[#a1a1aa] tabular-nums">Duty 39% · 1,141 W</span>
+        <div class="flex flex-col gap-3 rounded-lg border border-[#222228] bg-[#141418] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+          <div class="min-w-0 flex-1 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
+              <label for="hero-throttle" class="font-medium text-[#fafafa]">Throttle &amp; regen simulator</label>
+              <span id="hero-power-readout" class="font-mono text-[11px] text-[#a1a1aa] tabular-nums">Duty 39% · 1,141 W</span>
             </div>
             <input id="hero-throttle" type="range" min="-100" max="100" value="42" class="h-2 w-full cursor-pointer accent-white" />
           </div>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="grid grid-cols-4 gap-1.5 sm:flex sm:shrink-0">
             {[
               ["Regen", -72],
               ["Coast", 0],
@@ -138,7 +142,7 @@ const dials = [
               <button
                 type="button"
                 data-throttle-preset={val}
-                class={`preset-btn cs-btn-tactile h-8 rounded-lg border px-2.5 text-xs font-medium ${
+                class={`preset-btn cs-btn-tactile h-9 rounded-lg border px-2 text-xs font-medium sm:h-8 sm:px-2.5 ${
                   val === 42
                     ? "border-[#32323b] bg-[#232329] text-[#fafafa]"
                     : "border-[#222228] bg-[#0e0e11] text-[#a1a1aa] hover:text-[#fafafa]"

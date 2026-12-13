@@ -9,9 +9,9 @@ const releasesUrl = `${repoUrl}/releases`;
 ---
 
 <footer class="border-t border-[#1b1b21] bg-[#09090c]">
-  <div class="cs-rail-container px-5 pt-14 pb-8 sm:px-10">
+  <div class="cs-rail-container px-4 pt-12 pb-8 sm:px-10 sm:pt-14">
     <!-- Pre-footer direct CTA -->
-    <div class="cs-card mb-14 flex flex-wrap items-center justify-between gap-6 p-6 sm:p-8">
+    <div class="cs-card mb-10 flex flex-col gap-5 p-5 sm:mb-14 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-6 sm:p-8">
       <div class="max-w-xl">
         <div class="mb-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-[#34d399]">
           <span class="size-1.5 rounded-full bg-[#34d399]" aria-hidden="true"></span>
@@ -22,10 +22,10 @@ const releasesUrl = `${repoUrl}/releases`;
           Launch the full WebAssembly studio in seconds or download the native desktop &amp; mobile packages.
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
         <a
           href={studioUrl}
-          class="cs-btn-primary inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-[#09090b]"
+          class="cs-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-[#09090b] sm:h-10"
         >
           Launch Web Studio
           <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -34,7 +34,7 @@ const releasesUrl = `${repoUrl}/releases`;
           href={repoUrl}
           target="_blank"
           rel="noreferrer"
-          class="cs-btn-tactile inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#31313a] bg-[#0c0c0f] px-4 text-sm font-medium text-[#fafafa] hover:bg-[#18181d]"
+          class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#31313a] bg-[#0c0c0f] px-4 text-sm font-medium text-[#fafafa] hover:bg-[#18181d] sm:h-10"
         >
           View on GitHub
           <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
@@ -42,9 +42,9 @@ const releasesUrl = `${repoUrl}/releases`;
       </div>
     </div>
 
-    <!-- 5-column link matrix -->
-    <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
-      <div class="space-y-3 lg:col-span-2">
+    <!-- Responsive link matrix (2-col on mobile, 5-col on desktop) -->
+    <div class="grid grid-cols-2 gap-7 sm:grid-cols-3 lg:grid-cols-5 lg:gap-8">
+      <div class="col-span-2 space-y-3 sm:col-span-3 lg:col-span-2">
         <div class="flex items-center gap-2.5">
           <img src="/app-icon.svg" alt="Controller Studio" width="28" height="28" class="h-7 w-7" />
           <span class="text-sm font-semibold">Controller Studio</span>
