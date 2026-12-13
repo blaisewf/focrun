@@ -55,8 +55,14 @@ type NavigationProps = {
   onNavigate: (view: StudioView) => void;
 };
 
-function Brand() {
-  return <img src={publicUrl("/app-icon.svg")} alt="Focrun" width={52} height={52} className="studio-brand" />;
+function Brand({ compact = false }: { compact?: boolean }) {
+  return <div className="flex min-w-0 items-center gap-2.5">
+    <img src={publicUrl("/app-icon.svg")} alt="Focrun" width={34} height={34} className="studio-brand" />
+    <div className="min-w-0 leading-tight">
+      <span className="block truncate text-[15px] font-semibold tracking-[-0.025em] text-foreground">Focrun</span>
+      {!compact ? <span className="block truncate font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Workbench</span> : null}
+    </div>
+  </div>;
 }
 
 function StudioNavigation({ view, draftChangeCount = 0, onNavigate }: NavigationProps & { draftChangeCount?: number }) {
@@ -87,39 +93,56 @@ function StudioNavigation({ view, draftChangeCount = 0, onNavigate }: Navigation
 
 function SetupButton({ ready, open, onClick, onQuickSearch }: { ready: boolean; open: boolean; onClick: () => void; onQuickSearch?: () => void }) {
   const { views } = useStudioMessages();
-  return <div className="studio-sidebar-setup space-y-1.5">
-    <Button type="button" variant="outline" className="h-9 w-full justify-start" disabled={!ready}
-      title={views["device-setup"].description}
-      aria-haspopup="dialog" aria-expanded={open} onClick={onClick}>
-      <ClipboardPlus aria-hidden="true" />{views["device-setup"].title}
-    </Button>
+  return <div className="studio-sidebar-setup space-y-2">
     {onQuickSearch ? (
       <button type="button" className="studio-quick-search" disabled={!ready} onClick={onQuickSearch}>
         <span className="inline-flex min-w-0 items-center gap-2">
           <Search className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">Find parameter</span>
+          <span className="truncate">Find parameter…</span>
         </span>
-        <kbd aria-hidden="true" className="rounded-lg border border-border px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
+        <kbd aria-hidden="true" className="rounded-lg border border-border bg-background/70 px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
       </button>
     ) : null}
+    <Button type="button" variant="outline" className="h-9 w-full justify-start bg-transparent hover:bg-muted" disabled={!ready}
+      title={views["device-setup"].description}
+      aria-haspopup="dialog" aria-expanded={open} onClick={onClick}>
+      <ClipboardPlus aria-hidden="true" />{views["device-setup"].title}
+    </Button>
   </div>;
 }
 
-function Connection({ connected, ready, open, onConnect, onDisconnect }: {
-  connected: string; ready: boolean; open: boolean; onConnect: () => void; onDisconnect: () => void;
+function Connection({ connected, ready, open, onConnect, onDisconnect, variant = "sidebar" }: {
+  connected: string; ready: boolean; open: boolean; onConnect: () => void; onDisconnect: () => void; variant?: "sidebar" | "mobile";
 }) {
   const { connection: copy } = useStudioMessages();
   const current = connected || copy.disconnected;
-  return <div className="studio-connection">
+  if (variant === "mobile") {
+    return <div className="studio-connection">
+      <span className="studio-connection-status" data-connected={Boolean(connected)}>
+        <span className="min-w-0 truncate">{current}</span>
+      </span>
+      <div className="flex items-center gap-1.5">
+        <Button type="button" size="sm" variant={connected ? "outline" : "default"} className="h-8.5 rounded-lg" disabled={!ready}
+          aria-expanded={open} aria-haspopup="dialog" onClick={onConnect}>
+          <Cable aria-hidden="true" />{copy.connect}
+        </Button>
+        {connected ? <Button type="button" size="icon-sm" variant="outline" disabled={!ready}
+          aria-label={copy.disconnect} title={copy.disconnect} onClick={onDisconnect}>
+          <X aria-hidden="true" />
+        </Button> : null}
+      </div>
+    </div>;
+  }
+  return <div className="studio-connection studio-connection-card">
     <span className="studio-connection-status" data-connected={Boolean(connected)}>
-      <span className="min-w-0 truncate">{current}</span>
+      <span className="min-w-0 truncate font-medium text-foreground/90">{current}</span>
     </span>
     <div className="flex items-center gap-1.5">
-      <Button type="button" size="sm" className="h-9 flex-1 rounded-lg" disabled={!ready}
+      <Button type="button" size="sm" variant={connected ? "outline" : "secondary"} className="h-8 flex-1 rounded-lg border border-input/70" disabled={!ready}
         aria-expanded={open} aria-haspopup="dialog" onClick={onConnect}>
         <Cable aria-hidden="true" />{copy.connect}
       </Button>
-      {connected ? <Button type="button" size="icon" variant="outline" disabled={!ready}
+      {connected ? <Button type="button" size="icon-sm" variant="outline" disabled={!ready}
         aria-label={copy.disconnect} title={copy.disconnect} onClick={onDisconnect}>
         <X aria-hidden="true" />
       </Button> : null}
@@ -180,9 +203,10 @@ export function StudioShell({
       <SetupButton ready={ready} open={setupOpen} onClick={onSetup} onQuickSearch={onQuickSearch} />
       <StudioNavigation view={view} draftChangeCount={draftChangeCount} onNavigate={navigate} />
       <footer className="studio-sidebar-footer">
-        <Connection {...connection} />
-        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-          {messages.navigation.license} · <a href={publicUrl("/LICENSE.txt")} className="underline underline-offset-2">GPL-3.0-or-later</a>
+        <Connection {...connection} variant="sidebar" />
+        <p className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground/80">
+          <span className="truncate">VESC® compatible</span>
+          <a href={publicUrl("/LICENSE.txt")} className="shrink-0 underline underline-offset-2 hover:text-foreground">GPL-3.0</a>
         </p>
       </footer>
     </aside>
@@ -193,9 +217,9 @@ export function StudioShell({
           onClick={() => { drawer.current?.showModal(); setDrawerOpen(true); }}>
           <Menu aria-hidden="true" />
         </Button>
-        <Brand />
+        <Brand compact />
       </div>
-      <Connection {...connection} />
+      <Connection {...connection} variant="mobile" />
     </div>
     <dialog ref={drawer} id={drawerId} aria-labelledby={titleId} className="studio-dialog studio-nav-drawer"
       onClose={() => setDrawerOpen(false)}

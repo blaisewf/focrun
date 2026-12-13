@@ -47,18 +47,21 @@ function InstrumentDial({ name, value, units, min = 0, max, primary, power, bipo
     : thermal && value >= 70 ? "#fbbf24"
     : bipolar && value < -0.2 ? "#34d399"
     : "#e4e4e7";
+  const arcGlow = !available ? undefined
+    : arcColor === "#e4e4e7" ? "drop-shadow(0 0 4px rgba(255,255,255,0.28))"
+    : `drop-shadow(0 0 5px ${arcColor}66)`;
   const style = { "--needle": position - 135 + "deg" } as CSSProperties;
   return <section aria-label={name} className={"studio-instrument" + (primary ? " studio-instrument-primary" : "")}>
     <h2 className="studio-instrument-label">{name}</h2>
     <div className="studio-dial" style={style}>
       <svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" className="studio-dial-face" fill="none">
         <g transform="rotate(135 50 50)">
-          <circle cx="50" cy="50" r="41" pathLength="360" stroke="#23232a" strokeWidth="2.4" strokeDasharray="270 90" />
-          {sweep > 0 ? <circle cx="50" cy="50" r="41" pathLength="360" stroke={arcColor} strokeWidth="2.6"
-            strokeDasharray={`${sweep} 360`} strokeDashoffset={-Math.min(start, position)} /> : null}
+          <circle cx="50" cy="50" r="41" pathLength="360" stroke="#222229" strokeWidth="2.4" strokeDasharray="270 90" />
+          {sweep > 0 ? <circle cx="50" cy="50" r="41" pathLength="360" stroke={arcColor} strokeWidth="2.8"
+            strokeDasharray={`${sweep} 360`} strokeDashoffset={-Math.min(start, position)} style={arcGlow ? { filter: arcGlow } : undefined} /> : null}
         </g>
         <path d="M16.06 83.94 A48 48 0 1 1 83.94 83.94" pathLength="270"
-          stroke="#3f3f46" strokeWidth="2.6" strokeDasharray="0.7 8.3" />
+          stroke="#3b3b44" strokeWidth="2.4" strokeDasharray="0.7 8.3" />
       </svg>
       {available ? <div aria-hidden="true" className="studio-dial-needle" /> : null}
       <div className="studio-dial-value">
@@ -74,18 +77,30 @@ function InstrumentDial({ name, value, units, min = 0, max, primary, power, bipo
 function CurrentHistory({ history }: { history: number[] }) {
   const { dashboard: copy } = useStudioMessages();
   const traceExtent = Math.max(currentExtent, ...history.map(Math.abs));
-  const points = history.map((sample, index) =>
-    (traceLength - history.length + index) / (traceLength - 1) * 240 + "," + (32 - sample / traceExtent * 29)
-  ).join(" ");
+  const coords = history.map((sample, index) => [
+    (traceLength - history.length + index) / (traceLength - 1) * 240,
+    32 - sample / traceExtent * 29,
+  ] as const);
+  const points = coords.map(([x, y]) => `${x},${y}`).join(" ");
+  const areaPoints = coords.length > 1
+    ? `${coords[0][0]},32 ${points} ${coords[coords.length - 1][0]},32`
+    : "";
   return <figure className="studio-trace rounded-lg border border-border bg-card p-4" aria-label={copy.currentHistory}>
     <figcaption className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
       <span className="font-medium text-foreground">{copy.currentHistory}</span>
-      <span>{history.length ? (history.length === 1 ? copy.oneSample : copy.manySamples)
+      <span className="font-mono tabular-nums">{history.length ? (history.length === 1 ? copy.oneSample : copy.manySamples)
         .replace("{count}", history.length.toLocaleString()) : copy.waitingForSamples}</span>
     </figcaption>
     <svg viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true" className="text-[#e4e4e7]">
-      <path d="M0 32H240" stroke="currentColor" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" opacity=".22" />
-      {history.length > 1 ? <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.6" vectorEffect="non-scaling-stroke" /> : null}
+      <defs>
+        <linearGradient id="studio-trace-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="currentColor" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d="M0 32H240" stroke="currentColor" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" opacity=".2" />
+      {areaPoints ? <polygon points={areaPoints} fill="url(#studio-trace-fill)" /> : null}
+      {history.length > 1 ? <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.65" vectorEffect="non-scaling-stroke" /> : null}
     </svg>
     <p className="mt-2 text-xs text-muted-foreground">{copy.currentHelp}</p>
   </figure>;
@@ -237,11 +252,7 @@ export function DashboardPanel({ connected, source, interval, read, enabled, leg
           {live ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
           {live ? copy.pause : copy.resume}
         </Button>
-      ) : (
-        <Button type="button" onClick={onConnect}>
-          <Cable aria-hidden="true" />{copy.connectController}
-        </Button>
-      )}
+      ) : null}
     </WorkspaceHeading>
 
     <div className="studio-instrument-panel">
@@ -259,35 +270,35 @@ export function DashboardPanel({ connected, source, interval, read, enabled, leg
           </div>
           {onNavigate ? (
             <div className="studio-launchpad-shortcuts" aria-label="Offline workflows">
-              <button type="button" className="studio-shortcut-card" onClick={() => onNavigate("configuration")}>
+              <button type="button" className="studio-shortcut-card group" onClick={() => onNavigate("configuration")}>
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="studio-shortcut-icon"><SlidersHorizontal className="size-3.5" aria-hidden="true" /></span>
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-semibold">Edit offline configuration</span>
                     <span className="block truncate text-[11px] text-muted-foreground">76 firmware schemas, XML &amp; backups</span>
                   </span>
                 </span>
-                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground" aria-hidden="true" />
               </button>
-              <button type="button" className="studio-shortcut-card" onClick={() => onNavigate("logs")}>
+              <button type="button" className="studio-shortcut-card group" onClick={() => onNavigate("logs")}>
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <FileChartColumn className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="studio-shortcut-icon"><FileChartColumn className="size-3.5" aria-hidden="true" /></span>
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-semibold">Analyze ride logs</span>
                     <span className="block truncate text-[11px] text-muted-foreground">CSV traces &amp; offline GNSS map</span>
                   </span>
                 </span>
-                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground" aria-hidden="true" />
               </button>
-              <button type="button" className="studio-shortcut-card" onClick={() => onNavigate("firmware")}>
+              <button type="button" className="studio-shortcut-card group" onClick={() => onNavigate("firmware")}>
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <Microchip className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="studio-shortcut-icon"><Microchip className="size-3.5" aria-hidden="true" /></span>
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-semibold">Inspect firmware &amp; backups</span>
                     <span className="block truncate text-[11px] text-muted-foreground">Verify images, SWD &amp; controller archives</span>
                   </span>
                 </span>
-                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground" aria-hidden="true" />
               </button>
             </div>
           ) : null}
