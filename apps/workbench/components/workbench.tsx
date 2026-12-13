@@ -3,11 +3,27 @@
 import { Select } from "@/components/ui/select";
 import { WorkspaceHeading } from "@/components/workspace-heading";
 import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, DatabaseBackup, FileCode2, Search, SlidersHorizontal } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { BackupsPanel } from "@/components/backups-panel";
+import { CanBusPanel } from "@/components/can-bus-panel";
 import { ConnectionPanel } from "@/components/connection-panel";
 import { DashboardPanel } from "@/components/dashboard-panel";
+import { DeviceFilesPanel } from "@/components/device-files-panel";
+import { DeviceQmlPanel } from "@/components/device-qml-panel";
+import { DeviceSetupPanel } from "@/components/device-setup-panel";
+import { DiagnosticsPanel } from "@/components/diagnostics-panel";
+import { FirmwareBackupPanel } from "@/components/firmware-backup-panel";
+import { FirmwarePanel } from "@/components/firmware-panel";
+import { LegacyBackupsPanel } from "@/components/legacy-backups-panel";
+import { LispPanel } from "@/components/lisp-panel";
+import { LogPanel } from "@/components/log-panel";
+import { PackagePanel } from "@/components/package-panel";
+import { PreferencesPanel } from "@/components/preferences-panel";
+import { ProfilesPanel } from "@/components/profiles-panel";
+import { SetupPanel } from "@/components/setup-panel";
+import { TelemetryPanel } from "@/components/telemetry-panel";
+import { TerminalPanel } from "@/components/terminal-panel";
 import { ControlHelp, DescribedButton } from "@/components/control-help";
 import { detectHostPlatform, openLink, readDevice, simulatorLink, type DeviceLink, type HostPlatform, type Route } from "@/lib/device-link";
 import {
@@ -32,28 +48,6 @@ import { defaultPreferences, readPreferences, writePreferences, type Preferences
 import { deleteProfile, savedBackups, savedDraft, savedProfiles, saveBackup, saveDraft, saveProfileConfiguration, type Backup, type ProfileKind, type VehicleProfile } from "@/lib/drafts";
 import { publicUrl } from "@/lib/public-url";
 import { formattedValue, identityVersion, schemaAsset, WorkspaceWorker, type ConfigCommand, type ConfigKind, type ControlCommand, type DiagnosticKind, type Draft, type FirmwareFormat, type Group, type GroupItem, type Identity, type InputMapping, type NewMotorSetup, type OpenWorkspace, type Parameter, type SetupInput } from "@/lib/workspace";
-
-function LoadingWorkspace() {
-  return <p role="status" className="text-sm text-muted-foreground">Loading workspace…</p>;
-}
-
-const BackupsPanel = dynamic(() => import("@/components/backups-panel").then(module => module.BackupsPanel), { loading: LoadingWorkspace });
-const LegacyBackupsPanel = dynamic(() => import("@/components/legacy-backups-panel").then(module => module.LegacyBackupsPanel), { loading: LoadingWorkspace });
-const ProfilesPanel = dynamic(() => import("@/components/profiles-panel").then(module => module.ProfilesPanel), { loading: LoadingWorkspace });
-const PreferencesPanel = dynamic(() => import("@/components/preferences-panel").then(module => module.PreferencesPanel), { loading: LoadingWorkspace });
-const DeviceSetupPanel = dynamic(() => import("@/components/device-setup-panel").then(module => module.DeviceSetupPanel), { loading: LoadingWorkspace });
-const DeviceQmlPanel = dynamic(() => import("@/components/device-qml-panel").then(module => module.DeviceQmlPanel), { loading: LoadingWorkspace });
-const CanBusPanel = dynamic(() => import("@/components/can-bus-panel").then(module => module.CanBusPanel), { loading: LoadingWorkspace });
-const FirmwareBackupPanel = dynamic(() => import("@/components/firmware-backup-panel").then(module => module.FirmwareBackupPanel), { loading: LoadingWorkspace });
-const TelemetryPanel = dynamic(() => import("@/components/telemetry-panel").then(module => module.TelemetryPanel), { loading: LoadingWorkspace });
-const DiagnosticsPanel = dynamic(() => import("@/components/diagnostics-panel").then(module => module.DiagnosticsPanel), { loading: LoadingWorkspace });
-const LogPanel = dynamic(() => import("@/components/log-panel").then(module => module.LogPanel), { loading: LoadingWorkspace });
-const DeviceFilesPanel = dynamic(() => import("@/components/device-files-panel").then(module => module.DeviceFilesPanel), { loading: LoadingWorkspace });
-const PackagePanel = dynamic(() => import("@/components/package-panel").then(module => module.PackagePanel), { loading: LoadingWorkspace });
-const LispPanel = dynamic(() => import("@/components/lisp-panel").then(module => module.LispPanel), { loading: LoadingWorkspace });
-const FirmwarePanel = dynamic(() => import("@/components/firmware-panel").then(module => module.FirmwarePanel), { loading: LoadingWorkspace });
-const SetupPanel = dynamic(() => import("@/components/setup-panel").then(module => module.SetupPanel), { loading: LoadingWorkspace });
-const TerminalPanel = dynamic(() => import("@/components/terminal-panel").then(module => module.TerminalPanel), { loading: LoadingWorkspace });
 
 const DEFAULT_VERSION = "8.00";
 const CONTROLS = [
@@ -255,8 +249,7 @@ export function Workbench() {
   }, [focusSearch, view]);
 
   const schema = workspace?.schema;
-  const editorSchema = view === "configuration" ? schema : undefined;
-  const parameters = useMemo(() => new Map(editorSchema?.parameters.map((parameter) => [parameter.key, parameter])), [editorSchema]);
+  const parameters = useMemo(() => new Map(schema?.parameters.map((parameter) => [parameter.key, parameter])), [schema]);
   const [helpCache] = useState(() => new WeakMap<Parameter, ParameterHelp>());
   const helpFor = useCallback((parameter: Parameter) => {
     let help = helpCache.get(parameter);
@@ -266,9 +259,9 @@ export function Workbench() {
     }
     return help;
   }, [helpCache]);
-  const searchIndex = useMemo(() => searching && editorSchema
-    ? editorSchema.parameters.map(parameter => searchEntry(parameter, helpFor(parameter))) : [], [editorSchema, helpFor, searching]);
-  const groups = useMemo(() => groupsFor(editorSchema?.groups ?? [], editorSchema?.parameters ?? []), [editorSchema]);
+  const searchIndex = useMemo(() => searching && schema
+    ? schema.parameters.map(parameter => searchEntry(parameter, helpFor(parameter))) : [], [schema, helpFor, searching]);
+  const groups = useMemo(() => groupsFor(schema?.groups ?? [], schema?.parameters ?? []), [schema]);
   const currentGroup = groups.find(({ name }) => name === group) ?? groups[0];
   const tokens = deferredSearch.split(/\s+/);
   const matches = ({ terms }: ReturnType<typeof searchEntry>) => tokens.every(token => terms.includes(token));
