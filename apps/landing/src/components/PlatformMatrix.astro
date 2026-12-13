@@ -85,29 +85,29 @@ const allTransports = [
 ];
 ---
 
-<section id="platforms" class="border-y border-[#222228]/80 bg-[#0c0c0f]">
-  <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+<section id="platforms" class="border-t border-[#1b1b21]">
+  <div class="cs-rail-container px-5 py-16 sm:px-10 sm:py-24">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div class="max-w-2xl">
-        <p class="font-mono text-xs uppercase tracking-[0.12em] text-[#a1a1aa]">Runs Everywhere</p>
-        <h2 class="mt-2 text-balance text-2xl font-semibold tracking-[-0.03em] sm:text-4xl">
-          One workbench across Web, Desktop, Mobile, and CLI.
+        <div class="font-mono text-xs text-[#71717a]">04 / PLATFORMS &amp; TRANSPORTS</div>
+        <h2 class="mt-2 text-balance text-2xl font-semibold tracking-[-0.035em] text-[#fafafa] sm:text-4xl">
+          Run it in your browser, on your laptop, or trackside on your phone.
         </h2>
       </div>
-      <span class="text-xs text-[#a1a1aa]">Select a target to inspect transports</span>
+      <span class="font-mono text-[11px] text-[#71717a]">Select a target</span>
     </div>
 
-    <div class="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Target platforms">
+    <div class="mt-8 flex flex-wrap gap-1.5" role="tablist" aria-label="Target platforms">
       {platforms.map((p, idx) => (
         <button
           type="button"
           role="tab"
           data-platform-tab={p.key}
           aria-selected={idx === 0 ? "true" : "false"}
-          class={`platform-tab h-9 rounded-lg border px-3.5 text-xs font-medium transition-colors ${
+          class={`platform-tab cs-btn-tactile h-9 rounded-lg border px-3.5 text-xs font-medium ${
             idx === 0
-              ? "border-[#32323b] bg-[#232329] text-[#fafafa]"
-              : "border-[#222228] bg-[#141418] text-[#a1a1aa] hover:text-[#fafafa]"
+              ? "border-[#31313a] bg-[#222229] text-[#fafafa]"
+              : "border-[#202026] bg-[#0c0c0f] text-[#9b9ba6] hover:text-[#fafafa]"
           }`}
         >
           {p.label}
@@ -118,13 +118,13 @@ const allTransports = [
     {platforms.map((p, idx) => (
       <div
         data-platform-panel={p.key}
-        class={`cs-card mt-5 grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:p-6 ${idx === 0 ? "" : "hidden"}`}
+        class={`cs-card mt-5 grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:p-6 ${idx === 0 ? "" : "hidden"}`}
       >
         <div class="flex flex-col justify-between gap-5">
           <div>
-            <h3 class="text-xl font-semibold tracking-tight">{p.label}</h3>
-            <p class="mt-2 text-sm leading-relaxed text-[#a1a1aa]">{p.subtitle}</p>
-            <p class="mt-3 rounded-lg border border-[#222228] bg-[#08080a] px-3 py-2 font-mono text-xs text-[#a1a1aa]">
+            <h3 class="text-xl font-semibold tracking-tight text-[#fafafa]">{p.label}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-[#9b9ba6]">{p.subtitle}</p>
+            <p class="mt-3 rounded-md border border-[#202026] bg-[#08080a] px-3 py-2 font-mono text-xs text-[#9b9ba6]">
               {p.installHint}
             </p>
           </div>
@@ -133,7 +133,7 @@ const allTransports = [
               href={p.ctaHref}
               target="_blank"
               rel="noreferrer"
-              class="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-[#09090b] transition-opacity hover:opacity-90"
+              class="cs-btn-primary inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-[#09090b]"
             >
               {p.ctaLabel}
               <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -146,15 +146,15 @@ const allTransports = [
             const supported = p.transports.includes(name);
             return (
               <div
-                class={`flex items-center justify-between rounded-lg border px-3.5 py-2.5 text-xs ${
+                class={`flex items-center justify-between rounded-md border px-3.5 py-2.5 text-xs ${
                   supported
                     ? "border-[#34d399]/35 bg-[#08080a] text-[#fafafa]"
-                    : "border-[#222228]/60 bg-[#0e0e11]/60 text-[#a1a1aa]/45"
+                    : "border-[#202026]/70 bg-[#0c0c0f]/70 text-[#71717a]/55"
                 }`}
               >
                 <span class="font-medium">{name}</span>
                 <span class={`font-mono text-[10px] ${supported ? "text-[#34d399]" : ""}`}>
-                  {supported ? "✓ Ready" : "Host N/A"}
+                  {supported ? "READY" : "HOST N/A"}
                 </span>
               </div>
             );
@@ -172,12 +172,12 @@ const allTransports = [
       document.querySelectorAll<HTMLButtonElement>(".platform-tab").forEach((other) => {
         const active = other === btn;
         other.setAttribute("aria-selected", String(active));
-        other.classList.toggle("bg-[#232329]", active);
-        other.classList.toggle("border-[#32323b]", active);
+        other.classList.toggle("bg-[#222229]", active);
+        other.classList.toggle("border-[#31313a]", active);
         other.classList.toggle("text-[#fafafa]", active);
-        other.classList.toggle("bg-[#141418]", !active);
-        other.classList.toggle("border-[#222228]", !active);
-        other.classList.toggle("text-[#a1a1aa]", !active);
+        other.classList.toggle("bg-[#0c0c0f]", !active);
+        other.classList.toggle("border-[#202026]", !active);
+        other.classList.toggle("text-[#9b9ba6]", !active);
       });
       document.querySelectorAll<HTMLElement>("[data-platform-panel]").forEach((panel) => {
         panel.classList.toggle("hidden", panel.dataset.platformPanel !== target);

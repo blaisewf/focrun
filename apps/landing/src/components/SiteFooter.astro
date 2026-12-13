@@ -8,18 +8,18 @@ const { studioUrl, repoUrl } = Astro.props;
 const releasesUrl = `${repoUrl}/releases`;
 ---
 
-<footer class="relative overflow-hidden border-t border-[#222228] bg-[#0b0b0e]">
-  <div class="mx-auto max-w-6xl px-4 pt-14 pb-8 sm:px-6">
-    <!-- Pre-footer architectural CTA -->
-    <div class="cs-card cs-reveal mb-14 flex flex-wrap items-center justify-between gap-6 p-6 sm:p-8">
+<footer class="border-t border-[#1b1b21] bg-[#09090c]">
+  <div class="cs-rail-container px-5 pt-14 pb-8 sm:px-10">
+    <!-- Pre-footer direct CTA -->
+    <div class="cs-card mb-14 flex flex-wrap items-center justify-between gap-6 p-6 sm:p-8">
       <div class="max-w-xl">
         <div class="mb-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-[#34d399]">
           <span class="size-1.5 rounded-full bg-[#34d399]" aria-hidden="true"></span>
-          All systems local · Zero external servers
+          Local-first · No cloud accounts · GPL-3.0-or-later
         </div>
-        <h2 class="text-xl font-semibold tracking-tight sm:text-2xl">Ready to configure your controller?</h2>
-        <p class="mt-1.5 text-sm text-[#a1a1aa]">
-          Open Controller Studio directly in your browser with zero install, or grab the native desktop &amp; mobile packages.
+        <h2 class="text-xl font-semibold tracking-tight text-[#fafafa] sm:text-2xl">Ready to plug in your controller?</h2>
+        <p class="mt-1.5 text-sm text-[#9b9ba6]">
+          Launch the full WebAssembly studio in seconds or download the native desktop &amp; mobile packages.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
@@ -34,7 +34,7 @@ const releasesUrl = `${repoUrl}/releases`;
           href={repoUrl}
           target="_blank"
           rel="noreferrer"
-          class="cs-btn-tactile inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#32323b] bg-[#0e0e11] px-4 text-sm font-medium text-[#fafafa] hover:bg-[#1b1b20]"
+          class="cs-btn-tactile inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#31313a] bg-[#0c0c0f] px-4 text-sm font-medium text-[#fafafa] hover:bg-[#18181d]"
         >
           View on GitHub
           <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
@@ -42,35 +42,31 @@ const releasesUrl = `${repoUrl}/releases`;
       </div>
     </div>
 
-    <!-- 5-column link matrix (footer.design inspired) -->
+    <!-- 5-column link matrix -->
     <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
       <div class="space-y-3 lg:col-span-2">
         <div class="flex items-center gap-2.5">
           <img src="/app-icon.svg" alt="Controller Studio" width="28" height="28" class="h-7 w-7" />
           <span class="text-sm font-semibold">Controller Studio</span>
         </div>
-        <p class="max-w-xs text-xs leading-relaxed text-[#a1a1aa]">
-          Open-source, local-first workstation for VESC®-compatible motor controllers built with Rust, WebAssembly, Next.js, Astro, and Tauri 2.
+        <p class="max-w-xs text-xs leading-relaxed text-[#9b9ba6]">
+          Open-source workstation for VESC®-compatible motor controllers built with Rust, WebAssembly, Next.js, Astro, and Tauri 2.
         </p>
-        <div class="inline-flex items-center gap-1.5 rounded-lg border border-[#222228] bg-[#141418] px-2.5 py-1 font-mono text-[11px] text-[#a1a1aa]">
-          <span class="size-1.5 rounded-full bg-[#34d399]" aria-hidden="true"></span>
-          GPL-3.0-or-later
-        </div>
       </div>
 
       <div>
-        <h3 class="font-mono text-[11px] uppercase tracking-[0.1em] text-[#a1a1aa]">Product</h3>
-        <ul class="mt-3 space-y-2 text-xs text-[#a1a1aa]">
+        <h3 class="font-mono text-[11px] uppercase tracking-[0.1em] text-[#71717a]">Product</h3>
+        <ul class="mt-3 space-y-2 text-xs text-[#9b9ba6]">
           <li><a href={studioUrl} class="transition-colors hover:text-[#fafafa]">Launch Web Studio</a></li>
-          <li><a href="#features" class="transition-colors hover:text-[#fafafa]">FOC &amp; Config Diff</a></li>
-          <li><a href="#features" class="transition-colors hover:text-[#fafafa]">Firmware &amp; SWD</a></li>
-          <li><a href="#features" class="transition-colors hover:text-[#fafafa]">GNSS &amp; Log Analysis</a></li>
+          <li><a href="#capabilities" class="transition-colors hover:text-[#fafafa]">All-CAN FOC &amp; SWD</a></li>
+          <li><a href="#architecture" class="transition-colors hover:text-[#fafafa]">Rust Core Architecture</a></li>
+          <li><a href="#features" class="transition-colors hover:text-[#fafafa]">76 Schemas &amp; CAN/DBC</a></li>
         </ul>
       </div>
 
       <div>
-        <h3 class="font-mono text-[11px] uppercase tracking-[0.1em] text-[#a1a1aa]">Platforms</h3>
-        <ul class="mt-3 space-y-2 text-xs text-[#a1a1aa]">
+        <h3 class="font-mono text-[11px] uppercase tracking-[0.1em] text-[#71717a]">Platforms</h3>
+        <ul class="mt-3 space-y-2 text-xs text-[#9b9ba6]">
           <li><a href={releasesUrl} target="_blank" rel="noreferrer" class="transition-colors hover:text-[#fafafa]">Linux / macOS / Windows</a></li>
           <li><a href={`${repoUrl}/blob/main/docs/mobile-and-web.md`} target="_blank" rel="noreferrer" class="transition-colors hover:text-[#fafafa]">Android &amp; iOS Apps</a></li>
           <li><a href={`${repoUrl}#command-line`} target="_blank" rel="noreferrer" class="transition-colors hover:text-[#fafafa]">Headless CLI</a></li>
@@ -79,8 +75,8 @@ const releasesUrl = `${repoUrl}/releases`;
       </div>
 
       <div>
-        <h3 class="font-mono text-[11px] uppercase tracking-[0.1em] text-[#a1a1aa]">Developers &amp; Legal</h3>
-        <ul class="mt-3 space-y-2 text-xs text-[#a1a1aa]">
+        <h3 class="font-mono text-[11px] uppercase tracking-[0.1em] text-[#71717a]">Developers &amp; Legal</h3>
+        <ul class="mt-3 space-y-2 text-xs text-[#9b9ba6]">
           <li><a href={`${repoUrl}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer" class="transition-colors hover:text-[#fafafa]">Contributing</a></li>
           <li><a href={`${repoUrl}/blob/main/SECURITY.md`} target="_blank" rel="noreferrer" class="transition-colors hover:text-[#fafafa]">Security &amp; Safety</a></li>
           <li><a href={`${repoUrl}/blob/main/docs/platform-status.md`} target="_blank" rel="noreferrer" class="transition-colors hover:text-[#fafafa]">Platform Status</a></li>
@@ -90,14 +86,13 @@ const releasesUrl = `${repoUrl}/releases`;
       </div>
     </div>
 
-    <!-- Monumental architectural wordmark (footer.design hallmark) -->
     <div aria-hidden="true" class="mt-12 overflow-hidden pt-2 text-center">
       <div class="cs-wordmark">CONTROLLER STUDIO</div>
     </div>
 
-    <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#222228] pt-5 text-[11px] text-[#a1a1aa]">
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#1b1b21] pt-5 text-[11px] text-[#71717a]">
       <span>Compatible with VESC® firmware &amp; schemas. VESC® is a registered trademark of Benjamin Vedder.</span>
-      <span class="font-mono text-[#71717a]">RUST · WASM · TAURI 2 · ASTRO</span>
+      <span class="font-mono">RUST · WASM · TAURI 2 · ASTRO</span>
     </div>
   </div>
 </footer>

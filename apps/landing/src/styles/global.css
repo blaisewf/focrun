@@ -7,23 +7,28 @@
   --color-background: var(--surface-canvas);
   --color-foreground: #fafafa;
   --color-card: var(--surface-card);
-  --color-muted: #17171c;
-  --color-muted-foreground: #a1a1aa;
-  --color-border: #222228;
-  --color-input: #32323b;
+  --color-muted: #16161a;
+  --color-muted-foreground: #9b9ba6;
+  --color-border: #202026;
+  --color-input: #31313a;
 }
 
 :root {
   color-scheme: dark;
-  --surface-canvas: #08080a;
-  --surface-frame: #0e0e11;
-  --surface-card: #131317;
-  --surface-control: #1b1b20;
-  --surface-selected: #232329;
+  --surface-canvas: #070709;
+  --surface-frame: #0c0c0f;
+  --surface-card: #111115;
+  --surface-control: #18181d;
+  --surface-selected: #222229;
   --signal-ok: #34d399;
   --signal-warn: #fbbf24;
   --signal-danger: #f87171;
-  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --shadow-stage:
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 16px 40px rgba(0, 0, 0, 0.55),
+    0 48px 110px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 html {
@@ -31,6 +36,8 @@ html {
   background: var(--surface-canvas);
   color: #fafafa;
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -54,103 +61,92 @@ code, kbd, pre, .font-mono {
   outline-offset: 3px;
 }
 
-/* Masked architectural grid + noir atmospheric horizon */
-.cs-hero-grid {
-  background-image:
-    radial-gradient(ellipse 70% 50% at 50% -18%, rgba(255, 255, 255, 0.13), transparent 72%),
-    radial-gradient(ellipse 40% 30% at 50% 42%, rgba(52, 211, 153, 0.055), transparent 75%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+/* Precision drafting frame rails */
+.cs-rail-container {
+  max-width: 78rem;
+  margin-inline: auto;
+  border-inline: 1px solid #1b1b21;
 }
 
-.cs-headline-gradient {
-  background: linear-gradient(180deg, #ffffff 0%, #ffffff 55%, #8e8e98 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* Cursor-reactive spotlight Bento card (horizonx / affectui inspired) */
-.cs-card {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid #222228;
+/* Hairline ruled architectural grid (zero nested card clutter) */
+.cs-ruled-grid {
+  display: grid;
+  gap: 1px;
+  background: #202026;
+  border: 1px solid #202026;
   border-radius: 0.5rem;
-  background: linear-gradient(180deg, #15151a 0%, #111115 100%);
-  box-shadow: var(--specular);
-  transition: border-color 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
 }
 
-.cs-card::before {
+.cs-ruled-cell {
+  position: relative;
+  background: #0c0c0f;
+  transition: background-color 180ms ease;
+}
+
+.cs-ruled-cell::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.065), transparent 65%);
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.045), transparent 65%);
   transition: opacity 220ms ease;
 }
 
-.cs-card:hover {
-  border-color: #343440;
-}
-
-.cs-card:hover::before {
+.cs-ruled-cell:hover::before {
   opacity: 1;
 }
 
-.cs-frame {
-  border: 1px solid #222228;
+.cs-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #202026;
   border-radius: 0.5rem;
-  background: var(--surface-frame);
+  background: #111115;
   box-shadow: var(--specular);
 }
 
-/* Sweeping top-edge specular beam on Hero Stage */
+/* Stage frame with subtle multi-layer elevation */
 .cs-stage-shell {
   position: relative;
   overflow: hidden;
-  border: 1px solid #272730;
+  border: 1px solid #26262f;
   border-radius: 0.5rem;
-  background: #0e0e11;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.03),
-    0 36px 100px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: #0c0c0f;
+  box-shadow: var(--shadow-stage);
 }
 
 .cs-stage-beam {
   position: absolute;
   top: 0;
   left: -30%;
-  width: 35%;
+  width: 32%;
   height: 1px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), rgba(52, 211, 153, 0.5), transparent);
-  animation: cs-beam-sweep 6.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), rgba(52, 211, 153, 0.45), transparent);
+  animation: cs-beam-sweep 7.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @keyframes cs-beam-sweep {
   0% { transform: translateX(0); opacity: 0; }
-  12% { opacity: 1; }
+  10% { opacity: 1; }
   85% { opacity: 1; }
   100% { transform: translateX(460%); opacity: 0; }
 }
 
 .cs-btn-primary {
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 8px 24px rgba(255, 255, 255, 0.12);
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease, box-shadow 180ms ease;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 6px 20px rgba(0, 0, 0, 0.4);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
 }
 
 .cs-btn-primary:hover {
-  opacity: 0.94;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) inset, 0 12px 32px rgba(255, 255, 255, 0.18);
+  opacity: 0.92;
 }
 
 .cs-btn-primary:active,
 .cs-btn-tactile:active {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 
 .cs-btn-tactile {
@@ -166,22 +162,16 @@ code, kbd, pre, .font-mono {
   transform-origin: 50px 50px;
 }
 
-/* 60fps progressive scroll reveal (never hides content if observer hasn't fired) */
-.cs-reveal {
-  transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+/* Animated SVG wire packet flow for Archify architecture diagram */
+@keyframes cs-flow-dash {
+  to { stroke-dashoffset: -28; }
 }
 
-.cs-reveal[data-reveal="pending"] {
-  opacity: 0;
-  transform: translateY(14px);
+.cs-flow-line {
+  stroke-dasharray: 4 10;
+  animation: cs-flow-dash 1.8s linear infinite;
 }
 
-.cs-reveal[data-reveal="visible"] {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* GNSS animated beacon pulse */
 @keyframes cs-pulse-ring {
   0% { transform: scale(1); opacity: 0.7; }
   100% { transform: scale(2.4); opacity: 0; }
@@ -193,15 +183,29 @@ code, kbd, pre, .font-mono {
   animation: cs-pulse-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-/* Architectural footer monumental single-line wordmark (footer.design hallmark) */
+/* Sticky scroll showcase transition */
+.cs-scroll-panel {
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cs-chapter {
+  border-left: 2px solid #202026;
+  transition: border-color 220ms ease, opacity 220ms ease;
+}
+
+.cs-chapter[data-active="true"] {
+  border-left-color: #fafafa;
+}
+
+/* Monumental single-line footer wordmark */
 .cs-wordmark {
-  font-size: clamp(1.75rem, 6.8vw, 5.75rem);
+  font-size: clamp(1.7rem, 6.8vw, 5.75rem);
   font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 0.95;
+  letter-spacing: -0.045em;
+  line-height: 0.94;
   white-space: nowrap;
   user-select: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 82%, transparent 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.025) 84%, transparent 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -209,6 +213,6 @@ code, kbd, pre, .font-mono {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .cs-stage-beam, .cs-pulse { animation: none; }
-  .cs-dial-arc, .cs-dial-needle, .cs-reveal { transition: none; opacity: 1; transform: none; }
+  .cs-stage-beam, .cs-pulse, .cs-flow-line { animation: none; }
+  .cs-dial-arc, .cs-dial-needle, .cs-scroll-panel { transition: none; }
 }
