@@ -15,7 +15,10 @@ const dials = [
     <div class="flex items-center gap-2.5">
       <img src="/app-icon.svg" alt="" width="18" height="18" class="h-4.5 w-4.5" />
       <span class="inline-flex items-center gap-1.5 font-medium text-[#fafafa]">
-        <span class="size-2 rounded-full bg-[#34d399]" aria-hidden="true"></span>
+        <span class="relative flex size-2">
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34d399] opacity-55"></span>
+          <span class="relative inline-flex size-2 rounded-full bg-[#34d399]"></span>
+        </span>
         VESC 6 MkV
       </span>
       <span class="hidden text-[#71717a] sm:inline">Connected via USB</span>
@@ -55,17 +58,21 @@ const dials = [
         <span class="whitespace-nowrap">Motor Setup</span>
       </button>
 
-      <p class="mt-auto hidden px-2.5 pb-1 text-[11px] leading-relaxed text-[#71717a] lg:block">
-        Interactive preview of the Focrun interface. Try the controls on the right.
-      </p>
+      <div class="mt-auto hidden space-y-1.5 px-2.5 pb-1 text-[11px] leading-relaxed text-[#71717a] lg:block">
+        <div class="flex items-center justify-between font-mono text-[10px]">
+          <span id="stage-mode-label" class="text-[#a1a1aa]">LIVE RIDE DEMO</span>
+          <button id="stage-auto-toggle" type="button" class="text-[#71717a] underline underline-offset-2 hover:text-[#fafafa]">Pause</button>
+        </div>
+        <p>Drag the slider or switch tabs to take manual control.</p>
+      </div>
     </aside>
 
     <div class="min-w-0 bg-[#000000] p-4 sm:p-6">
       <!-- VIEW 1: Live Dashboard -->
-      <div data-stage-panel="cockpit" class="space-y-4">
+      <div data-stage-panel="cockpit" class="foc-panel-animate space-y-4">
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {dials.map((d) => (
-            <div class="flex flex-col items-center justify-between rounded-lg border border-[#1c1c22] bg-[linear-gradient(165deg,#131317,#0b0b0e_78%)] p-3 text-center">
+            <div class="flex flex-col items-center justify-between rounded-lg border border-[#1c1c22] bg-[linear-gradient(165deg,#141418,#0b0b0e_78%)] p-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
               <span class="text-[11px] font-medium text-[#a1a1aa]">{d.label}</span>
               <div class={d.large ? "relative my-1.5 aspect-[1.08] w-24 sm:w-36" : "relative my-1.5 aspect-[1.08] w-24 sm:w-28"}>
                 <svg viewBox="0 0 100 100" class="h-full w-full" aria-hidden="true">
@@ -125,7 +132,7 @@ const dials = [
       </div>
 
       <!-- VIEW 2: Safe Config -->
-      <div data-stage-panel="config" class="hidden space-y-4">
+      <div data-stage-panel="config" class="foc-panel-animate hidden space-y-4">
         <div id="cfg-row" class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#fbbf24]/35 bg-[#0e0e11] p-4 transition-colors">
           <div>
             <div class="flex flex-wrap items-center gap-2">
@@ -180,7 +187,7 @@ const dials = [
       </div>
 
       <!-- VIEW 3: Guided Motor Setup -->
-      <div data-stage-panel="setup" class="hidden space-y-4">
+      <div data-stage-panel="setup" class="foc-panel-animate hidden space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#fbbf24]/30 bg-[#fbbf24]/6 px-4 py-3 text-xs">
           <label class="flex cursor-pointer items-center gap-2.5 font-medium text-[#fafafa]">
             <input id="foc-safety-gate" type="checkbox" class="size-4 accent-white" />
@@ -288,13 +295,22 @@ const dials = [
   }
 
   const throttleInput = document.getElementById("hero-throttle") as HTMLInputElement | null;
-  renderThrottle(Number(throttleInput?.value ?? 42));
+  const modeLabel = document.getElementById("stage-mode-label");
+  const autoToggle = document.getElementById("stage-auto-toggle");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let autoRide = !reducedMotion;
+  let rideTick = 0.6;
+  let currentTab = "cockpit";
 
-  const setThrottleValue = (val: number) => {
-    if (throttleInput) throttleInput.value = String(val);
-    renderThrottle(val);
+  function syncAutoBadge() {
+    if (modeLabel) modeLabel.textContent = autoRide ? "LIVE RIDE DEMO" : "MANUAL CONTROL";
+    if (autoToggle) autoToggle.textContent = autoRide ? "Pause" : "Auto";
+  }
+  syncAutoBadge();
+
+  function highlightPreset(val: number) {
     document.querySelectorAll<HTMLButtonElement>(".preset-btn").forEach((btn) => {
-      const match = Number(btn.dataset.throttlePreset) === val;
+      const match = Math.abs(Number(btn.dataset.throttlePreset) - val) < 4;
       btn.classList.toggle("bg-[#202026]", match);
       btn.classList.toggle("border-[#3f3f46]", match);
       btn.classList.toggle("text-[#fafafa]", match);
@@ -302,18 +318,49 @@ const dials = [
       btn.classList.toggle("border-[#1e1e24]", !match);
       btn.classList.toggle("text-[#a1a1aa]", !match);
     });
+  }
+
+  const setThrottleValue = (val: number, manual = true) => {
+    if (manual && autoRide) {
+      autoRide = false;
+      syncAutoBadge();
+    }
+    if (throttleInput) throttleInput.value = String(Math.round(val));
+    renderThrottle(val);
+    highlightPreset(val);
   };
 
-  throttleInput?.addEventListener("input", () => setThrottleValue(Number(throttleInput.value)));
-  document.querySelectorAll<HTMLButtonElement>(".preset-btn").forEach((btn) => {
-    btn.addEventListener("click", () => setThrottleValue(Number(btn.dataset.throttlePreset ?? 0)));
+  renderThrottle(Number(throttleInput?.value ?? 42));
+
+  // Smooth, realistic live ride wave (cruising → surge → regen braking → coast)
+  if (!reducedMotion) {
+    setInterval(() => {
+      if (!autoRide || currentTab !== "cockpit" || document.hidden) return;
+      rideTick += 0.08;
+      const wave = Math.sin(rideTick * 0.65) * 48 + Math.sin(rideTick * 1.45) * 24 + 14;
+      const clamped = Math.max(-74, Math.min(88, wave));
+      if (throttleInput) throttleInput.value = String(Math.round(clamped));
+      renderThrottle(clamped);
+      highlightPreset(clamped);
+    }, 110);
+  }
+
+  autoToggle?.addEventListener("click", () => {
+    autoRide = !autoRide;
+    syncAutoBadge();
   });
-  document.getElementById("strip-estop")?.addEventListener("click", () => setThrottleValue(0));
+
+  throttleInput?.addEventListener("input", () => setThrottleValue(Number(throttleInput.value), true));
+  document.querySelectorAll<HTMLButtonElement>(".preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setThrottleValue(Number(btn.dataset.throttlePreset ?? 0), true));
+  });
+  document.getElementById("strip-estop")?.addEventListener("click", () => setThrottleValue(0, true));
 
   // Tabs
   document.querySelectorAll<HTMLButtonElement>(".stage-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const target = btn.dataset.stageTab;
+      const target = btn.dataset.stageTab || "cockpit";
+      currentTab = target;
       document.querySelectorAll<HTMLButtonElement>(".stage-tab").forEach((other) => {
         const active = other === btn;
         other.setAttribute("aria-selected", String(active));

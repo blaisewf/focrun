@@ -47,168 +47,184 @@ const areas = [
 ];
 
 const facts = [
-  ["76", "Supported firmware schemas"],
-  ["8.9 MB", "Native desktop install"],
-  ["100%", "Local & offline capable"],
-  ["GPL-3.0", "Free & open source"],
+  { display: "76", target: 76, decimals: 0, suffix: "", label: "Supported firmware schemas" },
+  { display: "8.9 MB", target: 8.9, decimals: 1, suffix: " MB", label: "Native desktop install" },
+  { display: "100%", target: 100, decimals: 0, suffix: "%", label: "Local & offline capable" },
+  { display: "GPL-3.0", target: null, decimals: 0, suffix: "", label: "Free & open source" },
 ];
 ---
 
-<section id="product" class="border-t border-[#18181d]">
-  <div class="cs-rail-container px-5 py-16 sm:px-8 sm:py-28">
-    <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-      <div class="max-w-xl">
-        <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-[#71717a]">Product</p>
-        <h2 class="mt-3 text-balance text-2xl font-semibold tracking-[-0.035em] text-[#fafafa] sm:text-4xl">
-          Simple on the surface. Complete underneath.
-        </h2>
+<section id="product" class="relative overflow-hidden border-t border-[#18181d]">
+  <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[radial-gradient(560px_circle_at_12%_18%,rgba(255,255,255,0.04),transparent_70%)]"></div>
+  <div class="cs-rail-container relative px-5 py-16 sm:px-8 sm:py-28">
+    <div id="product-showcase" class="space-y-8">
+      <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div class="foc-reveal max-w-xl">
+          <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-[#71717a]">Product</p>
+          <h2 class="mt-3 text-balance text-2xl font-semibold tracking-[-0.035em] text-[#fafafa] sm:text-4xl">
+            Simple on the surface. Complete underneath.
+          </h2>
+        </div>
+
+        <!-- Clean horizontal tab switcher with auto-cycling progress bar -->
+        <div class="cs-no-scrollbar -mx-5 flex shrink-0 gap-1.5 overflow-x-auto px-5 sm:mx-0 sm:flex-nowrap sm:overflow-visible sm:px-0" role="tablist" aria-label="Product areas">
+          {areas.map((a, idx) => (
+            <button
+              type="button"
+              role="tab"
+              data-area-tab={a.id}
+              aria-selected={idx === 0 ? "true" : "false"}
+              class={`area-tab cs-btn-tactile relative h-9 shrink-0 overflow-hidden rounded-lg border px-3.5 text-xs font-medium ${
+                idx === 0
+                  ? "border-[#3f3f46] bg-[#202026] text-[#fafafa]"
+                  : "border-[#1e1e24] bg-[#0a0a0c] text-[#a1a1aa] hover:text-[#fafafa]"
+              }`}
+            >
+              <span>{a.tab}</span>
+              <span class="foc-tab-progress" aria-hidden="true"></span>
+            </button>
+          ))}
+        </div>
       </div>
 
-      <!-- Clean horizontal tab switcher -->
-      <div class="cs-no-scrollbar -mx-5 flex shrink-0 gap-1.5 overflow-x-auto px-5 sm:mx-0 sm:flex-nowrap sm:overflow-visible sm:px-0" role="tablist" aria-label="Product areas">
+      <!-- Clean split showcase card -->
+      <div class="foc-reveal overflow-hidden rounded-lg border border-[#1e1e24] bg-[#0a0a0c] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
         {areas.map((a, idx) => (
-          <button
-            type="button"
-            role="tab"
-            data-area-tab={a.id}
-            aria-selected={idx === 0 ? "true" : "false"}
-            class={`area-tab cs-btn-tactile h-9 shrink-0 rounded-lg border px-3.5 text-xs font-medium ${
-              idx === 0
-                ? "border-[#3f3f46] bg-[#202026] text-[#fafafa]"
-                : "border-[#1e1e24] bg-[#0a0a0c] text-[#a1a1aa] hover:text-[#fafafa]"
-            }`}
+          <div
+            data-area-panel={a.id}
+            class={`foc-panel-animate grid gap-8 p-6 sm:p-10 lg:grid-cols-12 lg:items-center ${idx === 0 ? "" : "hidden"}`}
           >
-            {a.tab}
-          </button>
+            <div class="lg:col-span-6">
+              <h3 class="text-xl font-semibold tracking-tight text-[#fafafa] sm:text-2xl">{a.title}</h3>
+              <p class="mt-3 text-sm leading-relaxed text-[#a1a1aa] sm:text-base">{a.summary}</p>
+              <ul class="mt-6 space-y-2.5 text-sm text-[#d4d4d8]">
+                {a.points.map((pt) => (
+                  <li class="flex items-start gap-2.5">
+                    <span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#ffffff]" aria-hidden="true"></span>
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <!-- Right visual proof panel -->
+            <div class="lg:col-span-6">
+              {a.id === "setup" ? (
+                <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
+                  <div class="flex items-center justify-between border-b border-[#18181d] pb-3 text-xs">
+                    <span class="font-medium text-[#fafafa]">All-CAN Motor Setup</span>
+                    <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#34d399]/15 px-2 py-0.5 text-[11px] font-medium text-[#34d399]">
+                      <span class="size-1.5 rounded-full bg-[#34d399]"></span>
+                      2 motors ready
+                    </span>
+                  </div>
+                  <div class="grid gap-2.5 sm:grid-cols-2">
+                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] p-3.5">
+                      <div class="text-xs font-semibold text-[#fafafa]">Front ESC</div>
+                      <div class="mt-2 font-mono text-[11px] text-[#a1a1aa]">R 16.4 mΩ · L 23.8 µH</div>
+                      <div class="mt-1 text-[11px] text-[#34d399]">Hall sensors OK</div>
+                    </div>
+                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] p-3.5">
+                      <div class="text-xs font-semibold text-[#fafafa]">Rear ESC · CAN 7</div>
+                      <div class="mt-2 font-mono text-[11px] text-[#a1a1aa]">R 16.6 mΩ · L 24.0 µH</div>
+                      <div class="mt-1 text-[11px] text-[#34d399]">Direction synced</div>
+                    </div>
+                  </div>
+                </div>
+              ) : a.id === "config" ? (
+                <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
+                  <div class="flex items-center gap-2 rounded-lg border border-[#24242c] bg-[#0e0e11] px-3 py-2 text-xs text-[#a1a1aa]">
+                    <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <span class="flex-1 text-[#fafafa]">battery cutoff<span class="foc-caret ml-0.5 inline-block h-3.5 w-0.5 align-middle bg-[#fafafa]" aria-hidden="true"></span></span>
+                    <kbd class="rounded border border-[#24242c] px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
+                  </div>
+                  <div class="space-y-2 text-xs">
+                    <div class="flex items-center justify-between rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3.5 py-2.5">
+                      <div>
+                        <div class="font-medium text-[#fafafa]">Battery Voltage Cutoff Start</div>
+                        <div class="text-[11px] text-[#71717a]">12S Lithium-Ion recommended</div>
+                      </div>
+                      <span class="font-mono font-semibold text-[#fafafa]">40.8 V</span>
+                    </div>
+                    <div class="flex items-center justify-between rounded-lg border border-[#fbbf24]/35 bg-[#0e0e11] px-3.5 py-2.5">
+                      <div>
+                        <div class="font-medium text-[#fafafa]">Motor Current Max</div>
+                        <div class="text-[11px] text-[#fbbf24]">Edited · Was 45 A</div>
+                      </div>
+                      <span class="font-mono font-semibold text-[#fafafa]">60.0 A</span>
+                    </div>
+                  </div>
+                </div>
+              ) : a.id === "telemetry" ? (
+                <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-medium text-[#fafafa]">Offline Ride Map &amp; Cell Health</span>
+                    <span class="font-mono text-[11px] text-[#a1a1aa]">14.8 km · 12S Pack</span>
+                  </div>
+                  <div class="rounded-lg border border-[#1c1c22] bg-[#0a0a0c] p-3">
+                    <svg viewBox="0 0 360 96" class="h-24 w-full" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="cleanRouteGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#34d399" />
+                          <stop offset="55%" stop-color="#fbbf24" />
+                          <stop offset="100%" stop-color="#f87171" />
+                        </linearGradient>
+                      </defs>
+                      <path d="M16 74 C 68 72, 84 18, 148 30 C 204 40, 226 80, 276 54 C 306 38, 322 18, 344 24" fill="none" stroke="url(#cleanRouteGrad)" stroke-width="3" stroke-linecap="round" />
+                      <circle cx="16" cy="74" r="4" fill="#34d399" />
+                      <circle cx="344" cy="24" r="4" fill="#f87171" />
+                      <circle cx="276" cy="54" r="7" fill="rgba(255,255,255,0.24)" class="cs-pulse" />
+                      <circle cx="276" cy="54" r="3.5" fill="#ffffff" />
+                    </svg>
+                  </div>
+                  <div class="grid grid-cols-4 gap-2 font-mono text-[11px]">
+                    {[["C1", "4.18 V"], ["C2", "4.18 V"], ["C3", "4.17 V"], ["Δ Max", "10 mV"]].map(([k, v]) => (
+                      <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-2.5 py-2 text-center">
+                        <div class="text-[10px] text-[#71717a]">{k}</div>
+                        <div class="mt-0.5 text-[#fafafa]">{v}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-medium text-[#fafafa]">Hardware-Guarded Firmware &amp; Tools</span>
+                    <span class="rounded-lg bg-[#34d399]/15 px-2 py-0.5 text-[11px] font-medium text-[#34d399]">Target verified</span>
+                  </div>
+                  <div class="space-y-2 font-mono text-[11px]">
+                    <div class="flex items-center justify-between rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2.5">
+                      <span class="truncate text-[#fafafa]">VESC_60_MK5_6.06.bin</span>
+                      <span class="shrink-0 text-[#34d399]">Exact Match</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-[#a1a1aa]">
+                      <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">SWD Unbrick Probe</div>
+                      <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">CAN + .dbc Decoder</div>
+                      <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">LispBM IDE &amp; REPL</div>
+                      <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">.vescpkg &amp; QML</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         ))}
       </div>
     </div>
 
-    <!-- Clean split showcase card -->
-    <div class="mt-8 overflow-hidden rounded-lg border border-[#1e1e24] bg-[#0a0a0c]">
-      {areas.map((a, idx) => (
-        <div
-          data-area-panel={a.id}
-          class={`grid gap-8 p-6 sm:p-10 lg:grid-cols-12 lg:items-center ${idx === 0 ? "" : "hidden"}`}
-        >
-          <div class="lg:col-span-6">
-            <h3 class="text-xl font-semibold tracking-tight text-[#fafafa] sm:text-2xl">{a.title}</h3>
-            <p class="mt-3 text-sm leading-relaxed text-[#a1a1aa] sm:text-base">{a.summary}</p>
-            <ul class="mt-6 space-y-2.5 text-sm text-[#d4d4d8]">
-              {a.points.map((pt) => (
-                <li class="flex items-start gap-2.5">
-                  <span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#ffffff]" aria-hidden="true"></span>
-                  <span>{pt}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <!-- Right visual proof panel -->
-          <div class="lg:col-span-6">
-            {a.id === "setup" ? (
-              <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
-                <div class="flex items-center justify-between border-b border-[#18181d] pb-3 text-xs">
-                  <span class="font-medium text-[#fafafa]">All-CAN Motor Setup</span>
-                  <span class="rounded-lg bg-[#34d399]/15 px-2 py-0.5 text-[11px] font-medium text-[#34d399]">2 motors ready</span>
-                </div>
-                <div class="grid gap-2.5 sm:grid-cols-2">
-                  <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] p-3.5">
-                    <div class="text-xs font-semibold text-[#fafafa]">Front ESC</div>
-                    <div class="mt-2 font-mono text-[11px] text-[#a1a1aa]">R 16.4 mΩ · L 23.8 µH</div>
-                    <div class="mt-1 text-[11px] text-[#34d399]">Hall sensors OK</div>
-                  </div>
-                  <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] p-3.5">
-                    <div class="text-xs font-semibold text-[#fafafa]">Rear ESC · CAN 7</div>
-                    <div class="mt-2 font-mono text-[11px] text-[#a1a1aa]">R 16.6 mΩ · L 24.0 µH</div>
-                    <div class="mt-1 text-[11px] text-[#34d399]">Direction synced</div>
-                  </div>
-                </div>
-              </div>
-            ) : a.id === "config" ? (
-              <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
-                <div class="flex items-center gap-2 rounded-lg border border-[#24242c] bg-[#0e0e11] px-3 py-2 text-xs text-[#a1a1aa]">
-                  <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                  <span class="flex-1 text-[#fafafa]">battery cutoff</span>
-                  <kbd class="rounded border border-[#24242c] px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
-                </div>
-                <div class="space-y-2 text-xs">
-                  <div class="flex items-center justify-between rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3.5 py-2.5">
-                    <div>
-                      <div class="font-medium text-[#fafafa]">Battery Voltage Cutoff Start</div>
-                      <div class="text-[11px] text-[#71717a]">12S Lithium-Ion recommended</div>
-                    </div>
-                    <span class="font-mono font-semibold text-[#fafafa]">40.8 V</span>
-                  </div>
-                  <div class="flex items-center justify-between rounded-lg border border-[#fbbf24]/35 bg-[#0e0e11] px-3.5 py-2.5">
-                    <div>
-                      <div class="font-medium text-[#fafafa]">Motor Current Max</div>
-                      <div class="text-[11px] text-[#fbbf24]">Edited · Was 45 A</div>
-                    </div>
-                    <span class="font-mono font-semibold text-[#fafafa]">60.0 A</span>
-                  </div>
-                </div>
-              </div>
-            ) : a.id === "telemetry" ? (
-              <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-medium text-[#fafafa]">Offline Ride Map &amp; Cell Health</span>
-                  <span class="font-mono text-[11px] text-[#a1a1aa]">14.8 km · 12S Pack</span>
-                </div>
-                <div class="rounded-lg border border-[#1c1c22] bg-[#0a0a0c] p-3">
-                  <svg viewBox="0 0 360 96" class="h-24 w-full" aria-hidden="true">
-                    <defs>
-                      <linearGradient id="cleanRouteGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stop-color="#34d399" />
-                        <stop offset="55%" stop-color="#fbbf24" />
-                        <stop offset="100%" stop-color="#f87171" />
-                      </linearGradient>
-                    </defs>
-                    <path d="M16 74 C 68 72, 84 18, 148 30 C 204 40, 226 80, 276 54 C 306 38, 322 18, 344 24" fill="none" stroke="url(#cleanRouteGrad)" stroke-width="3" stroke-linecap="round" />
-                    <circle cx="16" cy="74" r="4" fill="#34d399" />
-                    <circle cx="344" cy="24" r="4" fill="#f87171" />
-                  </svg>
-                </div>
-                <div class="grid grid-cols-4 gap-2 font-mono text-[11px]">
-                  {[["C1", "4.18 V"], ["C2", "4.18 V"], ["C3", "4.17 V"], ["Δ Max", "10 mV"]].map(([k, v]) => (
-                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-2.5 py-2 text-center">
-                      <div class="text-[10px] text-[#71717a]">{k}</div>
-                      <div class="mt-0.5 text-[#fafafa]">{v}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-medium text-[#fafafa]">Hardware-Guarded Firmware &amp; Tools</span>
-                  <span class="rounded-lg bg-[#34d399]/15 px-2 py-0.5 text-[11px] font-medium text-[#34d399]">Target verified</span>
-                </div>
-                <div class="space-y-2 font-mono text-[11px]">
-                  <div class="flex items-center justify-between rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2.5">
-                    <span class="truncate text-[#fafafa]">VESC_60_MK5_6.06.bin</span>
-                    <span class="shrink-0 text-[#34d399]">Exact Match</span>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2 text-[#a1a1aa]">
-                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">SWD Unbrick Probe</div>
-                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">CAN + .dbc Decoder</div>
-                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">LispBM IDE &amp; REPL</div>
-                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">.vescpkg &amp; QML</div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      ))}
-    </div>
-
-    <!-- Quiet single-row technical trust bar -->
-    <dl class="mt-8 grid grid-cols-2 gap-6 border-t border-[#18181d] pt-8 sm:grid-cols-4">
-      {facts.map(([val, label]) => (
+    <!-- Animated count-up metrics row -->
+    <dl id="foc-metrics-row" class="foc-reveal mt-10 grid grid-cols-2 gap-6 border-t border-[#18181d] pt-8 sm:grid-cols-4">
+      {facts.map((fact) => (
         <div>
-          <dt class="font-mono text-xl font-semibold tracking-tight text-[#fafafa] tabular-nums sm:text-2xl">{val}</dt>
-          <dd class="mt-1 text-xs text-[#71717a]">{label}</dd>
+          <dt
+            class="font-mono text-xl font-semibold tracking-tight text-[#fafafa] tabular-nums sm:text-2xl"
+            data-count-target={fact.target ?? undefined}
+            data-count-decimals={fact.decimals}
+            data-count-suffix={fact.suffix}
+          >
+            {fact.display}
+          </dt>
+          <dd class="mt-1 text-xs text-[#71717a]">{fact.label}</dd>
         </div>
       ))}
     </dl>
@@ -216,22 +232,109 @@ const facts = [
 </section>
 
 <script>
-  document.querySelectorAll<HTMLButtonElement>(".area-tab").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = btn.dataset.areaTab;
-      document.querySelectorAll<HTMLButtonElement>(".area-tab").forEach((other) => {
-        const active = other === btn;
-        other.setAttribute("aria-selected", String(active));
-        other.classList.toggle("border-[#3f3f46]", active);
-        other.classList.toggle("bg-[#202026]", active);
-        other.classList.toggle("text-[#fafafa]", active);
-        other.classList.toggle("border-[#1e1e24]", !active);
-        other.classList.toggle("bg-[#0a0a0c]", !active);
-        other.classList.toggle("text-[#a1a1aa]", !active);
-      });
-      document.querySelectorAll<HTMLElement>("[data-area-panel]").forEach((panel) => {
-        panel.classList.toggle("hidden", panel.dataset.areaPanel !== target);
-      });
+  const showcase = document.getElementById("product-showcase");
+  const areaTabs = Array.from(document.querySelectorAll<HTMLButtonElement>(".area-tab"));
+  const areaPanels = Array.from(document.querySelectorAll<HTMLElement>("[data-area-panel]"));
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const CYCLE_MS = 5600;
+  let activeIndex = 0;
+  let paused = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  function showArea(index: number, restartCycle = true) {
+    activeIndex = (index + areaTabs.length) % areaTabs.length;
+    const targetId = areaTabs[activeIndex]?.dataset.areaTab;
+
+    areaTabs.forEach((tab, idx) => {
+      const active = idx === activeIndex;
+      tab.setAttribute("aria-selected", String(active));
+      tab.classList.toggle("border-[#3f3f46]", active);
+      tab.classList.toggle("bg-[#202026]", active);
+      tab.classList.toggle("text-[#fafafa]", active);
+      tab.classList.toggle("border-[#1e1e24]", !active);
+      tab.classList.toggle("bg-[#0a0a0c]", !active);
+      tab.classList.toggle("text-[#a1a1aa]", !active);
+      // Restart progress bar animation cleanly
+      const bar = tab.querySelector<HTMLElement>(".foc-tab-progress");
+      if (bar) {
+        bar.style.animation = "none";
+        void bar.offsetWidth;
+        bar.style.animation = "";
+      }
+    });
+
+    areaPanels.forEach((panel) => {
+      const match = panel.dataset.areaPanel === targetId;
+      panel.classList.toggle("hidden", !match);
+      if (match) {
+        panel.classList.remove("foc-panel-animate");
+        void panel.offsetWidth;
+        panel.classList.add("foc-panel-animate");
+      }
+    });
+
+    if (timer) clearTimeout(timer);
+    if (restartCycle && !paused && !reduced) {
+      timer = setTimeout(() => showArea(activeIndex + 1, true), CYCLE_MS);
+    }
+  }
+
+  areaTabs.forEach((tab, idx) => {
+    tab.addEventListener("click", () => {
+      paused = true;
+      showcase?.classList.add("foc-tabs-paused");
+      showArea(idx, false);
     });
   });
+
+  showcase?.addEventListener("pointerenter", () => {
+    if (timer) clearTimeout(timer);
+    showcase.classList.add("foc-tabs-paused");
+  });
+
+  showcase?.addEventListener("pointerleave", () => {
+    if (paused || reduced) return;
+    showcase.classList.remove("foc-tabs-paused");
+    showArea(activeIndex, true);
+  });
+
+  if (!reduced) {
+    timer = setTimeout(() => showArea(1, true), CYCLE_MS);
+  }
+
+  // Smooth count-up animation when metrics scroll into view
+  const metricsRow = document.getElementById("foc-metrics-row");
+  const counters = Array.from(document.querySelectorAll<HTMLElement>("[data-count-target]"));
+
+  function runCounters() {
+    counters.forEach((el) => {
+      const target = Number(el.dataset.countTarget);
+      if (!Number.isFinite(target)) return;
+      const decimals = Number(el.dataset.countDecimals || "0");
+      const suffix = el.dataset.countSuffix || "";
+      const duration = 950;
+      const start = performance.now();
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const val = target * eased;
+        el.textContent = `${val.toFixed(decimals)}${suffix}`;
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  if (metricsRow && !reduced && "IntersectionObserver" in window) {
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          runCounters();
+          obs.disconnect();
+        }
+      },
+      { threshold: 0.25 },
+    );
+    obs.observe(metricsRow);
+  }
 </script>

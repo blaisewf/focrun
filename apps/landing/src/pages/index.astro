@@ -29,7 +29,7 @@ const pillars = [
 
 <BaseLayout>
   <!-- Clean, restrained corporate topbar -->
-  <header class="sticky top-0 z-40 border-b border-[#18181d] bg-[#000000]/85 backdrop-blur-md">
+  <header class="sticky top-0 z-40 border-b border-[#18181d] bg-[#000000]/82 backdrop-blur-md">
     <div class="cs-rail-container flex h-15 items-center justify-between gap-4 px-5 sm:px-8">
       <a href="#top" class="flex min-w-0 items-center gap-2.5 rounded-lg text-sm font-semibold tracking-tight text-[#fafafa]">
         <img src="/app-icon.svg" alt="Focrun" width="24" height="24" class="h-6 w-6 shrink-0" />
@@ -66,14 +66,19 @@ const pillars = [
   </header>
 
   <main id="top">
-    <!-- Clean, spacious product hero -->
+    <!-- Clean, spacious product hero with subtle top-right white studio light -->
     <section class="relative overflow-hidden">
+      <div aria-hidden="true" class="foc-hero-light pointer-events-none absolute inset-0"></div>
+      <div aria-hidden="true" class="foc-hero-ray pointer-events-none absolute inset-0"></div>
       <div aria-hidden="true" class="foc-draft-grid pointer-events-none absolute inset-0"></div>
 
       <div class="cs-rail-container relative px-5 pt-14 pb-16 sm:px-8 sm:pt-24 sm:pb-24">
         <div class="max-w-3xl">
           <p class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#a1a1aa]">
-            <span class="size-1.5 rounded-full bg-[#34d399]" aria-hidden="true"></span>
+            <span class="relative flex size-2" aria-hidden="true">
+              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34d399] opacity-60"></span>
+              <span class="relative inline-flex size-2 rounded-full bg-[#34d399]"></span>
+            </span>
             <span>Open-source VESC® software</span>
           </p>
 
@@ -95,7 +100,7 @@ const pillars = [
             </a>
             <a
               href="#downloads"
-              class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#24242c] bg-[#0a0a0c] px-5 text-sm font-medium text-[#fafafa] hover:border-[#3f3f46] hover:bg-[#141418]"
+              class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#24242c] bg-[#0a0a0c]/90 px-5 text-sm font-medium text-[#fafafa] hover:border-[#3f3f46] hover:bg-[#141418]"
             >
               Download for Desktop &amp; Mobile
             </a>
@@ -114,9 +119,10 @@ const pillars = [
     </section>
 
     <!-- Why switch: 3 crisp, human-first pillars -->
-    <section id="why" class="border-t border-[#18181d]">
-      <div class="cs-rail-container px-5 py-16 sm:px-8 sm:py-28">
-        <div class="max-w-2xl">
+    <section id="why" class="relative overflow-hidden border-t border-[#18181d]">
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[radial-gradient(520px_circle_at_90%_12%,rgba(255,255,255,0.045),transparent_70%)]"></div>
+      <div class="cs-rail-container relative px-5 py-16 sm:px-8 sm:py-28">
+        <div class="foc-reveal max-w-2xl">
           <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-[#71717a]">Why Focrun</p>
           <h2 class="mt-3 text-balance text-2xl font-semibold tracking-[-0.035em] text-[#fafafa] sm:text-4xl">
             Same power. A fraction of the friction.
@@ -127,8 +133,8 @@ const pillars = [
         </div>
 
         <div class="mt-10 grid gap-px overflow-hidden rounded-lg border border-[#1e1e24] bg-[#1e1e24] md:mt-14 md:grid-cols-3">
-          {pillars.map((item) => (
-            <div class="cs-ruled-cell flex flex-col justify-between p-6 sm:p-8">
+          {pillars.map((item, idx) => (
+            <div class="cs-ruled-cell foc-reveal flex flex-col justify-between p-6 sm:p-8" style={`--reveal-delay:${idx * 90}ms`}>
               <div>
                 <span class="font-mono text-xs text-[#71717a]">{item.num}</span>
                 <h3 class="mt-4 text-lg font-semibold tracking-tight text-[#fafafa]">{item.title}</h3>
@@ -140,7 +146,7 @@ const pillars = [
       </div>
     </section>
 
-    <!-- Unified, clean product walkthrough -->
+    <!-- Unified, clean product walkthrough with auto-cycling tabs & count-up metrics -->
     <ScrollShowcase />
 
     <!-- Clean platform downloads -->
@@ -151,6 +157,7 @@ const pillars = [
 </BaseLayout>
 
 <script>
+  // Subtle cursor spotlight on ruled cards
   document.querySelectorAll<HTMLElement>(".cs-ruled-cell").forEach((cell) => {
     cell.addEventListener("pointermove", (e) => {
       const rect = cell.getBoundingClientRect();
@@ -159,6 +166,26 @@ const pillars = [
     });
   });
 
+  // Smooth scroll reveal for editorial sections
+  const revealNodes = document.querySelectorAll<HTMLElement>(".foc-reveal");
+  if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const revealObs = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.setAttribute("data-visible", "true");
+            revealObs.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.14, rootMargin: "0px 0px -40px 0px" },
+    );
+    revealNodes.forEach((node) => revealObs.observe(node));
+  } else {
+    revealNodes.forEach((node) => node.setAttribute("data-visible", "true"));
+  }
+
+  // Copy command buttons
   document.querySelectorAll<HTMLButtonElement>(".copy-cmd-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const cmd = btn.dataset.copyCmd || "";
