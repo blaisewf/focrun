@@ -2,83 +2,44 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import HeroStage from "../components/HeroStage.astro";
 import ScrollShowcase from "../components/ScrollShowcase.astro";
-import ArchDiagram from "../components/ArchDiagram.astro";
-import BentoGrid from "../components/BentoGrid.astro";
 import PlatformMatrix from "../components/PlatformMatrix.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 
 const STUDIO_URL = import.meta.env.PUBLIC_STUDIO_URL || "https://focrun.app.pascalaznar.tech";
 const REPO_URL = "https://github.com/blaisewf/focrun";
 
-const transports = [
+const pillars = [
   {
-    id: "usb",
-    label: "USB Serial",
-    endpoint: "/dev/ttyACM0 · 115200 bps",
-    protocol: "VESC CRC16 short/long framing",
-    latency: "1.4 ms round-trip",
-    hosts: "Desktop · Web Serial · CLI",
-    packet: "02 01 00 00 00 03  →  COMM_FW_VERSION (6.06 · VESC 6 MkV)",
-    cli: "focrun info --serial /dev/ttyACM0",
+    num: "01",
+    title: "Guided, not cryptic",
+    body: "Plain-English parameter descriptions, instant search across every setting, and step-by-step motor detection so you don't have to memorize legacy menus.",
   },
   {
-    id: "ble",
-    label: "Bluetooth LE",
-    endpoint: "Nordic UART · 6E400001",
-    protocol: "Chunked GATT notify / write",
-    latency: "14 ms round-trip",
-    hosts: "Chrome · Android · Bluefy iOS",
-    packet: "GATT TX 20B MTU    →  COMM_GET_VALUES_SETUP_SELECTIVE",
-    cli: "focrun sim --listen 127.0.0.1:65102",
+    num: "02",
+    title: "Safe by default",
+    body: "Every change creates an automatic local backup, checks your board before writing, and verifies what was saved. Firmware updates block mismatched files before erasing.",
   },
   {
-    id: "can",
-    label: "CAN Bus",
-    endpoint: "CAN ID 0 → Forward ID 7",
-    protocol: "COMM_FORWARD_CAN (0x22)",
-    latency: "2.8 ms bridged",
-    hosts: "Dual / 4WD ESCs · BMS · Express",
-    packet: "02 03 22 07 00 ... →  All-CAN FOC & Multi-ESC Backup",
-    cli: "focrun can scan --serial /dev/ttyACM0",
+    num: "03",
+    title: "Fast on every device",
+    body: "Open directly in your browser with zero install, run the 8.9 MB native desktop app, tune trackside from your phone, or script fleets from the CLI.",
   },
-  {
-    id: "hub",
-    label: "TCP / Hub",
-    endpoint: "192.168.4.1:65102 · VESC Hub",
-    protocol: "Direct TCP/UDP or Relay Auth",
-    latency: "6.2 ms LAN",
-    hosts: "Desktop · Android · iOS · CLI",
-    packet: "TCP 65102 / UDP    →  VESC Express Wi-Fi & Remote Bench",
-    cli: "focrun info --tcp 192.168.4.1:65102",
-  },
-];
-
-const lifecycle = [
-  ["01", "Identify & Auto-Schema", "COMM_FW_VERSION", "Reads firmware & hardware ID, loads the matching schema out of 76 official definitions."],
-  ["02", "Guided All-CAN FOC", "COMM_DETECT_APPLY_ALL_FOC", "Measures R, L, flux linkage, Hall tables & encoders behind explicit wheel-clearance gates."],
-  ["03", "Byte-Verified Write", "COMM_SET_MCCONF", "Re-reads baseline, stores automatic local backup, writes only edited fields, verifies readback."],
-  ["04", "Telemetry, Logs & SWD", "COMM_BM_CONNECT", "Streams 60 fps telemetry, plots offline GNSS routes, or recovers bricked MCUs over SWD."],
 ];
 ---
 
 <BaseLayout>
-  <!-- Slim serious monochrome topbar -->
-  <header class="sticky top-0 z-40 border-b border-[#1c1c22] bg-[#000000]/88 backdrop-blur-md">
-    <div class="cs-rail-container flex h-14 items-center justify-between gap-3 px-4 sm:px-8">
+  <!-- Clean, restrained corporate topbar -->
+  <header class="sticky top-0 z-40 border-b border-[#18181d] bg-[#000000]/85 backdrop-blur-md">
+    <div class="cs-rail-container flex h-15 items-center justify-between gap-4 px-5 sm:px-8">
       <a href="#top" class="flex min-w-0 items-center gap-2.5 rounded-lg text-sm font-semibold tracking-tight text-[#fafafa]">
         <img src="/app-icon.svg" alt="Focrun" width="24" height="24" class="h-6 w-6 shrink-0" />
         <span class="truncate whitespace-nowrap text-[15px] tracking-[-0.02em]">Focrun</span>
-        <span class="hidden rounded-lg border border-[#222228] bg-[#0a0a0c] px-2 py-0.5 font-mono text-[10px] font-medium text-[#a1a1aa] lg:inline">
-          VESC 3.55–8.00
-        </span>
       </a>
 
-      <nav aria-label="Primary navigation" class="hidden items-center gap-6 text-xs font-medium text-[#a1a1aa] md:flex">
-        <a href="#bench" class="transition-colors hover:text-[#fafafa]">Bench</a>
-        <a href="#capabilities" class="transition-colors hover:text-[#fafafa]">Workflows</a>
-        <a href="#architecture" class="transition-colors hover:text-[#fafafa]">Safety &amp; Core</a>
-        <a href="#features" class="transition-colors hover:text-[#fafafa]">Specs</a>
-        <a href="#platforms" class="transition-colors hover:text-[#fafafa]">Platforms</a>
+      <nav aria-label="Primary navigation" class="hidden items-center gap-7 text-xs font-medium text-[#a1a1aa] md:flex">
+        <a href="#why" class="transition-colors hover:text-[#fafafa]">Why Focrun</a>
+        <a href="#product" class="transition-colors hover:text-[#fafafa]">Product</a>
+        <a href="#downloads" class="transition-colors hover:text-[#fafafa]">Downloads</a>
         <a href="/docs/" class="transition-colors hover:text-[#fafafa]">Docs</a>
         <a href={REPO_URL} target="_blank" rel="noreferrer" class="group inline-flex items-center gap-1 transition-colors hover:text-[#fafafa]">
           GitHub
@@ -86,7 +47,7 @@ const lifecycle = [
         </a>
       </nav>
 
-      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      <div class="flex shrink-0 items-center gap-2">
         <a
           href="/docs/"
           class="cs-btn-tactile inline-flex h-8.5 items-center whitespace-nowrap rounded-lg border border-[#222228] bg-[#0a0a0c] px-2.5 text-xs font-medium text-[#fafafa] hover:bg-[#151519] md:hidden"
@@ -95,9 +56,9 @@ const lifecycle = [
         </a>
         <a
           href={STUDIO_URL}
-          class="cs-btn-primary inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#ffffff] px-3 text-xs font-semibold text-[#09090b] sm:h-9 sm:px-3.5"
+          class="cs-btn-primary inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#ffffff] px-3.5 text-xs font-semibold text-[#09090b] sm:h-9"
         >
-          <span class="hidden sm:inline">Open </span>Workbench
+          Launch App
           <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </a>
       </div>
@@ -105,135 +66,73 @@ const lifecycle = [
   </header>
 
   <main id="top">
-    <!-- Asymmetric 12-Col Engineering Masthead + Interactive Wire Transport Inspector -->
+    <!-- Clean, spacious product hero -->
     <section class="relative overflow-hidden">
       <div aria-hidden="true" class="foc-draft-grid pointer-events-none absolute inset-0"></div>
 
-      <div class="cs-rail-container relative px-4 pt-10 pb-14 sm:px-8 sm:pt-16 sm:pb-20">
-        <div class="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
-          <!-- Left: Editorial Engineering Thesis -->
-          <div class="lg:col-span-7">
-            <div class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.11em] text-[#a1a1aa]">
-              <span class="size-1.5 shrink-0 rounded-full bg-[#34d399]" aria-hidden="true"></span>
-              <span>Local-first VESC workbench · GPL-3.0</span>
-            </div>
+      <div class="cs-rail-container relative px-5 pt-14 pb-16 sm:px-8 sm:pt-24 sm:pb-24">
+        <div class="max-w-3xl">
+          <p class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#a1a1aa]">
+            <span class="size-1.5 rounded-full bg-[#34d399]" aria-hidden="true"></span>
+            <span>Open-source VESC® software</span>
+          </p>
 
-            <h1 class="mt-4 text-balance text-[2.15rem] leading-[1.06] font-semibold tracking-[-0.04em] text-[#fafafa] sm:text-5xl lg:text-[3.5rem]">
-              Configure, flash, and diagnose VESC hardware without guesswork.
-            </h1>
+          <h1 class="mt-5 text-balance text-[2.45rem] leading-[1.04] font-semibold tracking-[-0.045em] text-[#fafafa] sm:text-6xl lg:text-[4.25rem]">
+            The modern way to configure VESC hardware.
+          </h1>
 
-            <p class="mt-4 max-w-2xl text-pretty text-sm leading-relaxed text-[#a1a1aa] sm:text-base">
-              One local-first Rust core powering Web, Desktop, Mobile, and CLI. Stage motor and application schemas with inline guidance, verify every write byte-for-byte, run All-CAN FOC detection behind spin-safety gates, and recover boards over SWD.
-            </p>
+          <p class="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-[#a1a1aa] sm:text-lg">
+            Everything you expect from VESC Tool — motor setup, live telemetry, firmware updates, and diagnostics — rebuilt to be faster, safer, and effortless on any device.
+          </p>
 
-            <div class="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-              <a
-                href={STUDIO_URL}
-                class="cs-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#ffffff] px-5 text-sm font-semibold text-[#09090b]"
-              >
-                Open Workbench
-                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-              </a>
-              <a
-                href="#platforms"
-                class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#26262e] bg-[#0a0a0c] px-5 text-sm font-medium text-[#fafafa] hover:border-[#3f3f46] hover:bg-[#141418]"
-              >
-                Desktop, Mobile &amp; CLI
-              </a>
-              <a
-                href="/docs/"
-                class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#1e1e24] bg-transparent px-4 text-sm font-medium text-[#a1a1aa] hover:border-[#2e2e37] hover:text-[#fafafa]"
-              >
-                Documentation
-              </a>
-            </div>
+          <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <a
+              href={STUDIO_URL}
+              class="cs-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#ffffff] px-5 text-sm font-semibold text-[#09090b]"
+            >
+              Open Web App
+              <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <a
+              href="#downloads"
+              class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#24242c] bg-[#0a0a0c] px-5 text-sm font-medium text-[#fafafa] hover:border-[#3f3f46] hover:bg-[#141418]"
+            >
+              Download for Desktop &amp; Mobile
+            </a>
           </div>
 
-          <!-- Right: Interactive Hardware Transport & Wire Inspector (unique to Focrun) -->
-          <div class="lg:col-span-5">
-            <div class="rounded-lg border border-[#1e1e24] bg-[#0a0a0c] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-              <div class="flex flex-col gap-2 border-b border-[#1e1e24] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:py-2">
-                <span class="font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717a]">Link Inspector</span>
-                <div class="grid grid-cols-4 gap-1 sm:flex sm:items-center" role="tablist" aria-label="Inspect VESC transport">
-                  {transports.map((t, idx) => (
-                    <button
-                      type="button"
-                      role="tab"
-                      data-hero-transport={t.id}
-                      aria-selected={idx === 0 ? "true" : "false"}
-                      class={`hero-transport-btn cs-btn-tactile whitespace-nowrap rounded-lg px-2 py-1 text-center font-mono text-[10px] font-medium ${
-                        idx === 0
-                          ? "bg-[#202026] text-[#fafafa]"
-                          : "text-[#71717a] hover:bg-[#151519] hover:text-[#e4e4e7]"
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {transports.map((t, idx) => (
-                <div data-hero-transport-panel={t.id} class={idx === 0 ? "" : "hidden"}>
-                  <dl class="divide-y divide-[#1a1a20] px-4 text-xs">
-                    <div class="flex items-baseline justify-between gap-4 py-2.5">
-                      <dt class="text-[#71717a]">Endpoint</dt>
-                      <dd class="text-right font-mono text-[11px] font-medium text-[#fafafa]">{t.endpoint}</dd>
-                    </div>
-                    <div class="flex items-baseline justify-between gap-4 py-2.5">
-                      <dt class="text-[#71717a]">Framing</dt>
-                      <dd class="text-right font-mono text-[11px] text-[#d4d4d8]">{t.protocol}</dd>
-                    </div>
-                    <div class="flex items-baseline justify-between gap-4 py-2.5">
-                      <dt class="text-[#71717a]">Available on</dt>
-                      <dd class="text-right font-mono text-[11px] text-[#d4d4d8]">{t.hosts}</dd>
-                    </div>
-                    <div class="flex items-baseline justify-between gap-4 py-2.5">
-                      <dt class="text-[#71717a]">Typical RTT</dt>
-                      <dd class="text-right font-mono text-[11px] font-medium text-[#34d399] tabular-nums">{t.latency}</dd>
-                    </div>
-                  </dl>
-                  <div class="border-t border-[#1e1e24] bg-[#060608] px-3.5 py-2 font-mono text-[10px] text-[#a1a1aa]">
-                    <span class="block truncate">{t.packet}</span>
-                  </div>
-                  <div class="flex items-center justify-between gap-2 border-t border-[#1e1e24] bg-[#000000] px-3.5 py-2.5">
-                    <code class="min-w-0 truncate font-mono text-[11px] text-[#e4e4e7]">
-                      <span class="text-[#71717a]">$ </span>{t.cli}
-                    </code>
-                    <button
-                      type="button"
-                      data-copy-cmd={t.cli}
-                      class="copy-cmd-btn cs-btn-tactile shrink-0 rounded-lg border border-[#26262e] bg-[#111114] px-2.5 py-1 font-mono text-[10px] font-medium text-[#e4e4e7] hover:border-[#3f3f46] hover:bg-[#1a1a20]"
-                    >
-                      Copy
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <p class="mt-5 text-xs text-[#71717a]">
+            Free &amp; open source · Works offline with no account · Supports VESC firmware 3.55 through 8.x
+          </p>
         </div>
 
-        <!-- Interactive Real-Workbench Bench -->
-        <div id="bench" class="mt-10 scroll-mt-20 sm:mt-14">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#71717a]">
-            <span class="font-mono text-[11px] uppercase tracking-[0.1em] text-[#a1a1aa]">Interactive Workbench Preview</span>
-            <span class="font-mono text-[11px]">Test throttle, 4-stage write readback, spin safety gate, firmware guard &amp; terminal</span>
-          </div>
+        <!-- Clean interactive product showcase -->
+        <div class="mt-12 sm:mt-16">
           <HeroStage />
         </div>
+      </div>
+    </section>
 
-        <!-- 4-Step End-to-End Board Setup Lifecycle Rail -->
-        <div class="mt-8 grid gap-px overflow-hidden rounded-lg border border-[#1e1e24] bg-[#1e1e24] sm:mt-10 md:grid-cols-4">
-          {lifecycle.map(([num, title, cmd, desc]) => (
-            <div class="flex flex-col justify-between gap-3 bg-[#0a0a0c] p-4">
+    <!-- Why switch: 3 crisp, human-first pillars -->
+    <section id="why" class="border-t border-[#18181d]">
+      <div class="cs-rail-container px-5 py-16 sm:px-8 sm:py-28">
+        <div class="max-w-2xl">
+          <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-[#71717a]">Why Focrun</p>
+          <h2 class="mt-3 text-balance text-2xl font-semibold tracking-[-0.035em] text-[#fafafa] sm:text-4xl">
+            Same power. A fraction of the friction.
+          </h2>
+          <p class="mt-3 text-pretty text-sm leading-relaxed text-[#a1a1aa] sm:text-base">
+            Designed so first-time builders can set up a board with confidence — and experienced engineers can tune, flash, and diagnose twice as fast.
+          </p>
+        </div>
+
+        <div class="mt-10 grid gap-px overflow-hidden rounded-lg border border-[#1e1e24] bg-[#1e1e24] md:mt-14 md:grid-cols-3">
+          {pillars.map((item) => (
+            <div class="cs-ruled-cell flex flex-col justify-between p-6 sm:p-8">
               <div>
-                <div class="flex items-center justify-between font-mono text-[10px] text-[#71717a]">
-                  <span class="text-[#e4e4e7]">{num}</span>
-                  <span class="truncate">{cmd}</span>
-                </div>
-                <h2 class="mt-2.5 text-sm font-semibold tracking-tight text-[#fafafa]">{title}</h2>
-                <p class="mt-1.5 text-xs leading-relaxed text-[#a1a1aa]">{desc}</p>
+                <span class="font-mono text-xs text-[#71717a]">{item.num}</span>
+                <h3 class="mt-4 text-lg font-semibold tracking-tight text-[#fafafa]">{item.title}</h3>
+                <p class="mt-2.5 text-sm leading-relaxed text-[#a1a1aa]">{item.body}</p>
               </div>
             </div>
           ))}
@@ -241,12 +140,10 @@ const lifecycle = [
       </div>
     </section>
 
+    <!-- Unified, clean product walkthrough -->
     <ScrollShowcase />
 
-    <ArchDiagram />
-
-    <BentoGrid />
-
+    <!-- Clean platform downloads -->
     <PlatformMatrix studioUrl={STUDIO_URL} repoUrl={REPO_URL} />
   </main>
 
@@ -262,24 +159,6 @@ const lifecycle = [
     });
   });
 
-  // Hero Link Inspector transport switcher
-  document.querySelectorAll<HTMLButtonElement>(".hero-transport-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = btn.dataset.heroTransport;
-      document.querySelectorAll<HTMLButtonElement>(".hero-transport-btn").forEach((other) => {
-        const active = other === btn;
-        other.setAttribute("aria-selected", String(active));
-        other.classList.toggle("bg-[#202026]", active);
-        other.classList.toggle("text-[#fafafa]", active);
-        other.classList.toggle("text-[#71717a]", !active);
-      });
-      document.querySelectorAll<HTMLElement>("[data-hero-transport-panel]").forEach((panel) => {
-        panel.classList.toggle("hidden", panel.dataset.heroTransportPanel !== target);
-      });
-    });
-  });
-
-  // Tactile copy buttons
   document.querySelectorAll<HTMLButtonElement>(".copy-cmd-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const cmd = btn.dataset.copyCmd || "";
@@ -290,7 +169,7 @@ const lifecycle = [
         btn.textContent = "Copied ✓";
         setTimeout(() => { btn.textContent = orig; }, 1600);
       } catch {
-        // Ignore clipboard denial in restricted contexts.
+        // Ignore clipboard denial.
       }
     });
   });

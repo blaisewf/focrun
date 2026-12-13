@@ -2,7 +2,7 @@
 const dials = [
   { id: "curr", label: "Battery current", unit: "A", min: -60, max: 60, initial: "23.1", large: false },
   { id: "speed", label: "Vehicle speed", unit: "km/h", min: 0, max: 65, initial: "23.5", large: true },
-  { id: "fet", label: "ESC temp", unit: "°C", min: 0, max: 110, initial: "54.5", large: false },
+  { id: "fet", label: "Controller temp", unit: "°C", min: 0, max: 110, initial: "54.5", large: false },
   { id: "motor", label: "Motor temp", unit: "°C", min: 0, max: 110, initial: "56.2", large: false },
 ];
 ---
@@ -10,112 +10,82 @@ const dials = [
 <div class="cs-stage-shell">
   <div class="cs-stage-beam" aria-hidden="true"></div>
 
-  <!-- Persistent live hardware strip matching apps/workbench -->
-  <div class="flex flex-col gap-2 border-b border-[#1e1e24] bg-[#111114] px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
-    <div class="flex items-center justify-between gap-2 sm:justify-start sm:gap-2.5">
-      <div class="flex items-center gap-2">
-        <img src="/app-icon.svg" alt="" width="20" height="20" class="h-5 w-5" />
-        <span class="inline-flex items-center gap-1.5 font-medium text-[#fafafa]">
-          <span class="size-2 rounded-full bg-[#34d399]" aria-hidden="true"></span>
-          VESC 6 MkV
-        </span>
-        <span class="hidden font-mono text-[11px] text-[#a1a1aa] sm:inline">USB · /dev/ttyACM0 · FW 6.06</span>
-      </div>
-      <span class="rounded-lg border border-[#222228] bg-[#000000] px-2 py-0.5 font-mono text-[10px] text-[#a1a1aa]">
-        CAN 0 + 7
+  <!-- Minimal top status strip matching apps/workbench -->
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1c1c22] bg-[#0e0e11] px-4 py-2.5 text-xs">
+    <div class="flex items-center gap-2.5">
+      <img src="/app-icon.svg" alt="" width="18" height="18" class="h-4.5 w-4.5" />
+      <span class="inline-flex items-center gap-1.5 font-medium text-[#fafafa]">
+        <span class="size-2 rounded-full bg-[#34d399]" aria-hidden="true"></span>
+        VESC 6 MkV
       </span>
+      <span class="hidden text-[#71717a] sm:inline">Connected via USB</span>
     </div>
-    <div class="flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums sm:justify-end sm:gap-3">
-      <div class="flex items-center gap-2.5 sm:gap-3">
-        <span id="strip-voltage" class="text-[#fafafa]">49.4 V</span>
-        <span id="strip-fet" class="text-[#a1a1aa]">55 °C FET</span>
-        <span id="strip-curr" class="text-[#a1a1aa]">23.1 A</span>
-        <span id="strip-fault" class="hidden text-[#71717a] md:inline">No fault</span>
-      </div>
+
+    <div class="flex items-center gap-3 font-mono text-[11px] tabular-nums">
+      <span id="strip-voltage" class="text-[#fafafa]">49.4 V</span>
+      <span id="strip-fet" class="hidden text-[#a1a1aa] sm:inline">55 °C</span>
+      <span id="strip-curr" class="hidden text-[#a1a1aa] sm:inline">23.1 A</span>
       <button id="strip-estop" type="button"
-        class="cs-btn-tactile inline-flex items-center gap-1 rounded-lg border border-[#f87171]/35 bg-[#f87171]/15 px-2.5 py-1 text-[11px] font-semibold text-[#f87171] hover:bg-[#f87171]/25 sm:px-2 sm:py-0.5">
-        <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2" />
-          <line x1="12" y1="8" x2="12" y2="12" />
-          <line x1="12" y1="16" x2="12.01" y2="16" />
-        </svg>
+        class="cs-btn-tactile inline-flex items-center gap-1 rounded-lg border border-[#f87171]/35 bg-[#f87171]/15 px-2.5 py-1 text-[11px] font-semibold text-[#f87171] hover:bg-[#f87171]/25">
         E-Stop
       </button>
     </div>
   </div>
 
-  <!-- Framed interactive studio preview matching StudioShell -->
-  <div class="grid lg:grid-cols-[13.5rem_minmax(0,1fr)]">
-    <aside class="grid grid-cols-2 gap-1 border-b border-[#1e1e24] bg-[#0a0a0c] p-2.5 sm:flex sm:flex-wrap sm:gap-1 lg:flex-col lg:border-r lg:border-b-0" role="tablist" aria-label="Interactive workbench views">
-      <span class="hidden px-2.5 pt-1 pb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717a] lg:block">
+  <!-- Clean framed app preview -->
+  <div class="grid lg:grid-cols-[13rem_minmax(0,1fr)]">
+    <aside class="grid grid-cols-3 gap-1 border-b border-[#1c1c22] bg-[#0a0a0c] p-2.5 lg:flex lg:flex-col lg:border-r lg:border-b-0" role="tablist" aria-label="Interactive product views">
+      <span class="hidden px-2.5 pt-1 pb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717a] lg:block">
         Workspace
       </span>
       <button type="button" role="tab" data-stage-tab="cockpit" aria-selected="true"
-        class="stage-tab cs-btn-tactile flex shrink-0 items-center gap-2 rounded-lg bg-[#202026] px-2.5 py-2 text-xs font-medium text-[#fafafa]">
-        <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
-        <span class="flex-1 text-left">Dashboard</span>
+        class="stage-tab cs-btn-tactile flex items-center justify-center gap-2 rounded-lg bg-[#202026] px-2 py-2 text-xs font-medium text-[#fafafa] sm:px-2.5 lg:justify-start">
+        <svg class="hidden size-3.5 shrink-0 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+        <span class="whitespace-nowrap">Dashboard</span>
       </button>
       <button type="button" role="tab" data-stage-tab="config" aria-selected="false"
-        class="stage-tab cs-btn-tactile flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#a1a1aa] hover:bg-[#151519] hover:text-[#fafafa]">
-        <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><circle cx="12" cy="4" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="20" r="2"/></svg>
-        <span class="flex-1 text-left">Configuration</span>
-        <span id="stage-cfg-count" class="rounded-lg border border-[#fbbf24]/40 bg-[#fbbf24]/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#fbbf24] tabular-nums">1</span>
+        class="stage-tab cs-btn-tactile flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-[#a1a1aa] hover:bg-[#151519] hover:text-[#fafafa] sm:px-2.5 lg:justify-start">
+        <svg class="hidden size-3.5 shrink-0 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><circle cx="12" cy="4" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="20" r="2"/></svg>
+        <span class="whitespace-nowrap">Safe Config</span>
+        <span id="stage-cfg-count" class="hidden rounded-lg border border-[#fbbf24]/40 bg-[#fbbf24]/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#fbbf24] tabular-nums lg:ml-auto lg:inline">1</span>
+      </button>
+      <button type="button" role="tab" data-stage-tab="setup" aria-selected="false"
+        class="stage-tab cs-btn-tactile flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-[#a1a1aa] hover:bg-[#151519] hover:text-[#fafafa] sm:px-2.5 lg:justify-start">
+        <svg class="hidden size-3.5 shrink-0 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span class="whitespace-nowrap">Motor Setup</span>
       </button>
 
-      <span class="hidden px-2.5 pt-3 pb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717a] lg:block">
-        Tools
-      </span>
-      <button type="button" role="tab" data-stage-tab="foc" aria-selected="false"
-        class="stage-tab cs-btn-tactile flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#a1a1aa] hover:bg-[#151519] hover:text-[#fafafa]">
-        <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span class="flex-1 text-left">Setup &amp; FOC</span>
-      </button>
-      <button type="button" role="tab" data-stage-tab="firmware" aria-selected="false"
-        class="stage-tab cs-btn-tactile flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#a1a1aa] hover:bg-[#151519] hover:text-[#fafafa]">
-        <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
-        <span class="flex-1 text-left">Firmware &amp; SWD</span>
-      </button>
-      <button type="button" role="tab" data-stage-tab="terminal" aria-selected="false"
-        class="stage-tab cs-btn-tactile col-span-2 flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#a1a1aa] hover:bg-[#151519] hover:text-[#fafafa] sm:col-span-1">
-        <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
-        <span class="flex-1 text-left">Terminal</span>
-      </button>
-
-      <div class="mt-auto hidden space-y-1.5 rounded-lg border border-[#1e1e24] bg-[#111114] p-3 text-[11px] leading-relaxed text-[#a1a1aa] lg:block">
-        <div class="flex items-center justify-between font-mono text-[10px] text-[#fafafa]">
-          <span>BENCH PREVIEW</span>
-          <span class="text-[#34d399]">LIVE</span>
-        </div>
-        <p>Mirrors the exact Focrun workbench layout and hardware safety rules.</p>
-      </div>
+      <p class="mt-auto hidden px-2.5 pb-1 text-[11px] leading-relaxed text-[#71717a] lg:block">
+        Interactive preview of the Focrun interface. Try the controls on the right.
+      </p>
     </aside>
 
-    <div class="min-w-0 bg-[#000000] p-4 sm:p-5">
-      <!-- PANEL 1: Live Dashboard -->
-      <div data-stage-panel="cockpit" class="space-y-3.5">
-        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+    <div class="min-w-0 bg-[#000000] p-4 sm:p-6">
+      <!-- VIEW 1: Live Dashboard -->
+      <div data-stage-panel="cockpit" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {dials.map((d) => (
-            <div class="flex flex-col items-center justify-between rounded-lg border border-[#1e1e24] bg-[linear-gradient(165deg,#141418,#0c0c0f_78%)] p-2.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:p-3">
+            <div class="flex flex-col items-center justify-between rounded-lg border border-[#1c1c22] bg-[linear-gradient(165deg,#131317,#0b0b0e_78%)] p-3 text-center">
               <span class="text-[11px] font-medium text-[#a1a1aa]">{d.label}</span>
-              <div class={d.large ? "relative my-1 aspect-[1.08] w-24 sm:w-40" : "relative my-1 aspect-[1.08] w-24 sm:w-28"}>
+              <div class={d.large ? "relative my-1.5 aspect-[1.08] w-24 sm:w-36" : "relative my-1.5 aspect-[1.08] w-24 sm:w-28"}>
                 <svg viewBox="0 0 100 100" class="h-full w-full" aria-hidden="true">
                   <g transform="rotate(135 50 50)">
-                    <circle cx="50" cy="50" r="41" pathLength="360" fill="none" stroke="#23232a" stroke-width="2.8" stroke-dasharray="270 90" />
-                    <circle id={`dial-arc-${d.id}`} cx="50" cy="50" r="41" pathLength="360" fill="none" stroke="#e4e4e7" stroke-width="3.0" stroke-dasharray="0 360" stroke-dashoffset="0" class="cs-dial-arc" />
+                    <circle cx="50" cy="50" r="41" pathLength="360" fill="none" stroke="#222228" stroke-width="2.6" stroke-dasharray="270 90" />
+                    <circle id={`dial-arc-${d.id}`} cx="50" cy="50" r="41" pathLength="360" fill="none" stroke="#e4e4e7" stroke-width="2.8" stroke-dasharray="0 360" stroke-dashoffset="0" class="cs-dial-arc" />
                   </g>
-                  <path d="M16.06 83.94 A48 48 0 1 1 83.94 83.94" pathLength="270" fill="none" stroke="#3f3f46" stroke-width="2.2" stroke-dasharray="0.7 8.3" />
+                  <path d="M16.06 83.94 A48 48 0 1 1 83.94 83.94" pathLength="270" fill="none" stroke="#36363e" stroke-width="2" stroke-dasharray="0.7 8.3" />
                   <g id={`dial-needle-${d.id}`} class="cs-dial-needle">
                     <rect x="49" y="5" width="2" height="10" rx="1" fill="#ffffff" />
                   </g>
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center pt-2">
-                  <span id={`dial-val-${d.id}`} class={d.large ? "text-xl font-semibold tracking-tight tabular-nums sm:text-4xl" : "text-lg font-semibold tracking-tight tabular-nums sm:text-xl"}>
+                  <span id={`dial-val-${d.id}`} class={d.large ? "text-xl font-semibold tracking-tight tabular-nums sm:text-3xl" : "text-lg font-semibold tracking-tight tabular-nums sm:text-xl"}>
                     {d.initial}
                   </span>
                   <span class="text-[11px] text-[#a1a1aa]">{d.unit}</span>
                 </div>
               </div>
-              <div class="flex w-full justify-between px-1.5 font-mono text-[10px] text-[#71717a] sm:px-2">
+              <div class="flex w-full justify-between px-1.5 font-mono text-[10px] text-[#71717a]">
                 <span>{d.min}</span>
                 <span>{d.max}</span>
               </div>
@@ -123,20 +93,11 @@ const dials = [
           ))}
         </div>
 
-        <!-- Live 60fps current trace -->
-        <div class="rounded-lg border border-[#1e1e24] bg-[#0a0a0c] px-3 py-2.5 sm:px-3.5">
-          <div class="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono text-[10px] text-[#a1a1aa]">
-            <span>CURRENT HISTORY</span>
-            <span id="hero-wave-label" class="text-[#fafafa]">+23.1 A · Discharge</span>
-          </div>
-          <canvas id="hero-scope" class="h-11 w-full sm:h-12" aria-label="Live battery current waveform"></canvas>
-        </div>
-
-        <div class="flex flex-col gap-3 rounded-lg border border-[#1e1e24] bg-[#111114] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <div class="flex flex-col gap-3 rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div class="min-w-0 flex-1 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
-              <label for="hero-throttle" class="font-medium text-[#fafafa]">Bench load simulator</label>
-              <span id="hero-power-readout" class="font-mono text-[11px] text-[#a1a1aa] tabular-nums">Duty 39% · 1,141 W</span>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <label for="hero-throttle" class="font-medium text-[#fafafa]">Try throttle &amp; regenerative braking</label>
+              <span id="hero-power-readout" class="font-mono text-[11px] text-[#a1a1aa] tabular-nums">1,141 W · Discharge</span>
             </div>
             <input id="hero-throttle" type="range" min="-100" max="100" value="42" class="h-2 w-full cursor-pointer accent-white" />
           </div>
@@ -145,12 +106,12 @@ const dials = [
               ["Regen", -72],
               ["Coast", 0],
               ["Cruise", 42],
-              ["Peak", 98],
+              ["Full", 98],
             ].map(([name, val]) => (
               <button
                 type="button"
                 data-throttle-preset={val}
-                class={`preset-btn cs-btn-tactile h-9 rounded-lg border px-2 text-xs font-medium sm:h-8 sm:px-2.5 ${
+                class={`preset-btn cs-btn-tactile h-8.5 rounded-lg border px-2.5 text-xs font-medium ${
                   val === 42
                     ? "border-[#3f3f46] bg-[#202026] text-[#fafafa]"
                     : "border-[#1e1e24] bg-[#0a0a0c] text-[#a1a1aa] hover:text-[#fafafa]"
@@ -163,191 +124,108 @@ const dials = [
         </div>
       </div>
 
-      <!-- PANEL 2: Configuration & 4-Stage Verified Write -->
-      <div data-stage-panel="config" class="hidden space-y-3.5">
-        <div id="cfg-row" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#fbbf24]/40 bg-[#111114] px-4 py-3.5 transition-colors">
+      <!-- VIEW 2: Safe Config -->
+      <div data-stage-panel="config" class="hidden space-y-4">
+        <div id="cfg-row" class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#fbbf24]/35 bg-[#0e0e11] p-4 transition-colors">
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <span id="cfg-dot" class="size-2 rounded-full bg-[#fbbf24]"></span>
               <span class="text-sm font-semibold text-[#fafafa]">Motor Current Max</span>
-              <span id="cfg-badge" class="rounded-lg border border-[#fbbf24]/40 bg-[#fbbf24]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#fbbf24]">
-                Edited · Was 45 A
+              <span id="cfg-badge" class="rounded-lg border border-[#fbbf24]/40 bg-[#fbbf24]/12 px-2 py-0.5 text-[11px] font-medium text-[#fbbf24]">
+                Changed · Was 45 A
               </span>
             </div>
-            <p class="mt-0.5 font-mono text-xs text-[#a1a1aa]">l_current_max · FW 6.06 wire signature 0x9A42C1F0</p>
+            <p class="mt-1 text-xs text-[#a1a1aa]">Limits peak torque and heat sent to the motor phases.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <input id="cfg-slider" type="range" aria-label="Preview Motor Current Max" min="20" max="120" value="60" class="w-28 accent-white sm:w-36" />
-            <span id="cfg-value" class="w-16 rounded-lg border border-[#2e2e37] bg-[#17171c] px-2.5 py-1.5 text-center font-mono text-xs font-semibold text-[#fafafa] tabular-nums">
+          <div class="flex items-center gap-2.5">
+            <input id="cfg-slider" type="range" aria-label="Adjust Motor Current Max" min="20" max="120" value="60" class="w-28 accent-white sm:w-36" />
+            <span id="cfg-value" class="w-16 rounded-lg border border-[#2a2a32] bg-[#16161b] px-2.5 py-1.5 text-center font-mono text-xs font-semibold text-[#fafafa] tabular-nums">
               60 A
             </span>
-            <button id="cfg-reset" type="button" aria-label="Revert Motor Current Max" title="Revert to baseline"
+            <button id="cfg-reset" type="button" aria-label="Revert value" title="Revert to previous value"
               class="cs-btn-tactile inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#222228] bg-[#0a0a0c] text-[#a1a1aa] hover:text-[#fafafa]">
               <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
             </button>
           </div>
         </div>
 
-        <div class="rounded-lg border border-[#1e1e24] bg-[#111114] p-4">
+        <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] p-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="space-y-0.5">
-              <p class="text-xs font-semibold text-[#fafafa]">4-Stage Hardware Write Protocol</p>
-              <p class="text-xs text-[#a1a1aa]">Untouched firmware bytes are preserved verbatim. Run a simulated write to inspect each stage.</p>
+            <div>
+              <p class="text-sm font-medium text-[#fafafa]">Automatic backup &amp; readback verification</p>
+              <p class="mt-0.5 text-xs text-[#a1a1aa]">Only the values you edit are updated. Everything else stays untouched.</p>
             </div>
             <button id="cfg-verify-btn" type="button"
-              class="cs-btn-primary h-9 w-full rounded-lg bg-[#ffffff] px-3.5 text-xs font-semibold text-[#09090b] sm:w-auto">
-              Write to controller
+              class="cs-btn-primary h-9 w-full rounded-lg bg-[#ffffff] px-4 text-xs font-semibold text-[#09090b] sm:w-auto">
+              Save &amp; Verify
             </button>
           </div>
-          <ol class="mt-3.5 grid grid-cols-2 gap-2 font-mono text-[11px] sm:grid-cols-4">
+          <div class="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
             {[
-              ["1", "Re-read baseline"],
-              ["2", "Save local backup"],
-              ["3", "Send SET_MCCONF"],
+              ["1", "Check board"],
+              ["2", "Save backup"],
+              ["3", "Write setting"],
               ["4", "Verify readback"],
             ].map(([n, label]) => (
-              <li data-write-step={n} class="rounded-lg border border-[#1e1e24] bg-[#0a0a0c] px-2.5 py-2 text-[#71717a] transition-colors">
-                <span class="block text-[10px]">STEP 0{n}</span>
-                <span class="mt-0.5 block font-sans text-xs font-medium text-[#d4d4d8]">{label}</span>
-              </li>
+              <div data-write-step={n} class="rounded-lg border border-[#1c1c22] bg-[#0a0a0c] px-3 py-2 text-[#71717a] transition-colors">
+                <span class="font-mono text-[10px]">0{n}</span>
+                <span class="mt-0.5 block font-medium text-[#d4d4d8]">{label}</span>
+              </div>
             ))}
-          </ol>
-          <p id="cfg-status-line" class="mt-3 font-mono text-[11px] text-[#71717a]">
-            Draft has 1 staged change (45 A → 60 A). Click Write to controller to run the verified pipeline.
+          </div>
+          <p id="cfg-status-line" class="mt-3 text-xs text-[#a1a1aa]">
+            1 unsaved change ready to review (45 A → 60 A).
           </p>
         </div>
       </div>
 
-      <!-- PANEL 3: Setup & All-CAN FOC with Spin-Safety Gate -->
-      <div data-stage-panel="foc" class="hidden space-y-3.5">
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#fbbf24]/35 bg-[#fbbf24]/8 px-3.5 py-2.5 text-xs">
+      <!-- VIEW 3: Guided Motor Setup -->
+      <div data-stage-panel="setup" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#fbbf24]/30 bg-[#fbbf24]/6 px-4 py-3 text-xs">
           <label class="flex cursor-pointer items-center gap-2.5 font-medium text-[#fafafa]">
             <input id="foc-safety-gate" type="checkbox" class="size-4 accent-white" />
-            <span>Wheel / motor is clear to spin safely</span>
+            <span>Wheels are lifted and clear to spin safely</span>
           </label>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-2">
             <button id="foc-pulse-btn" type="button" disabled
-              class="cs-btn-tactile h-8 rounded-lg border border-[#2e2e37] bg-[#17171c] px-2.5 text-xs font-medium text-[#fafafa] disabled:cursor-not-allowed disabled:opacity-40">
-              Test 5% spin
+              class="cs-btn-tactile h-8 rounded-lg border border-[#2a2a32] bg-[#16161b] px-3 text-xs font-medium text-[#fafafa] disabled:cursor-not-allowed disabled:opacity-40">
+              Test spin
             </button>
             <button id="foc-invert-btn" type="button" disabled
-              class="cs-btn-tactile h-8 rounded-lg border border-[#2e2e37] bg-[#17171c] px-2.5 text-xs font-medium text-[#fafafa] disabled:cursor-not-allowed disabled:opacity-40">
-              Invert CAN 7
+              class="cs-btn-tactile h-8 rounded-lg border border-[#2a2a32] bg-[#16161b] px-3 text-xs font-medium text-[#fafafa] disabled:cursor-not-allowed disabled:opacity-40">
+              Flip Rear Direction
             </button>
           </div>
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
-          <div class="space-y-2 rounded-lg border border-[#1e1e24] bg-[#111114] p-3.5">
+          <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] p-4">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[#fafafa]">Local ESC · CAN ID 0</span>
-              <span class="rounded-lg bg-[#34d399]/15 px-2 py-0.5 font-mono text-[10px] text-[#34d399]">DETECTED</span>
+              <span class="text-sm font-semibold text-[#fafafa]">Front Motor</span>
+              <span class="rounded-lg bg-[#34d399]/15 px-2 py-0.5 text-[11px] font-medium text-[#34d399]">Detected</span>
             </div>
-            <div class="grid grid-cols-3 gap-1.5 font-mono text-[11px] text-[#fafafa]">
-              <span class="rounded-lg bg-[#000000] px-2 py-1">R 16.4 mΩ</span>
-              <span class="rounded-lg bg-[#000000] px-2 py-1">L 23.8 µH</span>
-              <span class="rounded-lg bg-[#000000] px-2 py-1">λ 5.20 mWb</span>
-            </div>
-            <p class="text-[11px] text-[#a1a1aa]">Hall table OK · <code class="text-[#e4e4e7]">m_invert_direction = false</code></p>
+            <p class="mt-2 text-xs text-[#a1a1aa]">FOC parameters &amp; Hall sensors calibrated automatically.</p>
+            <p class="mt-2 font-mono text-[11px] text-[#d4d4d8]">Direction: Forward</p>
           </div>
-          <div class="space-y-2 rounded-lg border border-[#1e1e24] bg-[#111114] p-3.5">
+          <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] p-4">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[#fafafa]">Rear ESC · CAN ID 7</span>
-              <span class="rounded-lg bg-[#34d399]/15 px-2 py-0.5 font-mono text-[10px] text-[#34d399]">DETECTED</span>
+              <span class="text-sm font-semibold text-[#fafafa]">Rear Motor (CAN)</span>
+              <span class="rounded-lg bg-[#34d399]/15 px-2 py-0.5 text-[11px] font-medium text-[#34d399]">Detected</span>
             </div>
-            <div class="grid grid-cols-3 gap-1.5 font-mono text-[11px] text-[#fafafa]">
-              <span class="rounded-lg bg-[#000000] px-2 py-1">R 16.7 mΩ</span>
-              <span class="rounded-lg bg-[#000000] px-2 py-1">L 24.1 µH</span>
-              <span class="rounded-lg bg-[#000000] px-2 py-1">λ 5.18 mWb</span>
-            </div>
-            <p class="text-[11px] text-[#a1a1aa]">Hall table OK · <code id="foc-can7-dir" class="text-[#e4e4e7]">m_invert_direction = false</code></p>
+            <p class="mt-2 text-xs text-[#a1a1aa]">Detected simultaneously over CAN in one guided run.</p>
+            <p id="foc-can7-dir" class="mt-2 font-mono text-[11px] text-[#d4d4d8]">Direction: Forward</p>
           </div>
         </div>
-        <p id="foc-status-msg" class="font-mono text-[11px] text-[#71717a]">
-          Confirm wheel clearance above to unlock live spin direction tests and direction inversion.
+
+        <p id="foc-status-msg" class="text-xs text-[#a1a1aa]">
+          Confirm wheel clearance above to test rotation or reverse a wheel in one click.
         </p>
-      </div>
-
-      <!-- PANEL 4: Firmware Guard & Black Magic SWD -->
-      <div data-stage-panel="firmware" class="hidden space-y-3.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" data-fw-image="match"
-              class="fw-img-btn cs-btn-tactile h-8 rounded-lg border border-[#3f3f46] bg-[#202026] px-2.5 font-mono text-[11px] text-[#fafafa]">
-              VESC_60_MK5_6.06.bin
-            </button>
-            <button type="button" data-fw-image="mismatch"
-              class="fw-img-btn cs-btn-tactile h-8 rounded-lg border border-[#1e1e24] bg-[#111114] px-2.5 font-mono text-[11px] text-[#a1a1aa] hover:text-[#fafafa]">
-              VESC_412_6.06.bin
-            </button>
-          </div>
-          <span id="fw-guard-badge" class="rounded-lg border border-[#34d399]/35 bg-[#34d399]/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#34d399]">
-            HARDWARE MATCH · READY
-          </span>
-        </div>
-
-        <div id="fw-guard-box" class="rounded-lg border border-[#1e1e24] bg-[#111114] p-3.5 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span id="fw-guard-title" class="font-medium text-[#fafafa]">Connected target: VESC 6 MkV (STM32F405RGT6)</span>
-            <span id="fw-guard-crc" class="font-mono text-[11px] text-[#34d399]">CRC16 0x4F2A</span>
-          </div>
-          <p id="fw-guard-desc" class="mt-1.5 text-[#a1a1aa]">
-            Filename matches the connected controller hardware name. Erase &amp; flash over direct USB or All-CAN is permitted.
-          </p>
-        </div>
-
-        <div class="space-y-2 rounded-lg border border-[#1e1e24] bg-[#111114] p-3.5 font-mono text-xs">
-          <div class="flex items-center justify-between text-[#a1a1aa]">
-            <span>SWD Recovery · COMM_BM_CONNECT</span>
-            <span class="text-[#34d399]">STM32F405 LOCKED</span>
-          </div>
-          <pre class="overflow-x-auto rounded-lg bg-[#000000] p-3 text-[11px] leading-relaxed text-[#d4d4d8]">0x08000000: 00 00 02 20 8D 01 00 08  41 02 00 08 45 02 00 08
-0x08000010: 49 02 00 08 4D 02 00 08  51 02 00 08 00 00 00 00</pre>
-        </div>
-      </div>
-
-      <!-- PANEL 5: VESC Terminal -->
-      <div data-stage-panel="terminal" class="hidden space-y-3">
-        <div class="flex flex-wrap gap-1.5">
-          {["hw_status", "foc_status", "can_devs", "faults"].map((cmd, idx) => (
-            <button
-              type="button"
-              data-term-cmd={cmd}
-              class={`term-cmd-btn cs-btn-tactile h-8 rounded-lg border px-2.5 font-mono text-xs ${
-                idx === 0
-                  ? "border-[#3f3f46] bg-[#202026] text-[#fafafa]"
-                  : "border-[#1e1e24] bg-[#111114] text-[#a1a1aa] hover:text-[#fafafa]"
-              }`}
-            >
-              &gt; {cmd}
-            </button>
-          ))}
-        </div>
-        <pre id="term-output" class="min-h-40 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-[#1e1e24] bg-[#0a0a0c] p-3.5 font-mono text-[11px] leading-relaxed text-[#e4e4e7] sm:whitespace-pre sm:p-4 sm:text-xs"></pre>
-      </div>
-
-      <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#1e1e24] pt-3 text-[11px] text-[#71717a]">
-        <span class="inline-flex items-center gap-1.5 text-[#a1a1aa]">
-          <span class="size-1.5 rounded-full bg-[#34d399]" aria-hidden="true"></span>
-          Shared Rust protocol core across WebAssembly, Desktop, Android, iOS &amp; CLI
-        </span>
-        <span class="font-mono">0 external API calls</span>
       </div>
     </div>
   </div>
 </div>
 
 <script>
-  const TERMINAL_REPLIES: Record<string, string> = {
-    hw_status: "vesc> hw_status\nFirmware: 6.06 (VESC 6 MkV)\nUUID: 34 00 42 00 18 51 39 33 35 37 36 30\nVin: 50.4 V · Temp FET: 31.2 °C · Temp Motor: 36.8 °C\nFault: FAULT_CODE_NONE",
-    foc_status: "vesc> foc_status\nFOC Mode: Sensorless + Hall Hybrid\nR: 16.4 mΩ · L: 23.8 µH · λ: 5.20 mWb\nObserver: Ortega Original · Switching: 25.0 kHz",
-    can_devs: "vesc> can_devs\nScanning CAN bus (500 kbps)...\n  [Local]  ID 0  · VESC 6 MkV (FW 6.06)\n  [Remote] ID 7  · VESC 6 MkV (FW 6.06)\n  [Remote] ID 12 · ENNOID-BMS-12S",
-    faults: "vesc> faults\nActive faults: 0\nLast recorded fault: none since boot (uptime 00:42:18)",
-  };
-
-  let targetCurrent = 23.1;
-  const scopeSamples = new Array<number>(96).fill(23.1);
-
   function updateDial(id: string, value: number, min: number, max: number, opts: { bipolar?: boolean; thermal?: boolean }) {
     const start = ((0 - min) / (max - min)) * 270;
     const clamped = Math.min(max, Math.max(min, value));
@@ -379,12 +257,10 @@ const dials = [
   function renderThrottle(throttle: number) {
     const speedKmh = Math.max(0, throttle > 0 ? throttle * 0.56 : Math.abs(throttle) * 0.24);
     const battCurrent = throttle >= 0 ? throttle * 0.55 : throttle * 0.36;
-    targetCurrent = battCurrent;
     const voltage = 50.4 - battCurrent * 0.045;
     const powerW = voltage * battCurrent;
     const fetTemp = 31 + Math.abs(throttle) * 0.56;
     const motorTemp = 36 + Math.abs(throttle) * 0.48;
-    const dutyPct = throttle * 0.92;
 
     updateDial("curr", battCurrent, -60, 60, { bipolar: true });
     updateDial("speed", speedKmh, 0, 65, {});
@@ -392,88 +268,23 @@ const dials = [
     updateDial("motor", motorTemp, 0, 110, { thermal: true });
 
     const readout = document.getElementById("hero-power-readout");
-    if (readout) readout.textContent = `Duty ${dutyPct.toFixed(0)}% · ${Math.round(powerW).toLocaleString()} W`;
-    const waveLabel = document.getElementById("hero-wave-label");
-    if (waveLabel) {
-      const sign = battCurrent > 0.1 ? "+" : "";
-      const mode = battCurrent < -0.5 ? "Regen braking" : battCurrent > 0.5 ? "Discharge" : "Idle / Coast";
-      waveLabel.textContent = `${sign}${battCurrent.toFixed(1)} A · ${mode}`;
-      waveLabel.style.color = battCurrent < -0.5 ? "#34d399" : "#fafafa";
+    if (readout) {
+      const mode = battCurrent < -0.5 ? "Regen braking" : battCurrent > 0.5 ? "Discharge" : "Coasting";
+      readout.textContent = `${Math.round(powerW).toLocaleString()} W · ${mode}`;
+      readout.style.color = battCurrent < -0.5 ? "#34d399" : "#a1a1aa";
     }
     const sv = document.getElementById("strip-voltage");
     const sf = document.getElementById("strip-fet");
     const sc = document.getElementById("strip-curr");
     if (sv) sv.textContent = `${voltage.toFixed(1)} V`;
     if (sf) {
-      sf.textContent = `${fetTemp.toFixed(0)} °C FET`;
+      sf.textContent = `${fetTemp.toFixed(0)} °C`;
       sf.style.color = fetTemp >= 85 ? "#f87171" : fetTemp >= 70 ? "#fbbf24" : "#a1a1aa";
     }
     if (sc) {
       sc.textContent = `${battCurrent.toFixed(1)} A`;
       sc.style.color = battCurrent < -0.5 ? "#34d399" : "#a1a1aa";
     }
-  }
-
-  // Smooth 60fps canvas trace
-  const canvas = document.getElementById("hero-scope") as HTMLCanvasElement | null;
-  if (canvas) {
-    const ctx = canvas.getContext("2d");
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let phase = 0;
-    const drawScope = () => {
-      if (!ctx) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = canvas.clientWidth || 500;
-      const h = canvas.clientHeight || 48;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-
-      phase += 0.14;
-      const last = scopeSamples[scopeSamples.length - 1];
-      const ripple = Math.sin(phase) * (Math.abs(targetCurrent) * 0.025 + 0.35);
-      const next = last + (targetCurrent + ripple - last) * 0.22;
-      scopeSamples.shift();
-      scopeSamples.push(next);
-
-      const mid = h / 2;
-      ctx.strokeStyle = "rgba(255,255,255,0.08)";
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 4]);
-      ctx.beginPath();
-      ctx.moveTo(0, mid);
-      ctx.lineTo(w, mid);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      const lineColor = next < -0.5 ? "#34d399" : "#e4e4e7";
-      const fillGrad = ctx.createLinearGradient(0, 0, 0, h);
-      fillGrad.addColorStop(0, next < -0.5 ? "rgba(52,211,153,0.16)" : "rgba(228,228,231,0.12)");
-      fillGrad.addColorStop(1, "rgba(0,0,0,0)");
-
-      ctx.beginPath();
-      scopeSamples.forEach((v, i) => {
-        const x = (i / (scopeSamples.length - 1)) * w;
-        const y = mid - (v / 62) * (mid - 4);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.strokeStyle = lineColor;
-      ctx.lineWidth = 1.65;
-      ctx.stroke();
-
-      ctx.lineTo(w, mid);
-      ctx.lineTo(0, mid);
-      ctx.closePath();
-      ctx.fillStyle = fillGrad;
-      ctx.fill();
-
-      if (!reduced) requestAnimationFrame(drawScope);
-    };
-    requestAnimationFrame(drawScope);
   }
 
   const throttleInput = document.getElementById("hero-throttle") as HTMLInputElement | null;
@@ -497,20 +308,9 @@ const dials = [
   document.querySelectorAll<HTMLButtonElement>(".preset-btn").forEach((btn) => {
     btn.addEventListener("click", () => setThrottleValue(Number(btn.dataset.throttlePreset ?? 0)));
   });
-  document.getElementById("strip-estop")?.addEventListener("click", () => {
-    setThrottleValue(0);
-    const fault = document.getElementById("strip-fault");
-    if (fault) {
-      fault.textContent = "E-Stop (5 s lockout)";
-      fault.style.color = "#f87171";
-      setTimeout(() => {
-        fault.textContent = "No fault";
-        fault.style.color = "";
-      }, 2200);
-    }
-  });
+  document.getElementById("strip-estop")?.addEventListener("click", () => setThrottleValue(0));
 
-  // Workspace tabs
+  // Tabs
   document.querySelectorAll<HTMLButtonElement>(".stage-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
       const target = btn.dataset.stageTab;
@@ -527,7 +327,7 @@ const dials = [
     });
   });
 
-  // Configuration 4-Stage Verified Write
+  // Safe Config
   let baselineCurrent = 45;
   const cfgSlider = document.getElementById("cfg-slider") as HTMLInputElement | null;
   const cfgValue = document.getElementById("cfg-value");
@@ -541,7 +341,7 @@ const dials = [
   function resetWriteSteps() {
     writeSteps.forEach((step) => {
       step.classList.remove("border-[#34d399]/40", "bg-[#34d399]/10", "text-[#34d399]");
-      step.classList.add("border-[#1e1e24]", "bg-[#0a0a0c]", "text-[#71717a]");
+      step.classList.add("border-[#1c1c22]", "bg-[#0a0a0c]", "text-[#71717a]");
     });
   }
 
@@ -549,19 +349,19 @@ const dials = [
     if (cfgValue) cfgValue.textContent = `${val} A`;
     const changed = val !== baselineCurrent;
     cfgBadge?.classList.toggle("hidden", !changed);
-    if (cfgBadge) cfgBadge.textContent = `Edited · Was ${baselineCurrent} A`;
+    if (cfgBadge) cfgBadge.textContent = `Changed · Was ${baselineCurrent} A`;
     if (cfgDot) cfgDot.style.background = changed ? "#fbbf24" : "#34d399";
     if (cfgRow) {
-      cfgRow.classList.toggle("border-[#fbbf24]/40", changed);
-      cfgRow.classList.toggle("border-[#1e1e24]", !changed);
+      cfgRow.classList.toggle("border-[#fbbf24]/35", changed);
+      cfgRow.classList.toggle("border-[#1c1c22]", !changed);
     }
-    cfgCount?.classList.toggle("hidden", !changed);
+    if (cfgCount) cfgCount.style.visibility = changed ? "visible" : "hidden";
     resetWriteSteps();
     if (cfgStatus) {
-      cfgStatus.style.color = "#71717a";
+      cfgStatus.style.color = "#a1a1aa";
       cfgStatus.textContent = changed
-        ? `Draft has 1 staged change (${baselineCurrent} A → ${val} A). Click Write to controller to run the verified pipeline.`
-        : `Draft matches controller baseline (${baselineCurrent} A). Move the slider to stage an edit.`;
+        ? `1 unsaved change ready to review (${baselineCurrent} A → ${val} A).`
+        : `Matches your controller (${baselineCurrent} A). Move the slider to try editing.`;
     }
   };
 
@@ -576,27 +376,27 @@ const dials = [
     resetWriteSteps();
     writeSteps.forEach((step, idx) => {
       setTimeout(() => {
-        step.classList.remove("border-[#1e1e24]", "bg-[#0a0a0c]", "text-[#71717a]");
+        step.classList.remove("border-[#1c1c22]", "bg-[#0a0a0c]", "text-[#71717a]");
         step.classList.add("border-[#34d399]/40", "bg-[#34d399]/10", "text-[#34d399]");
         if (idx === writeSteps.length - 1) {
           baselineCurrent = val;
           if (cfgBadge) cfgBadge.classList.add("hidden");
           if (cfgDot) cfgDot.style.background = "#34d399";
           if (cfgRow) {
-            cfgRow.classList.remove("border-[#fbbf24]/40");
-            cfgRow.classList.add("border-[#1e1e24]");
+            cfgRow.classList.remove("border-[#fbbf24]/35");
+            cfgRow.classList.add("border-[#1c1c22]");
           }
-          cfgCount?.classList.add("hidden");
+          if (cfgCount) cfgCount.style.visibility = "hidden";
           if (cfgStatus) {
             cfgStatus.style.color = "#34d399";
-            cfgStatus.textContent = `Controller acknowledged SET_MCCONF (${val} A) and byte-for-byte readback verified.`;
+            cfgStatus.textContent = `Saved (${val} A), backed up locally, and verified by readback.`;
           }
         }
-      }, idx * 160);
+      }, idx * 140);
     });
   });
 
-  // Setup & FOC spin safety gate
+  // Guided Motor Setup
   const safetyGate = document.getElementById("foc-safety-gate") as HTMLInputElement | null;
   const pulseBtn = document.getElementById("foc-pulse-btn") as HTMLButtonElement | null;
   const invertBtn = document.getElementById("foc-invert-btn") as HTMLButtonElement | null;
@@ -609,79 +409,26 @@ const dials = [
     if (pulseBtn) pulseBtn.disabled = !armed;
     if (invertBtn) invertBtn.disabled = !armed;
     if (focMsg) {
-      focMsg.style.color = armed ? "#e4e4e7" : "#71717a";
+      focMsg.style.color = armed ? "#e4e4e7" : "#a1a1aa";
       focMsg.textContent = armed
-        ? "Spin-safety gate confirmed. You can pulse 5% duty or invert CAN 7 direction."
-        : "Confirm wheel clearance above to unlock live spin direction tests and direction inversion.";
+        ? "Safety confirmed. You can run a gentle spin check or flip the rear wheel direction."
+        : "Confirm wheel clearance above to test rotation or reverse a wheel in one click.";
     }
   });
 
   pulseBtn?.addEventListener("click", () => {
     if (focMsg) {
       focMsg.style.color = "#34d399";
-      focMsg.textContent = `5% duty pulse sent to CAN 0 & CAN 7 (CAN 7 direction: ${can7Inverted ? "inverted" : "normal"}).`;
+      focMsg.textContent = `Gentle 5% spin check complete (Rear motor: ${can7Inverted ? "Reversed" : "Forward"}).`;
     }
   });
 
   invertBtn?.addEventListener("click", () => {
     can7Inverted = !can7Inverted;
-    if (can7Dir) can7Dir.textContent = `m_invert_direction = ${can7Inverted}`;
+    if (can7Dir) can7Dir.textContent = `Direction: ${can7Inverted ? "Reversed" : "Forward"}`;
     if (focMsg) {
       focMsg.style.color = "#fbbf24";
-      focMsg.textContent = `Staged m_invert_direction = ${can7Inverted} on CAN ID 7. Ready for verified write.`;
+      focMsg.textContent = `Rear motor direction set to ${can7Inverted ? "Reversed" : "Forward"} and ready to save.`;
     }
-  });
-
-  // Firmware target guard
-  document.querySelectorAll<HTMLButtonElement>(".fw-img-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const ok = btn.dataset.fwImage === "match";
-      document.querySelectorAll<HTMLButtonElement>(".fw-img-btn").forEach((other) => {
-        const active = other === btn;
-        other.classList.toggle("border-[#3f3f46]", active);
-        other.classList.toggle("bg-[#202026]", active);
-        other.classList.toggle("text-[#fafafa]", active);
-        other.classList.toggle("border-[#1e1e24]", !active);
-        other.classList.toggle("bg-[#111114]", !active);
-        other.classList.toggle("text-[#a1a1aa]", !active);
-      });
-      const badge = document.getElementById("fw-guard-badge");
-      const crc = document.getElementById("fw-guard-crc");
-      const desc = document.getElementById("fw-guard-desc");
-      if (badge) {
-        badge.textContent = ok ? "HARDWARE MATCH · READY" : "MISMATCH · FLASH BLOCKED";
-        badge.className = ok
-          ? "rounded-lg border border-[#34d399]/35 bg-[#34d399]/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#34d399]"
-          : "rounded-lg border border-[#f87171]/40 bg-[#f87171]/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#f87171]";
-      }
-      if (crc) {
-        crc.textContent = ok ? "CRC16 0x4F2A" : "Expected HW 60_MK5";
-        crc.style.color = ok ? "#34d399" : "#f87171";
-      }
-      if (desc) {
-        desc.textContent = ok
-          ? "Filename matches the connected controller hardware name. Erase & flash over direct USB or All-CAN is permitted."
-          : "Refusing to erase flash: VESC_412_6.06.bin targets HW 4.12, not the connected VESC 6 MkV controller.";
-      }
-    });
-  });
-
-  // Terminal commands
-  const termOut = document.getElementById("term-output");
-  if (termOut) termOut.textContent = TERMINAL_REPLIES.hw_status;
-  document.querySelectorAll<HTMLButtonElement>(".term-cmd-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const cmd = btn.dataset.termCmd || "hw_status";
-      if (termOut) termOut.textContent = TERMINAL_REPLIES[cmd] ?? "";
-      document.querySelectorAll<HTMLButtonElement>(".term-cmd-btn").forEach((other) => {
-        const active = other === btn;
-        other.classList.toggle("bg-[#202026]", active);
-        other.classList.toggle("border-[#3f3f46]", active);
-        other.classList.toggle("text-[#fafafa]", active);
-        other.classList.toggle("bg-[#111114]", !active);
-        other.classList.toggle("border-[#1e1e24]", !active);
-        other.classList.toggle("text-[#a1a1aa]", !active);
-      });
-    });
   });
 </script>

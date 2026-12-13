@@ -1,265 +1,237 @@
 ---
-const chapters = [
+const areas = [
   {
-    id: "foc",
-    num: "01",
-    shortLabel: "01 · All-CAN FOC",
-    title: "Guided All-CAN FOC & Spin Direction Check",
-    body: "Configure single motors or dual/4WD CAN setups in one guided workflow. Measure phase R/L, open-loop flux linkage, Hall tables, and encoders behind explicit spin-safety gates — then verify rotation with a 5% duty pulse and invert m_invert_direction in one click.",
-    meta: "COMM_DETECT_APPLY_ALL_FOC · COMM_DETECT_HALL_FOC · COMM_DETECT_ENCODER",
+    id: "setup",
+    tab: "Motor Setup",
+    title: "Detect one motor or a whole drivetrain in minutes",
+    summary: "Run guided FOC motor detection for single, dual, or 4WD CAN setups. Calibrate Hall sensors, encoders, battery cutoffs, and throttle endpoints with built-in spin safety checks.",
+    points: [
+      "Single & All-CAN automatic motor detection",
+      "One-click spin check and direction flip",
+      "Guided PPM / ADC remote calibration & battery calculator",
+    ],
   },
   {
-    id: "firmware",
-    num: "02",
-    shortLabel: "02 · Firmware & SWD",
-    title: "Hardware-Matched Firmware, Bootloaders & SWD",
-    body: "Never accidentally flash the wrong binary. Focrun checks image filenames against the connected controller's hardware name, supports single & All-CAN application/bootloader updates, and turns any working VESC into a Black Magic SWD probe to unbrick dead boards.",
-    meta: "Hardware match guard · All-CAN broadcast · COMM_BM_* SWD recovery",
+    id: "config",
+    tab: "Configuration",
+    title: "Find any setting instantly. Never lose a working tune.",
+    summary: "Search across motor, application, and custom settings with ⌘K. Save vehicle profiles, import existing VESC Tool XML or legacy backup files, and review every diff before writing.",
+    points: [
+      "Instant search across 76 official firmware schemas (3.55 – 8.x)",
+      "Automatic local backup before every write",
+      "Full compatibility with VESC Tool XML & .conf backups",
+    ],
   },
   {
-    id: "gnss",
-    num: "03",
-    shortLabel: "03 · GNSS & FFT",
-    title: "Offline GNSS Route Maps, FFT & Phase Waveforms",
-    body: "Inspect high-rate motor phase currents via COMM_SAMPLE_PRINT with Hann-windowed FFT and 15-tap Hamming FIR filtering. Scrub CSV ride logs, browse and upload to controller SD cards, and plot color-coded Web-Mercator GPS routes completely offline.",
-    meta: "Web-Mercator SVG map · Hann FFT · Hamming FIR · SD readback",
+    id: "telemetry",
+    tab: "Telemetry & Logs",
+    title: "Live graphs, ride logs, and offline GPS maps",
+    summary: "Monitor speed, power, battery, BMS cell voltages, and IMU attitude in real time. Record CSV rides, browse your controller's SD card, and review GPS routes without an internet connection.",
+    points: [
+      "Real-time dashboard, oscilloscope, and phase FFT analysis",
+      "BMS cell-balance monitor & IMU calibration",
+      "Offline CSV log scrubbing and GPS route replay",
+    ],
   },
   {
-    id: "qml",
-    num: "04",
-    shortLabel: "04 · LispBM & QML",
-    title: "LispBM IDE, .vescpkg Builder & Live QML Runner",
-    body: "Write, deploy, start/stop, and evaluate interactive LispBM REPL expressions alongside live VM CPU and heap metrics. Package .vescpkg bundles locally and preview QML user interfaces inside a static-safe sandboxed runner with live controller bindings.",
-    meta: "COMM_LISP_REPL_CMD · .vescpkg heatshrink · Sandboxed QML runtime",
+    id: "advanced",
+    tab: "Firmware & Advanced",
+    title: "Everything power users expect — ready when you need it",
+    summary: "Update single or All-CAN firmware with hardware-match protection, inspect live CAN traffic with DBC files, run LispBM scripts & QML packages, or unbrick boards over Black Magic SWD.",
+    points: [
+      "Hardware-verified firmware & bootloader flashing + SWD recovery",
+      "CAN bus scanner, raw frame sender, and .dbc signal decoder",
+      "LispBM editor & REPL, .vescpkg builder, QML runner, and VESC Terminal",
+    ],
   },
+];
+
+const facts = [
+  ["76", "Supported firmware schemas"],
+  ["8.9 MB", "Native desktop install"],
+  ["100%", "Local & offline capable"],
+  ["GPL-3.0", "Free & open source"],
 ];
 ---
 
-<section id="capabilities" class="border-t border-[#1e1e24]">
-  <div class="cs-rail-container px-4 py-14 sm:px-8 sm:py-24">
-    <div class="max-w-2xl">
-      <div class="font-mono text-[11px] uppercase tracking-[0.12em] text-[#71717a]">01 · Workflows</div>
-      <h2 class="mt-2.5 text-balance text-2xl font-semibold tracking-[-0.035em] text-[#fafafa] sm:text-4xl">
-        Engineered for real benches, not mockups.
-      </h2>
-    </div>
+<section id="product" class="border-t border-[#18181d]">
+  <div class="cs-rail-container px-5 py-16 sm:px-8 sm:py-28">
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <div class="max-w-xl">
+        <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-[#71717a]">Product</p>
+        <h2 class="mt-3 text-balance text-2xl font-semibold tracking-[-0.035em] text-[#fafafa] sm:text-4xl">
+          Simple on the surface. Complete underneath.
+        </h2>
+      </div>
 
-    <!-- Mobile chapter selector pills -->
-    <div class="mt-6 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:hidden" role="tablist" aria-label="Capability chapters">
-      {chapters.map((c, idx) => (
-        <button
-          type="button"
-          role="tab"
-          data-mobile-chapter={c.id}
-          aria-selected={idx === 0 ? "true" : "false"}
-          class={`mobile-chapter-btn cs-btn-tactile h-9 rounded-lg border px-2.5 text-left font-mono text-[11px] font-medium ${
-            idx === 0
-              ? "border-[#3f3f46] bg-[#202026] text-[#fafafa]"
-              : "border-[#1e1e24] bg-[#0a0a0c] text-[#a1a1aa]"
-          }`}
-        >
-          {c.shortLabel}
-        </button>
-      ))}
-    </div>
-
-    <div class="mt-4 grid gap-6 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-10">
-      <!-- Left: Desktop scroll/click chapters -->
-      <div class="hidden space-y-2 lg:block">
-        {chapters.map((c, idx) => (
+      <!-- Clean horizontal tab switcher -->
+      <div class="cs-no-scrollbar -mx-5 flex shrink-0 gap-1.5 overflow-x-auto px-5 sm:mx-0 sm:flex-nowrap sm:overflow-visible sm:px-0" role="tablist" aria-label="Product areas">
+        {areas.map((a, idx) => (
           <button
             type="button"
-            data-chapter-trigger={c.id}
-            data-active={idx === 0 ? "true" : "false"}
-            class="cs-chapter w-full cursor-pointer px-5 py-5 text-left transition-colors hover:bg-[#0a0a0c]"
+            role="tab"
+            data-area-tab={a.id}
+            aria-selected={idx === 0 ? "true" : "false"}
+            class={`area-tab cs-btn-tactile h-9 shrink-0 rounded-lg border px-3.5 text-xs font-medium ${
+              idx === 0
+                ? "border-[#3f3f46] bg-[#202026] text-[#fafafa]"
+                : "border-[#1e1e24] bg-[#0a0a0c] text-[#a1a1aa] hover:text-[#fafafa]"
+            }`}
           >
-            <div class="font-mono text-xs text-[#a1a1aa]">{c.num}</div>
-            <h3 class="mt-1.5 text-lg font-semibold tracking-tight text-[#fafafa]">{c.title}</h3>
-            <p class="mt-2 text-sm leading-relaxed text-[#a1a1aa]">{c.body}</p>
-            <p class="mt-3 font-mono text-[11px] text-[#71717a]">{c.meta}</p>
+            {a.tab}
           </button>
         ))}
       </div>
-
-      <!-- Right: Sticky live instrumentation viewport -->
-      <div class="min-w-0 space-y-4 lg:sticky lg:top-20">
-        <div class="min-w-0 lg:hidden">
-          {chapters.map((c, idx) => (
-            <div data-mobile-copy={c.id} class={idx === 0 ? "space-y-2" : "hidden space-y-2"}>
-              <h3 class="text-base font-semibold tracking-tight text-[#fafafa]">{c.title}</h3>
-              <p class="text-sm leading-relaxed text-[#a1a1aa]">{c.body}</p>
-              <p class="break-words font-mono text-[10px] leading-relaxed text-[#71717a]">{c.meta}</p>
-            </div>
-          ))}
-        </div>
-        <div class="min-w-0 overflow-hidden rounded-lg border border-[#24242c] bg-[#0a0a0c] shadow-[0_24px_70px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.05)]">
-          <!-- Panel 01: FOC -->
-          <div data-chapter-view="foc" class="cs-scroll-panel min-w-0 p-4 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1e1e24] pb-3.5 text-xs">
-              <span class="font-medium text-[#fafafa]">All-CAN Auto FOC · Dual Drive</span>
-              <span class="rounded-lg bg-[#fbbf24]/15 px-2 py-0.5 font-mono text-[10px] text-[#fbbf24]">WHEELS CLEAR CHECKED</span>
-            </div>
-            <div class="mt-4 grid gap-3 sm:grid-cols-2">
-              <div class="rounded-lg border border-[#1e1e24] bg-[#111114] p-3.5">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-semibold">Front ESC · ID 0</span>
-                  <span class="font-mono text-[10px] text-[#34d399]">OK</span>
-                </div>
-                <dl class="mt-3 grid grid-cols-3 gap-2 font-mono text-[11px]">
-                  <div><dt class="text-[#71717a]">R</dt><dd class="mt-0.5 text-[#fafafa]">16.4mΩ</dd></div>
-                  <div><dt class="text-[#71717a]">L</dt><dd class="mt-0.5 text-[#fafafa]">23.8µH</dd></div>
-                  <div><dt class="text-[#71717a]">λ</dt><dd class="mt-0.5 text-[#fafafa]">5.2mWb</dd></div>
-                </dl>
-              </div>
-              <div class="rounded-lg border border-[#1e1e24] bg-[#111114] p-3.5">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-semibold">Rear ESC · ID 7</span>
-                  <span class="font-mono text-[10px] text-[#34d399]">OK</span>
-                </div>
-                <dl class="mt-3 grid grid-cols-3 gap-2 font-mono text-[11px]">
-                  <div><dt class="text-[#71717a]">R</dt><dd class="mt-0.5 text-[#fafafa]">16.6mΩ</dd></div>
-                  <div><dt class="text-[#71717a]">L</dt><dd class="mt-0.5 text-[#fafafa]">24.0µH</dd></div>
-                  <div><dt class="text-[#71717a]">λ</dt><dd class="mt-0.5 text-[#fafafa]">5.18mWb</dd></div>
-                </dl>
-              </div>
-            </div>
-            <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1e1e24] bg-[#000000] px-3.5 py-3 text-xs">
-              <span class="text-[#a1a1aa]">Direction check: 5% duty pulse verified</span>
-              <span class="font-mono text-[#fafafa]">m_invert_direction = true (ID 7)</span>
-            </div>
-          </div>
-
-          <!-- Panel 02: Firmware & SWD -->
-          <div data-chapter-view="firmware" class="cs-scroll-panel hidden min-w-0 p-4 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1e1e24] pb-3.5 text-xs">
-              <span class="font-medium text-[#fafafa]">Firmware &amp; SWD Programmer</span>
-              <span class="rounded-lg bg-[#34d399]/15 px-2 py-0.5 font-mono text-[10px] text-[#34d399]">EXACT HARDWARE MATCH</span>
-            </div>
-            <div class="mt-4 min-w-0 space-y-3 font-mono text-xs">
-              <div class="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[#1e1e24] bg-[#111114] px-3 py-2.5">
-                <span class="truncate text-[#fafafa]">VESC_60_MK5_6.06.bin</span>
-                <span class="shrink-0 text-[#34d399]">CRC 0x4F2A · Verified</span>
-              </div>
-              <pre class="max-w-full overflow-x-auto rounded-lg border border-[#1e1e24] bg-[#000000] p-3 text-[11px] leading-relaxed text-[#d4d4d8]">[SWD] COMM_BM_CONNECT → STM32F405RGT6 (OK)
-[SWD] 0x08000000: 00 00 02 20 8D 01 00 08 41 02 00 08
-[SWD] Erasing application flash across CAN 0, 7…
-[SWD] Bootloader verified · Ready to reboot</pre>
-            </div>
-          </div>
-
-          <!-- Panel 03: GNSS & FFT -->
-          <div data-chapter-view="gnss" class="cs-scroll-panel hidden min-w-0 p-4 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1e1e24] pb-3.5 text-xs">
-              <span class="font-medium text-[#fafafa]">Offline GNSS Route &amp; Phase FFT</span>
-              <span class="font-mono text-[10px] text-[#a1a1aa]">14.8 km · 420 Hz peak</span>
-            </div>
-            <div class="mt-4 grid gap-3">
-              <div class="rounded-lg border border-[#1e1e24] bg-[#000000] p-3.5">
-                <svg viewBox="0 0 360 110" class="h-28 w-full" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="scrollRouteGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stop-color="#34d399" />
-                      <stop offset="55%" stop-color="#fbbf24" />
-                      <stop offset="100%" stop-color="#f87171" />
-                    </linearGradient>
-                  </defs>
-                  <g stroke="rgba(255,255,255,0.05)" stroke-width="1">
-                    <line x1="0" y1="36" x2="360" y2="36" />
-                    <line x1="0" y1="74" x2="360" y2="74" />
-                    <line x1="120" y1="0" x2="120" y2="110" />
-                    <line x1="240" y1="0" x2="240" y2="110" />
-                  </g>
-                  <path d="M18 86 C 68 84, 82 22, 146 34 C 204 46, 224 92, 276 62 C 306 44, 320 20, 342 26" fill="none" stroke="url(#scrollRouteGrad)" stroke-width="3" stroke-linecap="round" />
-                  <circle cx="18" cy="86" r="4" fill="#34d399" />
-                  <circle cx="342" cy="26" r="4" fill="#f87171" />
-                  <circle cx="276" cy="62" r="7" fill="rgba(255,255,255,0.22)" class="cs-pulse" />
-                  <circle cx="276" cy="62" r="3.5" fill="#ffffff" />
-                </svg>
-              </div>
-              <div class="flex h-16 items-end gap-1.5 rounded-lg border border-[#1e1e24] bg-[#000000] px-3.5 py-2.5">
-                {[14, 22, 92, 46, 24, 62, 34, 18, 28, 48, 22, 15, 26, 18, 12, 20].map((h, i) => (
-                  <div class="flex-1 rounded-sm" style={`height:${h}%;background:${i === 2 ? "#34d399" : "#e4e4e7"};opacity:${i === 2 ? 1 : 0.36}`} />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <!-- Panel 04: LispBM & QML -->
-          <div data-chapter-view="qml" class="cs-scroll-panel hidden min-w-0 p-4 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1e1e24] pb-3.5 text-xs">
-              <span class="font-medium text-[#fafafa]">LispBM REPL &amp; Sandboxed QML UI</span>
-              <span class="font-mono text-[10px] text-[#34d399]">CPU 4.2% · HEAP 18%</span>
-            </div>
-            <div class="mt-4 min-w-0 space-y-3">
-              <pre class="max-w-full overflow-x-auto rounded-lg border border-[#1e1e24] bg-[#000000] p-3 font-mono text-[11px] leading-relaxed text-[#a1a1aa]"><span class="text-[#fafafa]">lbm&gt;</span> (defun pack-watts () (* (get-vin) (get-current-in)))
-<span class="text-[#fafafa]">lbm&gt;</span> (pack-watts)
-<span class="text-[#34d399]">=&gt; 1141.32</span></pre>
-              <div class="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[#1e1e24] bg-[#111114] px-3 py-2.5 text-xs">
-                <span class="text-[#a1a1aa]">QML package preview: 6 elements active</span>
-                <span class="font-mono text-[#fafafa]">.vescpkg verified</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
+
+    <!-- Clean split showcase card -->
+    <div class="mt-8 overflow-hidden rounded-lg border border-[#1e1e24] bg-[#0a0a0c]">
+      {areas.map((a, idx) => (
+        <div
+          data-area-panel={a.id}
+          class={`grid gap-8 p-6 sm:p-10 lg:grid-cols-12 lg:items-center ${idx === 0 ? "" : "hidden"}`}
+        >
+          <div class="lg:col-span-6">
+            <h3 class="text-xl font-semibold tracking-tight text-[#fafafa] sm:text-2xl">{a.title}</h3>
+            <p class="mt-3 text-sm leading-relaxed text-[#a1a1aa] sm:text-base">{a.summary}</p>
+            <ul class="mt-6 space-y-2.5 text-sm text-[#d4d4d8]">
+              {a.points.map((pt) => (
+                <li class="flex items-start gap-2.5">
+                  <span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#ffffff]" aria-hidden="true"></span>
+                  <span>{pt}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <!-- Right visual proof panel -->
+          <div class="lg:col-span-6">
+            {a.id === "setup" ? (
+              <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
+                <div class="flex items-center justify-between border-b border-[#18181d] pb-3 text-xs">
+                  <span class="font-medium text-[#fafafa]">All-CAN Motor Setup</span>
+                  <span class="rounded-lg bg-[#34d399]/15 px-2 py-0.5 text-[11px] font-medium text-[#34d399]">2 motors ready</span>
+                </div>
+                <div class="grid gap-2.5 sm:grid-cols-2">
+                  <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] p-3.5">
+                    <div class="text-xs font-semibold text-[#fafafa]">Front ESC</div>
+                    <div class="mt-2 font-mono text-[11px] text-[#a1a1aa]">R 16.4 mΩ · L 23.8 µH</div>
+                    <div class="mt-1 text-[11px] text-[#34d399]">Hall sensors OK</div>
+                  </div>
+                  <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] p-3.5">
+                    <div class="text-xs font-semibold text-[#fafafa]">Rear ESC · CAN 7</div>
+                    <div class="mt-2 font-mono text-[11px] text-[#a1a1aa]">R 16.6 mΩ · L 24.0 µH</div>
+                    <div class="mt-1 text-[11px] text-[#34d399]">Direction synced</div>
+                  </div>
+                </div>
+              </div>
+            ) : a.id === "config" ? (
+              <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
+                <div class="flex items-center gap-2 rounded-lg border border-[#24242c] bg-[#0e0e11] px-3 py-2 text-xs text-[#a1a1aa]">
+                  <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <span class="flex-1 text-[#fafafa]">battery cutoff</span>
+                  <kbd class="rounded border border-[#24242c] px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
+                </div>
+                <div class="space-y-2 text-xs">
+                  <div class="flex items-center justify-between rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3.5 py-2.5">
+                    <div>
+                      <div class="font-medium text-[#fafafa]">Battery Voltage Cutoff Start</div>
+                      <div class="text-[11px] text-[#71717a]">12S Lithium-Ion recommended</div>
+                    </div>
+                    <span class="font-mono font-semibold text-[#fafafa]">40.8 V</span>
+                  </div>
+                  <div class="flex items-center justify-between rounded-lg border border-[#fbbf24]/35 bg-[#0e0e11] px-3.5 py-2.5">
+                    <div>
+                      <div class="font-medium text-[#fafafa]">Motor Current Max</div>
+                      <div class="text-[11px] text-[#fbbf24]">Edited · Was 45 A</div>
+                    </div>
+                    <span class="font-mono font-semibold text-[#fafafa]">60.0 A</span>
+                  </div>
+                </div>
+              </div>
+            ) : a.id === "telemetry" ? (
+              <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-medium text-[#fafafa]">Offline Ride Map &amp; Cell Health</span>
+                  <span class="font-mono text-[11px] text-[#a1a1aa]">14.8 km · 12S Pack</span>
+                </div>
+                <div class="rounded-lg border border-[#1c1c22] bg-[#0a0a0c] p-3">
+                  <svg viewBox="0 0 360 96" class="h-24 w-full" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="cleanRouteGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#34d399" />
+                        <stop offset="55%" stop-color="#fbbf24" />
+                        <stop offset="100%" stop-color="#f87171" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M16 74 C 68 72, 84 18, 148 30 C 204 40, 226 80, 276 54 C 306 38, 322 18, 344 24" fill="none" stroke="url(#cleanRouteGrad)" stroke-width="3" stroke-linecap="round" />
+                    <circle cx="16" cy="74" r="4" fill="#34d399" />
+                    <circle cx="344" cy="24" r="4" fill="#f87171" />
+                  </svg>
+                </div>
+                <div class="grid grid-cols-4 gap-2 font-mono text-[11px]">
+                  {[["C1", "4.18 V"], ["C2", "4.18 V"], ["C3", "4.17 V"], ["Δ Max", "10 mV"]].map(([k, v]) => (
+                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-2.5 py-2 text-center">
+                      <div class="text-[10px] text-[#71717a]">{k}</div>
+                      <div class="mt-0.5 text-[#fafafa]">{v}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div class="space-y-3 rounded-lg border border-[#1e1e24] bg-[#000000] p-5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-medium text-[#fafafa]">Hardware-Guarded Firmware &amp; Tools</span>
+                  <span class="rounded-lg bg-[#34d399]/15 px-2 py-0.5 text-[11px] font-medium text-[#34d399]">Target verified</span>
+                </div>
+                <div class="space-y-2 font-mono text-[11px]">
+                  <div class="flex items-center justify-between rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2.5">
+                    <span class="truncate text-[#fafafa]">VESC_60_MK5_6.06.bin</span>
+                    <span class="shrink-0 text-[#34d399]">Exact Match</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 text-[#a1a1aa]">
+                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">SWD Unbrick Probe</div>
+                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">CAN + .dbc Decoder</div>
+                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">LispBM IDE &amp; REPL</div>
+                    <div class="rounded-lg border border-[#1c1c22] bg-[#0e0e11] px-3 py-2">.vescpkg &amp; QML</div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+
+    <!-- Quiet single-row technical trust bar -->
+    <dl class="mt-8 grid grid-cols-2 gap-6 border-t border-[#18181d] pt-8 sm:grid-cols-4">
+      {facts.map(([val, label]) => (
+        <div>
+          <dt class="font-mono text-xl font-semibold tracking-tight text-[#fafafa] tabular-nums sm:text-2xl">{val}</dt>
+          <dd class="mt-1 text-xs text-[#71717a]">{label}</dd>
+        </div>
+      ))}
+    </dl>
   </div>
 </section>
 
 <script>
-  const triggers = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-chapter-trigger]"));
-  const mobileTriggers = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-mobile-chapter]"));
-  const mobileCopies = Array.from(document.querySelectorAll<HTMLElement>("[data-mobile-copy]"));
-  const views = Array.from(document.querySelectorAll<HTMLElement>("[data-chapter-view]"));
-
-  function activateChapter(id: string) {
-    triggers.forEach((btn) => {
-      const active = btn.dataset.chapterTrigger === id;
-      btn.setAttribute("data-active", String(active));
-      btn.style.opacity = active ? "1" : "0.58";
-    });
-    mobileTriggers.forEach((btn) => {
-      const active = btn.dataset.mobileChapter === id;
-      btn.setAttribute("aria-selected", String(active));
-      btn.classList.toggle("border-[#3f3f46]", active);
-      btn.classList.toggle("bg-[#202026]", active);
-      btn.classList.toggle("text-[#fafafa]", active);
-      btn.classList.toggle("border-[#1e1e24]", !active);
-      btn.classList.toggle("bg-[#0a0a0c]", !active);
-      btn.classList.toggle("text-[#a1a1aa]", !active);
-    });
-    mobileCopies.forEach((copy) => {
-      copy.classList.toggle("hidden", copy.dataset.mobileCopy !== id);
-    });
-    views.forEach((view) => {
-      view.classList.toggle("hidden", view.dataset.chapterView !== id);
-    });
-  }
-
-  triggers.forEach((btn) => {
+  document.querySelectorAll<HTMLButtonElement>(".area-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
-      if (btn.dataset.chapterTrigger) activateChapter(btn.dataset.chapterTrigger);
+      const target = btn.dataset.areaTab;
+      document.querySelectorAll<HTMLButtonElement>(".area-tab").forEach((other) => {
+        const active = other === btn;
+        other.setAttribute("aria-selected", String(active));
+        other.classList.toggle("border-[#3f3f46]", active);
+        other.classList.toggle("bg-[#202026]", active);
+        other.classList.toggle("text-[#fafafa]", active);
+        other.classList.toggle("border-[#1e1e24]", !active);
+        other.classList.toggle("bg-[#0a0a0c]", !active);
+        other.classList.toggle("text-[#a1a1aa]", !active);
+      });
+      document.querySelectorAll<HTMLElement>("[data-area-panel]").forEach((panel) => {
+        panel.classList.toggle("hidden", panel.dataset.areaPanel !== target);
+      });
     });
   });
-  mobileTriggers.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (btn.dataset.mobileChapter) activateChapter(btn.dataset.mobileChapter);
-    });
-  });
-
-  if ("IntersectionObserver" in window && window.innerWidth >= 1024) {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const id = (entry.target as HTMLElement).dataset.chapterTrigger;
-            if (id) activateChapter(id);
-          }
-        }
-      },
-      { rootMargin: "-38% 0px -48% 0px", threshold: 0 },
-    );
-    triggers.forEach((el) => observer.observe(el));
-  }
-  activateChapter("foc");
 </script>
