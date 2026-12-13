@@ -139,7 +139,7 @@ export function ConnectionPanel({ host, connected, busy, onConnect, onDisconnect
         </div>
       ) : (
         <p className="rounded-lg border border-border bg-muted/40 p-3.5 text-sm text-muted-foreground">
-          This browser does not expose Web Serial or Web Bluetooth. Use the desktop or mobile Controller Studio app, or a Chromium-based browser over HTTPS/localhost, to connect to physical hardware. Offline configuration, log analysis, firmware inspection, and package tools remain available.
+          This browser does not expose Web Serial or Web Bluetooth. Use the desktop or mobile Focrun app, or a Chromium-based browser over HTTPS/localhost, to connect to physical hardware. Offline configuration, log analysis, firmware inspection, and package tools remain available.
         </p>
       )}
 

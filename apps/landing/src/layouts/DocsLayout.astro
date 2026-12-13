@@ -28,7 +28,7 @@ const editFile = entry.id.endsWith(".md") ? entry.id : `${entry.id}.md`;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{entry.data.title} · Controller Studio Docs</title>
+    <title>{entry.data.title} · Focrun Docs</title>
     <meta name="description" content={entry.data.description} />
     <meta name="theme-color" content="#08080a" />
     <link rel="icon" type="image/svg+xml" href="/app-icon.svg" />
@@ -50,9 +50,9 @@ const editFile = entry.id.endsWith(".md") ? entry.id : `${entry.id}.md`;
     <header class="docs-header">
       <div class="docs-header-inner">
         <div class="flex min-w-0 items-center gap-2 sm:gap-3">
-          <a class="docs-brand" href="/" aria-label="Controller Studio home">
+          <a class="docs-brand" href="/" aria-label="Focrun home">
             <img src="/app-icon.svg" width="24" height="24" alt="" class="h-6 w-6" />
-            <span class="truncate">Controller Studio</span>
+            <span class="truncate">Focrun</span>
           </a>
           <a href="/docs/" class="docs-brand-badge hidden hover:text-[#fafafa] sm:inline-block">Docs</a>
         </div>
@@ -91,7 +91,7 @@ const editFile = entry.id.endsWith(".md") ? entry.id : `${entry.id}.md`;
             href={STUDIO_URL}
             class="cs-btn-primary inline-flex h-8.5 shrink-0 items-center whitespace-nowrap rounded-lg bg-white px-3 text-xs font-semibold text-[#09090b]"
           >
-            Launch Studio
+            Launch App
           </a>
         </nav>
       </div>
@@ -191,7 +191,7 @@ const editFile = entry.id.endsWith(".md") ? entry.id : `${entry.id}.md`;
                   <path d="M7 17 17 7" />
                 </svg>
               </a>
-              <span class="font-mono">Controller Studio · GPL-3.0-or-later</span>
+              <span class="font-mono">Focrun · GPL-3.0-or-later</span>
             </div>
 
             {(previous || next) && (
@@ -238,7 +238,7 @@ const editFile = entry.id.endsWith(".md") ? entry.id : `${entry.id}.md`;
         <div class="mt-8 rounded-lg border border-[#202026] bg-[#0e0e12] p-3.5 text-xs">
           <div class="font-medium text-[#fafafa]">Try without hardware</div>
           <p class="mt-1 leading-relaxed text-[#9b9ba6]">
-            Run <code class="font-mono text-[11px] text-[#fafafa]">cs sim</code> locally to launch a virtual dual-ESC VESC controller.
+            Run <code class="font-mono text-[11px] text-[#fafafa]">focrun sim</code> locally to launch a virtual dual-ESC VESC controller.
           </p>
         </div>
       </aside>
@@ -264,7 +264,7 @@ const editFile = entry.id.endsWith(".md") ? entry.id : `${entry.id}.md`;
         <input
           id="docs-search-input"
           type="search"
-          placeholder="Search: cs config, All-CAN FOC, SWD, USB serial…"
+          placeholder="Search: focrun config, All-CAN FOC, SWD, USB serial…"
           autocomplete="off"
           class="w-full rounded-lg border border-[#282832] bg-[#08080a] px-3 py-2.5 text-sm text-[#fafafa] placeholder:text-[#71717a] focus:border-[#52525b] focus:outline-none"
         />

@@ -56,7 +56,7 @@ type NavigationProps = {
 };
 
 function Brand() {
-  return <img src={publicUrl("/app-icon.svg")} alt="Controller Studio" width={52} height={52} className="studio-brand" />;
+  return <img src={publicUrl("/app-icon.svg")} alt="Focrun" width={52} height={52} className="studio-brand" />;
 }
 
 function StudioNavigation({ view, onNavigate }: NavigationProps) {

@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Controller Studio reads telemetry and settings from the controller or bridge you select on your local network.</string>
+  <string>Focrun reads telemetry and settings from the controller or bridge you select on your local network.</string>
 </dict>
 </plist>

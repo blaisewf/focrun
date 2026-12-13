@@ -1,11 +1,11 @@
 ---
 title: Configuration & Safe Writes
 description: Edit motor, application, and custom controller schemas with instant search, inline diffs, automatic backups, and byte-verified readback.
-section: Studio Workbench App
+section: Focrun Workbench App
 order: 4
 ---
 
-Controller Studio bundles **76 official firmware schemas** covering VESC firmware `3.55` through `8.00` (motor, application, and info schemas), plus dynamic on-device **custom configuration schemas** for BMS, VESC Express, and balance packages.
+Focrun bundles **76 official firmware schemas** covering VESC firmware `3.55` through `8.00` (motor, application, and info schemas), plus dynamic on-device **custom configuration schemas** for BMS, VESC Express, and balance packages.
 
 ## Editing parameters
 
@@ -28,4 +28,4 @@ Every write to `MCCONF`, `APPCONF`, or custom config slots executes a strict 4-s
 ## Vehicle profiles & legacy VESC Tool backups
 
 - **Profiles**: Save named motor/app limit profiles (e.g., *Street 30A*, *Track 65A*) locally and apply them with full diff preview.
-- **Recovering VESC Tool `.conf` backups**: Open **Configuration → Draft tools → Backups → Open VESC Tool settings** (or use `cs config backups` in the CLI) to list and extract LZO-compressed XML backups from legacy `~/.config/VESC/VESC Tool.conf` files.
+- **Recovering VESC Tool `.conf` backups**: Open **Configuration → Draft tools → Backups → Open VESC Tool settings** (or use `focrun config backups` in the CLI) to list and extract LZO-compressed XML backups from legacy `~/.config/VESC/VESC Tool.conf` files.

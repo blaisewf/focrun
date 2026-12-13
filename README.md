@@ -1,11 +1,11 @@
-# Controller Studio
+# Focrun
 
 [![Compatibility](https://github.com/blaisewf/controller-studio/actions/workflows/compatibility.yml/badge.svg)](https://github.com/blaisewf/controller-studio/actions/workflows/compatibility.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
 A local-first workstation for VESC®-compatible motor controllers. Watch live speed and current, run single or multi-CAN FOC motor setup, edit and verify firmware-specific settings, flash firmware or recover boards over SWD, and inspect logs from one workspace. The desktop app, mobile apps, static web app, and CLI share one Rust core.
 
-![Controller Studio dark cockpit dashboard showing the Quick-Connect Launchpad, grouped sidebar navigation, and instrument gauges](docs/images/dashboard.png)
+![Focrun dark cockpit dashboard showing the Quick-Connect Launchpad, grouped sidebar navigation, and instrument gauges](docs/images/dashboard.png)
 
 **[Try Web App](https://controller-studio-one.vercel.app)** · [Quick start](#quick-start) · [CLI](#command-line) · [Tests](#tests-and-compatibility) · [Releases](#releases) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
@@ -49,13 +49,13 @@ The web app caches its code and schema catalog after the first successful load. 
 
 The website can be installed from supported browsers and used offline after its first successful load. Android and iPhone use the same workbench in Tauri. See the [mobile and website build guide](docs/mobile-and-web.md) for SDK requirements, build commands, and connection support.
 
-## Command line (`cs` / `controller-studio`)
+## Command line (`focrun`)
 
-Install the CLI locally as `cs` and `controller-studio` (a legacy `controller-cli` alias is also provided):
+Install the CLI locally as `focrun` (a legacy `controller-cli` alias is also provided):
 
 ```sh
 cargo install --path crates/controller-cli
-cs help
+focrun help
 ```
 
 Or run directly from the repository root. Start the simulator (loopback TCP + CAN node 7):
@@ -67,38 +67,38 @@ cargo run --locked -p controller-cli -- sim
 In another terminal, query firmware, inspect telemetry/diagnostics, manage SD files, or safely write configuration changes over TCP, UDP, USB Serial (`/dev/ttyACM0`, `COM3`), or VESC TCP Hub (`hub://HOST:PORT/ID`):
 
 ```sh
-cs fw 127.0.0.1:65102
-cs fw 127.0.0.1:65102 --can 7 --json
-cs scan 127.0.0.1:65102
-cs telemetry 127.0.0.1:65102 --can 7 --watch 250 --count 4
-cs diag 127.0.0.1:65102 adc --can 7
-cs sd ls 127.0.0.1:65102 /logs
-cs sd get 127.0.0.1:65102 /logs/session.csv session.csv
-cs lisp read 127.0.0.1:65102 controller-program.lbm
-cs qml read 127.0.0.1:65102 application controller-application.qml
-cs config read 127.0.0.1:65102 motor resources/schemas/8.00/parameters_mcconf.xml.qz > motor.xml
-cs config write 127.0.0.1:65102 motor resources/schemas/8.00/parameters_mcconf.xml.qz motor.xml --dry-run
+focrun fw 127.0.0.1:65102
+focrun fw 127.0.0.1:65102 --can 7 --json
+focrun scan 127.0.0.1:65102
+focrun telemetry 127.0.0.1:65102 --can 7 --watch 250 --count 4
+focrun diag 127.0.0.1:65102 adc --can 7
+focrun sd ls 127.0.0.1:65102 /logs
+focrun sd get 127.0.0.1:65102 /logs/session.csv session.csv
+focrun lisp read 127.0.0.1:65102 controller-program.lbm
+focrun qml read 127.0.0.1:65102 application controller-application.qml
+focrun config read 127.0.0.1:65102 motor resources/schemas/8.00/parameters_mcconf.xml.qz > motor.xml
+focrun config write 127.0.0.1:65102 motor resources/schemas/8.00/parameters_mcconf.xml.qz motor.xml --dry-run
 ```
 
-Run `cs help` or `cs help <topic>` (`config`, `fw`, `sd`, `lisp`, `swd`, `telemetry`, `sim`) for the full command list and offline calculators:
+Run `focrun help` or `cs help <topic>` (`config`, `fw`, `sd`, `lisp`, `swd`, `telemetry`, `sim`) for the full command list and offline calculators:
 
 ```sh
-cs battery-cutoff 12
-cs drivetrain 14 120 21000 15 45
+focrun battery-cutoff 12
+focrun drivetrain 14 120 21000 15 45
 ```
 
 The drivetrain example uses 14 motor poles, a 120 mm wheel, 21,000 eRPM, and 15 and 45 teeth at the motor and wheel.
 
 ### Native serial and automation
 
-On Linux, macOS and Windows, `cs ports` lists device paths and optional USB labels as JSON. Pass `/dev/ttyACM0`, `COM3`, `tcp://HOST:PORT`, `udp://HOST:PORT`, or `hub://HOST:PORT/VESC_ID` as the `TARGET` to any live command. Serial targets default to 115,200 baud (`--baud RATE`). `--can NODE` forwards commands over CAN.
+On Linux, macOS and Windows, `focrun ports` lists device paths and optional USB labels as JSON. Pass `/dev/ttyACM0`, `COM3`, `tcp://HOST:PORT`, `udp://HOST:PORT`, or `hub://HOST:PORT/VESC_ID` as the `TARGET` to any live command. Serial targets default to 115,200 baud (`--baud RATE`). `--can NODE` forwards commands over CAN.
 
 ```sh
-cs ports
-cs discover
-cs fw /dev/ttyACM0 --json
-cs telemetry /dev/ttyACM0 --can 7
-cs estop /dev/ttyACM0
+focrun ports
+focrun discover
+focrun fw /dev/ttyACM0 --json
+focrun telemetry /dev/ttyACM0 --can 7
+focrun estop /dev/ttyACM0
 ```
 
 | Commands | Output on success |
@@ -184,4 +184,4 @@ A manual run assembles downloadable workflow artifacts. Enable **Prepare draft**
 
 ## License and attribution
 
-Controller Studio is licensed under the [GPL-3.0-or-later](LICENSE). It uses the official configuration schema assets and implements formats from VESC® Tool and VESC firmware, copyright Benjamin Vedder and contributors. Release packages carry the [distribution notices](apps/workbench/public/NOTICES.txt) and the font license where applicable. VESC® is a registered trademark of Benjamin Vedder. [Pinned upstream revisions](docs/upstream-inventory.md).
+Focrun is licensed under the [GPL-3.0-or-later](LICENSE). It uses the official configuration schema assets and implements formats from VESC® Tool and VESC firmware, copyright Benjamin Vedder and contributors. Release packages carry the [distribution notices](apps/workbench/public/NOTICES.txt) and the font license where applicable. VESC® is a registered trademark of Benjamin Vedder. [Pinned upstream revisions](docs/upstream-inventory.md).

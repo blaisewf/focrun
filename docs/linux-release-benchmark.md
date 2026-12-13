@@ -1,4 +1,4 @@
-# Controller Studio release benchmarks
+# Focrun release benchmarks
 
 ## Linux desktop
 

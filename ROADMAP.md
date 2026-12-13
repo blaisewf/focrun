@@ -94,7 +94,7 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 
 - [x] Inspect BIN, Intel HEX and staged images. Verify application packing against the original CRC and Heatshrink formats.
 - [x] Back up the selected motor controller before firmware work. Verify identity, schema signatures and repeated reads, and save motor, application and advertised custom settings together. Test direct and legacy CAN-forwarded targets and reject changing settings without saving partial data.
-- [x] Import a Controller Studio archive offline with the same Rust decoder. Check the original replies against the exported XML and signatures. Open motor and application drafts, and restore custom drafts using the archived schema and wire reply. Verify exact custom XML re-export and reject conflicting archives before storing any settings.
+- [x] Import a Focrun archive offline with the same Rust decoder. Check the original replies against the exported XML and signatures. Open motor and application drafts, and restore custom drafts using the archived schema and wire reply. Verify exact custom XML re-export and reject conflicting archives before storing any settings.
 - [x] Back up the direct controller and discovered CAN motor nodes together. Recheck replies and the node list before storing all snapshots in one transaction. Verify selected-route preservation, a changing remote configuration, a changing node list and BMS exclusion.
 - [x] Port firmware hardware-to-image matching (`exact` / `family` / `mismatch` override warning), reference VESC hardware catalog, all-CAN application/bootloader broadcast flashing (`COMM_*_ALL_CAN`, `COMM_ERASE_BOOTLOADER*`), and Black Magic SWD recovery programmer (`COMM_BM_*`) across core, simulator, WASM, and Firmware workspace.
 - [x] Wire real-device staged firmware flashing (confirmation dialog, flash erase, offset-verified chunk acknowledgements, progress, cancellation, and bootloader reboot) across all full-duplex transports alongside simulator verification.
@@ -131,7 +131,7 @@ Use the [upstream inventory](docs/upstream-inventory.md) as the release checklis
 - [ ] Sign phone builds for development devices and verify TestFlight and Play Store packaging.
 - [ ] Publish a verified parity matrix for Windows, Linux, macOS, Android, iOS and web by workflow, route, hardware and firmware.
 - [ ] Verify offline behavior, accessible input and charts, safe write and recovery flows, and legacy import/export.
-- [x] Apply the Controller Studio product name to the browser and native shell.
+- [x] Apply the Focrun product name to the browser and native shell.
 - [x] Assemble preview installers, CLI and web archives, corresponding source, checksums, and attribution. Provide an unpublished prerelease workflow and readme for preview users.
 - [x] Verify the 0.1.0 draft asset checksums, source commit, Linux window launches and offline web package from the actual downloads. [Verification evidence](docs/platform-status.md).
 - [ ] Qualify the signed public desktop and phone packages and publish the verified release matrix.

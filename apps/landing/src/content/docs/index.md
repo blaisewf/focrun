@@ -5,7 +5,7 @@ section: Getting Started
 order: 1
 ---
 
-Controller Studio is an open-source, from-scratch Rust rewrite of VESC Tool designed around one shared protocol core (`controller-core`, compiled with `#![forbid(unsafe_code)]`). Whether you open the browser PWA, install the 8.9 MB native desktop app, run it trackside on Android/iOS, or automate fleets with `cs`, every target executes the exact same framing, schema codecs, and safety checks.
+Focrun is an open-source, from-scratch Rust rewrite of VESC Tool designed around one shared protocol core (`controller-core`, compiled with `#![forbid(unsafe_code)]`). Whether you open the browser PWA, install the 8.9 MB native desktop app, run it trackside on Android/iOS, or automate fleets with `focrun`, every target executes the exact same framing, schema codecs, and safety checks.
 
 ## Core principles
 
@@ -20,7 +20,7 @@ Controller Studio is an open-source, from-scratch Rust rewrite of VESC Tool desi
 | Instant browser setup over USB or BLE | **Web App (PWA)** | [Installation & Platforms](/docs/installation/) |
 | Full native USB, SocketCAN, TCP/UDP & Hub | **Desktop App (Tauri 2)** | [Connecting Hardware](/docs/connections/) |
 | Guided motor tuning & board configuration | **Workbench App** | [Motor Setup, FOC & Inputs](/docs/app/foc-and-setup/) |
-| Scriptable bench ops, fleet backups & CI | **`cs` / `controller-studio` CLI** | [CLI Quick Start](/docs/cli/overview/) |
+| Scriptable bench ops, fleet backups & CI | **`focrun` CLI** | [CLI Quick Start](/docs/cli/overview/) |
 
 ## Try it without hardware
 
@@ -28,13 +28,13 @@ You can test both the Workbench and the CLI immediately against the built-in dua
 
 ```sh
 cargo install --locked --path crates/controller-cli
-cs sim
+focrun sim
 ```
 
 Then in a second terminal:
 
 ```sh
-cs fw 127.0.0.1:65102 --json
-cs scan 127.0.0.1:65102
-cs telemetry 127.0.0.1:65102 --can 7
+focrun fw 127.0.0.1:65102 --json
+focrun scan 127.0.0.1:65102
+focrun telemetry 127.0.0.1:65102 --can 7
 ```

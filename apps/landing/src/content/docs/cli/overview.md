@@ -1,11 +1,11 @@
 ---
 title: CLI Quick Start
-description: Install and use the cs / controller-studio command-line interface across Serial, TCP, UDP, VESC TCP Hub, and SocketCAN.
-section: Command Line (cs)
+description: Install and use the focrun command-line interface across Serial, TCP, UDP, VESC TCP Hub, and SocketCAN.
+section: Command Line (focrun)
 order: 9
 ---
 
-The Controller Studio CLI ships as **`cs`** (short prefix) and **`controller-studio`** (full prefix), plus a backwards-compatible `controller-cli` alias. All three binaries share the exact same Rust core as the desktop and web workbench.
+The Focrun CLI ships as **`focrun`** (plus a backwards-compatible `controller-cli` alias). Both binaries share the exact same Rust core as the desktop and web workbench.
 
 ## Install
 
@@ -16,10 +16,10 @@ cargo install --locked --path crates/controller-cli
 Verify the installed prefix and inspect built-in topic help:
 
 ```sh
-cs version
-cs help
-cs help config
-cs help sd
+focrun version
+focrun help
+focrun help config
+focrun help sd
 ```
 
 ## Unified `TARGET` syntax
@@ -37,8 +37,8 @@ Every live command accepts the same `TARGET` formats, plus optional `--can NODE`
 ## Output conventions & exit codes
 
 - Structured commands emit compact, deterministic **JSON** (or **JSONL** when streaming with `telemetry --watch`) on `stdout` so you can pipe directly into `jq`.
-- Configuration export commands (`cs config read`, `cs config custom`) emit standard VESC **XML** on `stdout`.
-- File-creating commands (`cs sd get`, `cs lisp read`, `cs qml read`, `cs fw pack`) refuse to overwrite existing files to prevent accidental data loss.
+- Configuration export commands (`focrun config read`, `focrun config custom`) emit standard VESC **XML** on `stdout`.
+- File-creating commands (`focrun sd get`, `focrun lisp read`, `focrun qml read`, `focrun fw pack`) refuse to overwrite existing files to prevent accidental data loss.
 - **Exit codes**:
   - `0` — Success
   - `1` — Operation or transport error (message printed to `stderr`)

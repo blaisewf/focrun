@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verify the version and assemble downloadable Controller Studio artifacts."""
+"""Verify the version and assemble downloadable Focrun artifacts."""
 
 import argparse
 import json
@@ -44,7 +44,7 @@ def version():
 def desktop(target, output):
     name, bundles = DESKTOP[target]
     release = version()
-    prefix = f"controller-studio-{release}-{name}"
+    prefix = f"focrun-{release}-{name}"
     bundle_root = TAURI / "target" / target / "release" / "bundle"
     installers = []
     for bundle, suffix in bundles.items():
@@ -53,8 +53,8 @@ def desktop(target, output):
             raise SystemExit(f"Expected one {bundle} installer in {bundle_root / bundle}")
         installers.append((candidates[0], output / (prefix + suffix)))
     ext = ".exe" if name.startswith("windows") else ""
-    cli_bins = [f"cs{ext}", f"controller-studio{ext}", f"controller-cli{ext}"]
-    with ZipFile(output / f"controller-cli-{release}-{name}.zip", "x", ZIP_DEFLATED) as archive:
+    cli_bins = [f"focrun{ext}", f"controller-cli{ext}"]
+    with ZipFile(output / f"focrun-cli-{release}-{name}.zip", "x", ZIP_DEFLATED) as archive:
         for cli_name in cli_bins:
             cli = ROOT / "target" / target / "release" / cli_name
             archive.write(cli, cli_name)
@@ -70,14 +70,14 @@ def web(output):
     for path in ("index.html", "offline-worker.js", "wasm/controller_wasm_bg.wasm", "LICENSE.txt", "Inter-OFL.txt", "NOTICES.txt"):
         if not (export / path).is_file():
             raise SystemExit(f"Static export is missing {path}")
-    with ZipFile(output / f"controller-studio-{version()}-web.zip", "x", ZIP_DEFLATED) as archive:
+    with ZipFile(output / f"focrun-{version()}-web.zip", "x", ZIP_DEFLATED) as archive:
         for path in sorted(export.rglob("*")):
             if path.is_file():
                 archive.write(path, path.relative_to(export))
 
 
 def source(output):
-    prefix = f"controller-studio-{version()}"
+    prefix = f"focrun-{version()}"
     archive = output / f"{prefix}-source.tar.gz"
     with archive.open("xb") as stream:
         subprocess.run(["git", "archive", "--format=tar.gz", f"--prefix={prefix}/", "HEAD"],
@@ -86,12 +86,12 @@ def source(output):
 
 def verify(output):
     release = version()
-    prefix = f"controller-studio-{release}"
+    prefix = f"focrun-{release}"
     names = {f"{prefix}-source.tar.gz", f"{prefix}-web.zip"}
     for platform, bundles in DESKTOP.values():
-        names.add(f"controller-cli-{release}-{platform}.zip")
+        names.add(f"focrun-cli-{release}-{platform}.zip")
         names.update(f"{prefix}-{platform}{suffix}" for suffix in bundles.values())
-    actual = {file.name for file in output.glob("controller-*") if file.is_file() and file.stat().st_size}
+    actual = {file.name for file in output.glob("focrun-*") if file.is_file() and file.stat().st_size}
     if names != actual:
         raise SystemExit(f"Release assets differ from the build matrix. Missing {sorted(names - actual)}. Unexpected {sorted(actual - names)}.")
     print(f"Verified all {len(names)} expected release assets are present and nonempty")

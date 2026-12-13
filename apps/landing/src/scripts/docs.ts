@@ -72,7 +72,7 @@ function renderResults(entries: SearchEntry[], query: string) {
   if (!searchResults || !searchStatus) return;
   const q = query.trim().toLowerCase();
   if (!q) {
-    searchStatus.textContent = "Type to search guides, VESC protocols, and cs CLI commands.";
+    searchStatus.textContent = "Type to search guides, VESC protocols, and focrun CLI commands.";
     searchResults.innerHTML = entries
       .slice(0, 6)
       .map(

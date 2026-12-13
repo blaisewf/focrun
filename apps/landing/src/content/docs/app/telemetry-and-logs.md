@@ -1,7 +1,7 @@
 ---
 title: Telemetry, Waveforms & SD
 description: Monitor 60 fps live cockpit gauges, trigger global E-Stop, inspect phase waveforms with FFT/FIR, browse SD cards, and plot offline GNSS routes.
-section: Studio Workbench App
+section: Focrun Workbench App
 order: 7
 ---
 

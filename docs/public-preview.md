@@ -1,4 +1,4 @@
-Controller Studio is a local-first workbench for VESC-compatible motor controllers. The desktop app, browser app, and CLI share the same Rust engine.
+Focrun is a local-first workbench for VESC-compatible motor controllers. The desktop app, browser app, and CLI share the same Rust engine.
 
 ## Getting started
 

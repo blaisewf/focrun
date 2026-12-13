@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Controller Studio",
+  "productName": "Focrun",
   "version": "0.1.0",
-  "identifier": "dev.controller.workbench",
+  "identifier": "com.focrun.app",
   "build": {
     "beforeBuildCommand": "npm run build",
     "beforeDevCommand": "npm run dev",
@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "Controller Studio", "width": 1320, "height": 870, "theme": "Dark", "backgroundColor": "#090909" }
+      { "label": "main", "title": "Focrun", "width": 1320, "height": 870, "theme": "Dark", "backgroundColor": "#090909" }
     ],
     "security": {
       "csp": {
@@ -28,8 +28,8 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "publisher": "Controller Studio",
-    "homepage": "https://github.com/blaisewf/controller-studio",
+    "publisher": "Focrun",
+    "homepage": "https://focrun.com",
     "license": "GPL-3.0-or-later",
     "licenseFile": "../../../LICENSE",
     "shortDescription": "Motor controller configuration and telemetry",

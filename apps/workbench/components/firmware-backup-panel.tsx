@@ -90,7 +90,7 @@ export function FirmwareBackupPanel({ source, ready, connected, capture, capture
         <Network aria-hidden="true" />Back up CAN controllers
       </DescribedButton>
       <DescribedButton variant="outline" disabled={!ready || !worker || busy} onClick={() => fileInput.current?.click()}
-        description="Open a Controller Studio archive and check that its XML and schema signatures match the saved replies. Import saves a local copy for draft review without connecting to a controller.">
+        description="Open a Focrun archive and check that its XML and schema signatures match the saved replies. Import saves a local copy for draft review without connecting to a controller.">
         <FileUp aria-hidden="true" />Import controller backup
       </DescribedButton>
       {busy ? <DescribedButton variant="ghost" onClick={() => { operation.current?.abort(); setStatus("Backup canceled."); }}

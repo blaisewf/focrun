@@ -1,4 +1,4 @@
-Controller Studio is licensed under GPL-3.0-or-later. See LICENSE.txt in the
+Focrun is licensed under GPL-3.0-or-later. See LICENSE.txt in the
 workbench or LICENSE in the CLI and source archives.
 
 The firmware configuration schema catalog comes from VESC Tool, copyright
@@ -12,5 +12,5 @@ https://github.com/vedderb/vesc_tool/tree/6ef2e7a325dc322f9c39d25938be318b775e28
 The workbench bundles the Inter font under the SIL Open Font License. See
 Inter-OFL.txt in the workbench distribution.
 
-Controller Studio source, build instructions, release assets, and the complete
+Focrun source, build instructions, release assets, and the complete
 upstream inventory are available at https://github.com/blaisewf/controller-studio.

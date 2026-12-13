@@ -36,7 +36,7 @@ export function PackagePanel({ worker, connected, source, onInstall, qmlTelemetr
 
   // Package builder state
   const [pkgName, setPkgName] = useState("My Controller Package");
-  const [pkgDescription, setPkgDescription] = useState("# Custom package\nBuilt with Controller Studio.");
+  const [pkgDescription, setPkgDescription] = useState("# Custom package\nBuilt with Focrun.");
   const [pkgLisp, setPkgLisp] = useState("(defun main ()\n  (loopwhile t\n    (sleep 0.5)))\n(main)\n");
   const [pkgQml, setPkgQml] = useState("");
   const [pkgFullscreen, setPkgFullscreen] = useState(false);

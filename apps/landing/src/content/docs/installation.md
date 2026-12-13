@@ -1,11 +1,11 @@
 ---
 title: Installation & Platforms
-description: Run Controller Studio in your browser, install native desktop or mobile builds, or install the cs / controller-studio CLI.
+description: Run Focrun in your browser, install native desktop or mobile builds, or install the focrun CLI.
 section: Getting Started
 order: 2
 ---
 
-Controller Studio ships for five runtime targets built from the same Rust protocol engine.
+Focrun ships for five runtime targets built from the same Rust protocol engine.
 
 ## Web App (PWA)
 
@@ -39,7 +39,7 @@ Native mobile wrappers bundle the static workbench and serialized WASM runtime i
 
 See `docs/mobile-and-web.md` in the repository for Android NDK and Xcode signing setup.
 
-## Command Line (`cs` / `controller-studio`)
+## Command Line (`focrun`)
 
 Install the CLI binaries directly from the workspace with Cargo (Rust 1.85+):
 
@@ -49,13 +49,12 @@ cargo install --locked --path crates/controller-cli
 
 This installs three identical entrypoints on your `PATH`:
 
-- `cs` — concise daily-driver prefix (`cs help`, `cs fw`, `cs config write`, `cs sd ls`)
-- `controller-studio` — full readable prefix (`controller-studio help`)
+- `focrun` — primary CLI binary (`focrun help`, `focrun fw`, `focrun config write`, `focrun sd ls`)
 - `controller-cli` — backwards-compatible alias for legacy scripts and CI oracles
 
 Verify your installation:
 
 ```sh
-cs version
-cs help
+focrun version
+focrun help
 ```

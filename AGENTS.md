@@ -1,6 +1,6 @@
-# Controller Studio
+# Focrun
 
-Controller Studio is a local-first VESC-compatible workbench. Use [ROADMAP.md](ROADMAP.md) for the delivery checklist, the [upstream inventory](docs/upstream-inventory.md) for pinned behavior and formats, and the [platform status](docs/platform-status.md) for verification evidence.
+Focrun is a local-first VESC-compatible workbench. Use [ROADMAP.md](ROADMAP.md) for the delivery checklist, the [upstream inventory](docs/upstream-inventory.md) for pinned behavior and formats, and the [platform status](docs/platform-status.md) for verification evidence.
 
 ## Where changes belong
 

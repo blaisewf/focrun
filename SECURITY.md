@@ -1,6 +1,6 @@
 # Security & Hardware Safety Policy
 
-Controller Studio interacts directly with high-power motor controllers, firmware bootloaders, SWD debug probes, and vehicle battery systems. We treat both **software security vulnerabilities** and **hardware safety bugs** (such as unintended motor torque commands, corrupted configuration writes, or flash-bricking bugs) with top priority.
+Focrun interacts directly with high-power motor controllers, firmware bootloaders, SWD debug probes, and vehicle battery systems. We treat both **software security vulnerabilities** and **hardware safety bugs** (such as unintended motor torque commands, corrupted configuration writes, or flash-bricking bugs) with top priority.
 
 ## Reporting a vulnerability or safety-critical bug
 

@@ -69,7 +69,7 @@ try {
   page.on("request", (request) => routes.add(new URL(request.url()).origin));
 
   await page.goto(origin + "/?testbench=1");
-  assert.equal(await page.title(), "Controller Studio");
+  assert.equal(await page.title(), "Focrun");
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
   await page.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
 

@@ -1,7 +1,7 @@
 ---
 title: Motor Setup, FOC & Inputs
 description: Run guided single or All-CAN Auto FOC detection, verify motor spin direction, calibrate PPM/ADC/Nunchuk inputs, and level the IMU.
-section: Studio Workbench App
+section: Focrun Workbench App
 order: 5
 ---
 

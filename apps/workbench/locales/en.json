@@ -26,10 +26,10 @@
     "device-files": { "title": "Device files", "description": "Manage the controller’s SD card" },
     "lisp": { "title": "LispBM", "description": "Edit, deploy, inspect and run LispBM" },
     "packages": { "title": "Packages", "description": "Install, build and inspect packages and QML" },
-    "settings": { "title": "App settings", "description": "Manage Controller Studio preferences" }
+    "settings": { "title": "App settings", "description": "Manage Focrun preferences" }
   },
   "settings": {
-    "description": "Choose how Controller Studio opens and displays live readings. Preferences are saved on this device.",
+    "description": "Choose how Focrun opens and displays live readings. Preferences are saved on this device.",
     "units": "Speed and distance units",
     "unitsHelp": "Choose the units for the speedometer, trip distance and energy consumption.",
     "metric": "Metric · km/h and km",

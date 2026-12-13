@@ -18,7 +18,7 @@ export const DOC_GROUPS: DocGroup[] = [
     ],
   },
   {
-    title: "Studio Workbench App",
+    title: "Focrun Workbench App",
     items: [
       { label: "Configuration & Safe Writes", href: "/docs/app/configuration/" },
       { label: "Motor Setup, FOC & Inputs", href: "/docs/app/foc-and-setup/" },
@@ -28,7 +28,7 @@ export const DOC_GROUPS: DocGroup[] = [
     ],
   },
   {
-    title: "Command Line (cs)",
+    title: "Command Line (focrun)",
     items: [
       { label: "CLI Quick Start", href: "/docs/cli/overview/" },
       { label: "Command Reference", href: "/docs/cli/commands/" },

@@ -1,6 +1,6 @@
 # Mobile and website builds
 
-Controller Studio shares the static Next.js workbench, bundled schemas, and Rust protocol and configuration core across the website and Tauri apps. The website first loads over HTTPS in production and caches its application files for offline use. The Tauri apps package those files with the app.
+Focrun shares the static Next.js workbench, bundled schemas, and Rust protocol and configuration core across the website and Tauri apps. The website first loads over HTTPS in production and caches its application files for offline use. The Tauri apps package those files with the app.
 
 ## Connection paths
 

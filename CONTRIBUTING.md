@@ -1,8 +1,8 @@
-# Contributing to Controller Studio
+# Contributing to Focrun
 
-Thank you for your interest in contributing to Controller Studio!
+Thank you for your interest in contributing to Focrun!
 
-Controller Studio is a local-first, GPL-3.0-or-later workstation for VESC®-compatible motor controllers built on a shared Rust core (`crates/controller-core`), native host/CLI (`crates/controller-host`, `crates/controller-cli`), WebAssembly bindings (`crates/controller-wasm`), and a static Next.js + Tauri 2 workbench (`apps/workbench`).
+Focrun is a local-first, GPL-3.0-or-later workstation for VESC®-compatible motor controllers built on a shared Rust core (`crates/controller-core`), native host/CLI (`crates/controller-host`, `crates/controller-cli`), WebAssembly bindings (`crates/controller-wasm`), and a static Next.js + Tauri 2 workbench (`apps/workbench`).
 
 ## Before you start
 

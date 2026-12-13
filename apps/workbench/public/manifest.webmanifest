@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Controller Studio",
-  "short_name": "Controller Studio",
+  "name": "Focrun",
+  "short_name": "Focrun",
   "description": "Local-first VESC motor controller workbench for configuration, telemetry, detection, flashing, and scripting.",
   "start_url": "/",
   "scope": "/",

@@ -46,12 +46,12 @@ fn program_name() -> String {
                 .map(|stem| stem.to_string_lossy().into_owned())
         })
         .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| "cs".to_owned())
+        .unwrap_or_else(|| "focrun".to_owned())
 }
 
 fn format_help(bin: &str) -> String {
     format!(
-        "Controller Studio CLI — local-first VESC workbench & automation tool
+        "Focrun CLI — local-first VESC workbench & automation tool
 
 Usage:
   {bin} <command> [arguments] [options]
@@ -613,7 +613,7 @@ fn parse_serial_options(
     ))
 }
 
-/// Normalize modern `cs <group> <verb>` & short aliases into canonical command slices
+/// Normalize modern `focrun <group> <verb>` & short aliases into canonical command slices
 /// while preserving 100% compatibility with legacy flat subcommands.
 fn normalize_command<'a>(raw: &[&'a str]) -> Vec<&'a str> {
     match raw {
