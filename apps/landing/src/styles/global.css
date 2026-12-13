@@ -1,0 +1,90 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter/wght.css";
+
+@theme inline {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --color-background: var(--surface-canvas);
+  --color-foreground: #fafafa;
+  --color-card: var(--surface-card);
+  --color-muted: #17171c;
+  --color-muted-foreground: #a1a1aa;
+  --color-border: #222228;
+  --color-input: #32323b;
+}
+
+:root {
+  color-scheme: dark;
+  --surface-canvas: #08080a;
+  --surface-frame: #0e0e11;
+  --surface-card: #141418;
+  --surface-control: #1b1b20;
+  --surface-selected: #232329;
+  --signal-ok: #34d399;
+  --signal-warn: #fbbf24;
+  --signal-danger: #f87171;
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--surface-canvas);
+  color: #fafafa;
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--surface-canvas);
+  color: #fafafa;
+  overflow-x: clip;
+}
+
+code, kbd, pre, .font-mono {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background: #ffffff;
+  color: #09090b;
+}
+
+:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.cs-card {
+  border: 1px solid #222228;
+  border-radius: 0.5rem;
+  background: var(--surface-card);
+  box-shadow: var(--specular);
+}
+
+.cs-frame {
+  border: 1px solid #222228;
+  border-radius: 0.5rem;
+  background: var(--surface-frame);
+  box-shadow: var(--specular);
+}
+
+.cs-hero-grid {
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% -12%, rgba(255, 255, 255, 0.09), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+}
+
+.cs-dial-arc {
+  transition: stroke-dasharray 110ms ease-out, stroke-dashoffset 110ms ease-out, stroke 140ms ease;
+}
+
+.cs-dial-needle {
+  transition: transform 110ms ease-out;
+  transform-origin: 50px 50px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .cs-dial-arc, .cs-dial-needle { transition: none; }
+}

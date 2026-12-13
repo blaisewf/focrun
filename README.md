@@ -136,6 +136,7 @@ Set `QML_DESCRIPTOR_EVALUATOR` to an installed evaluator path when running outsi
 | [controller-cli](crates/controller-cli) | Headless device and file workflows |
 | [controller-wasm](crates/controller-wasm) | WebAssembly bindings to the shared core and simulator |
 | [workbench](apps/workbench) | Next.js static UI, Tauri host, and browser adapters |
+| [landing](apps/landing) | Standalone Astro + Tailwind marketing & interactive showcase site (deployable separately on Vercel) |
 | [resources](resources) and [compatibility tools](tools/compat) | Firmware schema catalog, simulator fixtures, and pinned upstream comparisons |
 
 See the [architecture](docs/architecture.md) for the platform boundaries and the [benchmark results](docs/linux-release-benchmark.md) for measured Linux startup, idle resources and executable size.
