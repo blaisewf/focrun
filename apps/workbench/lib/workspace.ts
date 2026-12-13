@@ -1,3 +1,5 @@
+import { publicUrl } from "@/lib/public-url";
+
 export type ConfigKind = "motor" | "application" | "custom";
 export type ConfigCommand = "firmware_version" | "can_scan" | "motor_config" | "application_config" | "motor_telemetry" | "setup_telemetry"
   | { diagnostics: DiagnosticKind }
@@ -439,12 +441,12 @@ export class WorkspaceWorker {
 
   constructor(mode: "worker" | "local" = "worker") {
     if (mode === "local") {
-      const url = "/workspace-runtime.mjs";
+      const url = publicUrl("/workspace-runtime.mjs");
       this.local = import(/* turbopackIgnore: true */ /* webpackIgnore: true */ url)
         .then(module => module.createWorkspaceRuntime());
       return;
     }
-    const worker = new Worker("/workspace-worker.mjs", { type: "module" });
+    const worker = new Worker(publicUrl("/workspace-worker.mjs"), { type: "module" });
     this.worker = worker;
     worker.onmessage = ({ data }) => {
       const job = this.pending.get(data.id);

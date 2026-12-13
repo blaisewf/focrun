@@ -64,9 +64,13 @@ async function testWebsite(browser, device) {
       [...new Set(elements.map(element => getComputedStyle(element).borderRadius))]);
     assert.deepEqual(shellCorners, ["8px"]);
 
+    assert.equal(await page.locator('meta[name="mobile-web-app-capable"]').getAttribute("content"), "yes");
+    assert.equal(await page.locator('meta[name="apple-mobile-web-app-status-bar-style"]').getAttribute("content"), "black-translucent");
     await page.getByRole("button", { name: "Connect", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Connect controller", exact: true });
     await dialog.getByText(/does not expose Web Serial or Web Bluetooth/).waitFor();
+    await dialog.getByRole("button", { name: "WebSocket Bridge", exact: true }).waitFor();
+    await dialog.getByLabel("WebSocket bridge URL").waitFor();
     assert.equal(await dialog.evaluate(element => getComputedStyle(element).borderRadius), "8px");
     assert.equal(await dialog.getByRole("button", { name: "Web Serial" }).count(), 0);
     await dialog.getByRole("button", { name: "Close connection panel" }).click();

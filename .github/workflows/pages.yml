@@ -1,0 +1,50 @@
+name: Deploy web app (GitHub Pages)
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_path:
+        description: Optional URL base path (leave empty for custom domain or set /controller-studio for project Pages)
+        type: string
+        default: /controller-studio
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  RUSTUP_TOOLCHAIN: stable
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - uses: actions/configure-pages@v5
+      - name: Build static web app with WebAssembly core
+        working-directory: apps/workbench
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ inputs.base_path }}
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/workbench/out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

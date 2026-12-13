@@ -4,11 +4,11 @@ Controller Studio shares the static Next.js workbench, bundled schemas, and Rust
 
 ## Connection paths
 
-| Surface | Connection path | Still to qualify |
+| Surface | Connection path | Notes |
 | --- | --- | --- |
-| Website | Simulator, offline configuration and file tools. The Connect panel offers Web Serial and Web Bluetooth when the browser exposes the corresponding secure-context API. | Actual browser and controller combinations. Safari on iPhone can use the offline tools. A future paired local gateway can provide device communication on browsers without the hardware APIs. |
-| Android app | Bundled simulator and the shared read-only TCP/UDP command path. The app identifies the host before listing transports. | Physical LAN reads, Android 17 local network permission requests, native BLE, USB host and supported serial chipsets, and disconnect and resume behavior. |
-| iPhone app | Bundled simulator and the shared read-only TCP/UDP command path with an iOS Local Network usage description. | Physical LAN reads, permission denial and retry, native BLE, persistence and lifecycle on devices. Qualify specific USB or accessory combinations before offering them. |
+| Website (Desktop & Mobile) | **Web Serial** (desktop Chromium), **Web Bluetooth** (desktop Chromium, **Android Chrome**, and **iPhone Bluefy**), and **WebSocket Bridge** (`ws://`/`wss://`, works on **iPhone Safari** and every browser). Full offline configuration, log analysis, firmware staging, DBC decoding, and `.vescpkg` tools work offline via Service Worker. | Tap **Share → Add to Home Screen** on iPhone Safari or **Install app** on Android Chrome to run full-screen like a native app. |
+| Android app | Native TCP/UDP full-duplex transport (`controller_exchange`/`controller_collect`) plus bundled WebAssembly core. | Physical LAN/BLE/USB host qualification tracked in [roadmap](../ROADMAP.md). |
+| iPhone app | Native TCP/UDP full-duplex transport with iOS Local Network usage description plus serialized local WebAssembly runtime. | Physical LAN/BLE/signing qualification tracked in [roadmap](../ROADMAP.md). |
 
 Browser permission availability comes from [Web Serial](https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API) and [Web Bluetooth](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API). Native integration targets [Android USB host](https://developer.android.com/develop/connectivity/usb/host), [Android local network permissions](https://developer.android.com/privacy-and-security/local-network-permission), [Apple Local Network privacy](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy), and [Core Bluetooth](https://developer.apple.com/documentation/corebluetooth).
 
@@ -25,7 +25,7 @@ npm --prefix apps/workbench ci
 npm --prefix apps/workbench run build
 ```
 
-Serve `apps/workbench/out` at the root of an HTTPS origin. Serve `.wasm` as `application/wasm` and `.webmanifest` as `application/manifest+json`. Keep `offline-worker.js` revalidatable so clients see new releases. No server API is needed. Use the browser's Install or Add to Home Screen action where available. [Web app installation requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
+Serve `apps/workbench/out` over HTTPS (Vercel, GitHub Pages, Cloudflare Pages, Netlify, or local HTTPS). For **Vercel**, import the repository root directly—[vercel.json](../vercel.json) and [vercel-build.sh](../apps/workbench/scripts/vercel-build.sh) automatically install the minimal Rust/WASM toolchain, download digest-verified `wasm-bindgen 0.2.130`, build `apps/workbench/out`, and configure PWA/WASM headers. For subpath hosting (such as `https://<user>.github.io/controller-studio/`), set `NEXT_PUBLIC_BASE_PATH=/controller-studio` when running `npm --prefix apps/workbench run build`, or trigger the [Deploy web app (GitHub Pages)](../.github/workflows/pages.yml) workflow. No server API is needed. Use **Add to Home Screen** (iPhone Safari) or **Install app** (Android Chrome) to install as a full-screen offline PWA. [Web app installation requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
 
 ## Android development preview
 

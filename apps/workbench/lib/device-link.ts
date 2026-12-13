@@ -28,7 +28,8 @@ export type Route =
   | { type: "tcp" | "udp"; address: string; canId: number | null }
   | { type: "native_serial"; path: string; baudRate: number; canId: number | null }
   | { type: "web_serial"; baudRate: number; canId: number | null }
-  | { type: "web_ble"; canId: number | null };
+  | { type: "web_ble"; canId: number | null }
+  | { type: "web_socket"; url: string; canId: number | null };
 
 export type DeviceLink = {
   source: string;
@@ -129,6 +130,8 @@ export async function openLink(worker: WorkspaceWorker, route: Route): Promise<D
       return framedLink(worker, await openBrowserSerial(route.baudRate), "Web Serial controller", route.canId);
     case "web_ble":
       return framedLink(worker, await openBrowserBle(), "Bluetooth controller", route.canId);
+    case "web_socket":
+      return framedLink(worker, await openBrowserWebSocket(route.url), "WebSocket · " + route.url, route.canId);
   }
 }
 
@@ -361,4 +364,60 @@ async function openBrowserBle(): Promise<ByteChannel> {
     if (gatt.connected) gatt.disconnect();
     throw error;
   }
+}
+
+async function openBrowserWebSocket(rawUrl: string): Promise<ByteChannel> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("Enter a valid ws:// or wss:// WebSocket URL.");
+  }
+  if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") {
+    throw new Error("WebSocket URLs must start with ws:// or wss://.");
+  }
+  if (typeof isSecureContext !== "undefined" && isSecureContext && location.protocol === "https:" && parsed.protocol === "ws:") {
+    throw new Error("HTTPS pages require a secure wss:// WebSocket bridge (or use http://localhost on your local network).");
+  }
+  const socket = new WebSocket(parsed.href);
+  socket.binaryType = "arraybuffer";
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.close();
+      reject(new Error("Timed out connecting to the WebSocket bridge."));
+    }, 6000);
+    socket.addEventListener("open", () => { clearTimeout(timer); resolve(); }, { once: true });
+    socket.addEventListener("error", () => {
+      clearTimeout(timer);
+      reject(new Error("Could not connect to the WebSocket bridge at " + parsed.href + "."));
+    }, { once: true });
+  });
+  let closing = false;
+  return {
+    async write(bytes) {
+      if (socket.readyState !== WebSocket.OPEN) throw new Error("The WebSocket bridge is closed.");
+      socket.send(bytes);
+    },
+    listen(receive, disconnected) {
+      socket.addEventListener("message", (event) => {
+        if (event.data instanceof ArrayBuffer) {
+          receive(new Uint8Array(event.data));
+        } else if (event.data instanceof Blob) {
+          void event.data.arrayBuffer().then(buf => receive(new Uint8Array(buf)));
+        }
+      });
+      socket.addEventListener("close", () => {
+        if (!closing) disconnected(new Error("The WebSocket bridge disconnected."));
+      });
+      socket.addEventListener("error", () => {
+        if (!closing) disconnected(new Error("The WebSocket bridge encountered a network error."));
+      });
+    },
+    async close() {
+      closing = true;
+      if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
+        socket.close();
+      }
+    },
+  };
 }

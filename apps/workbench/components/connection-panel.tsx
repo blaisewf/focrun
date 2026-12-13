@@ -25,10 +25,11 @@ export function ConnectionPanel({ host, connected, busy, onConnect, onDisconnect
     : mobile ? "tcp"
     : browserSerial ? "web_serial"
     : browserBle ? "web_ble"
-    : "tcp";
+    : "web_socket";
 
   const [mode, setMode] = useState<Route["type"]>(defaultMode);
   const [address, setAddress] = useState(mobile ? "192.168.4.1:65102" : "127.0.0.1:65102");
+  const [wsUrl, setWsUrl] = useState(typeof location !== "undefined" && location.protocol === "https:" ? "wss://192.168.4.1:65103" : "ws://192.168.4.1:65103");
   const [path, setPath] = useState("");
   const [ports, setPorts] = useState<[string, string | null][]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -59,6 +60,8 @@ export function ConnectionPanel({ host, connected, busy, onConnect, onDisconnect
       setMode("web_serial");
     } else if (browserBle) {
       setMode("web_ble");
+    } else {
+      setMode("web_socket");
     }
   }, [host, mobile, browserSerial, browserBle, refreshPorts]);
 
@@ -66,6 +69,7 @@ export function ConnectionPanel({ host, connected, busy, onConnect, onDisconnect
     { type: "native_serial", label: "USB / Serial", icon: Cable, enabled: host === "desktop" },
     { type: "web_serial", label: "Web Serial", icon: Cable, enabled: browserSerial },
     { type: "web_ble", label: "Bluetooth BLE", icon: Bluetooth, enabled: browserBle },
+    { type: "web_socket", label: "WebSocket Bridge", icon: Wifi, enabled: web },
     { type: "tcp", label: "TCP Network", icon: Wifi, enabled: !web },
     { type: "udp", label: "UDP Network", icon: Wifi, enabled: !web },
   ] as const;
@@ -82,6 +86,7 @@ export function ConnectionPanel({ host, connected, busy, onConnect, onDisconnect
       case "native_serial": return onConnect({ type: mode, path: path.trim(), baudRate, canId }, readSettings);
       case "web_serial": return onConnect({ type: mode, baudRate, canId }, readSettings);
       case "web_ble": return onConnect({ type: mode, canId }, readSettings);
+      case "web_socket": return onConnect({ type: mode, url: wsUrl.trim(), canId }, readSettings);
     }
   }
 
@@ -116,9 +121,25 @@ export function ConnectionPanel({ host, connected, busy, onConnect, onDisconnect
         </p>
       )}
 
+      {web && !browserSerial && !browserBle ? (
+        <p className="rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+          This browser does not expose Web Serial or Web Bluetooth. Connect via a <strong className="text-foreground">WebSocket Bridge</strong> below, use <strong className="text-foreground">Chrome on Android</strong> or <strong className="text-foreground">Bluefy on iPhone</strong> for direct Bluetooth LE, or use all offline configuration, log, firmware, and package tools right here.
+        </p>
+      ) : null}
+
       {availableChoices.length > 0 ? (
         <div className="space-y-4 border-t border-border pt-4">
           <div className="grid gap-4 sm:grid-cols-2">
+            {mode === "web_socket" ? (
+              <div className="space-y-1.5 sm:col-span-2">
+                <label htmlFor="connection-ws-url" className="text-sm font-medium">WebSocket bridge URL</label>
+                <Input id="connection-ws-url" value={wsUrl} placeholder="ws://192.168.4.1:65103" aria-describedby="connection-ws-help"
+                  required autoCapitalize="off" disabled={busy} onChange={(event) => setWsUrl(event.currentTarget.value)} />
+                <ControlHelp id="connection-ws-help">
+                  Connects to a binary VESC WebSocket bridge (works on iPhone Safari, Android browsers, and desktop browsers).
+                </ControlHelp>
+              </div>
+            ) : null}
             {mode === "native_serial" ? (
               <div className="space-y-1.5 sm:col-span-2">
                 <div className="flex items-center justify-between gap-2">

@@ -22,8 +22,8 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  if (event.request.mode === "navigate" && url.pathname === "/") {
-    event.respondWith(fetch(event.request).catch(async () => (await (await caches.open(CACHE)).match("/")) ?? Response.error()));
+  if (event.request.mode === "navigate" && (url.pathname === ROOT || url.pathname + "/" === ROOT)) {
+    event.respondWith(fetch(event.request).catch(async () => (await (await caches.open(CACHE)).match(ROOT)) ?? Response.error()));
   } else if (assets.has(url.pathname)) {
     event.respondWith((async () => (await (await caches.open(CACHE)).match(url.pathname)) ?? fetch(event.request))());
   }

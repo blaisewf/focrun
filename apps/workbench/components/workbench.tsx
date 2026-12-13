@@ -30,6 +30,7 @@ import { missingParameterDescription, parameterGuidance } from "@/lib/parameter-
 import { helpExcerpt, parseParameterHelp, type ParameterHelp } from "@/lib/parameter-help";
 import { defaultPreferences, readPreferences, writePreferences, type Preferences } from "@/lib/preferences";
 import { deleteProfile, savedBackups, savedDraft, savedProfiles, saveBackup, saveDraft, saveProfileConfiguration, type Backup, type ProfileKind, type VehicleProfile } from "@/lib/drafts";
+import { publicUrl } from "@/lib/public-url";
 import { formattedValue, identityVersion, schemaAsset, WorkspaceWorker, type ConfigCommand, type ConfigKind, type ControlCommand, type DiagnosticKind, type Draft, type FirmwareFormat, type Group, type GroupItem, type Identity, type InputMapping, type NewMotorSetup, type OpenWorkspace, type Parameter, type SetupInput } from "@/lib/workspace";
 
 function LoadingWorkspace() {
@@ -160,7 +161,7 @@ export function Workbench() {
         instance = new WorkspaceWorker(host === "ios" ? "local" : "worker");
         client.current = instance;
         if (host === "web" && process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-          void navigator.serviceWorker.register("/offline-worker.js").catch(() => undefined);
+          void navigator.serviceWorker.register(publicUrl("/offline-worker.js")).catch(() => undefined);
         }
         const version = DEFAULT_VERSION;
         const path = schemaAsset(version, "motor");

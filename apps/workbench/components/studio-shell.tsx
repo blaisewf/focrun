@@ -7,6 +7,7 @@ import {
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { publicUrl } from "@/lib/public-url";
 import { useStudioMessages } from "@/lib/studio-language";
 
 const navigation = [
@@ -48,7 +49,7 @@ type NavigationProps = {
 };
 
 function Brand() {
-  return <img src="/app-icon.svg" alt="Controller Studio" width={52} height={52} className="studio-brand" />;
+  return <img src={publicUrl("/app-icon.svg")} alt="Controller Studio" width={52} height={52} className="studio-brand" />;
 }
 
 function StudioNavigation({ view, onNavigate }: NavigationProps) {
@@ -159,7 +160,7 @@ export function StudioShell({
       <footer className="studio-sidebar-footer">
         <Connection {...connection} />
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-          {messages.navigation.license} · <a href="/LICENSE.txt" className="underline underline-offset-2">GPL-3.0-or-later</a>
+          {messages.navigation.license} · <a href={publicUrl("/LICENSE.txt")} className="underline underline-offset-2">GPL-3.0-or-later</a>
         </p>
       </footer>
     </aside>
