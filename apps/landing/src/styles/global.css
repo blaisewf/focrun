@@ -3,42 +3,38 @@
 
 @theme inline {
   --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-display: "Space Grotesk", "Inter Variable", system-ui, sans-serif;
+  --font-display: "Inter Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --color-background: var(--surface-canvas);
-  --color-foreground: #f1f5f9;
+  --color-foreground: #fafafa;
   --color-card: var(--surface-card);
-  --color-muted: #0e141d;
-  --color-muted-foreground: #94a3b8;
-  --color-border: #1b2432;
-  --color-input: #2a3748;
+  --color-muted: #151519;
+  --color-muted-foreground: #a1a1aa;
+  --color-border: #1e1e24;
+  --color-input: #2e2e37;
 }
 
 :root {
   color-scheme: dark;
-  --surface-canvas: #030508;
-  --surface-frame: #090d13;
-  --surface-card: #0e141d;
-  --surface-control: #141d29;
-  --surface-selected: #1b2738;
-  --signal-cyan: #22d3ee;
-  --signal-cyan-soft: rgba(34, 211, 238, 0.12);
-  --signal-cyan-border: rgba(34, 211, 238, 0.34);
+  --surface-canvas: #000000;
+  --surface-frame: #0a0a0c;
+  --surface-card: #111114;
+  --surface-control: #17171c;
+  --surface-selected: #202026;
   --signal-ok: #34d399;
   --signal-warn: #fbbf24;
-  --signal-danger: #fb7185;
-  --specular: inset 0 1px 0 rgba(226, 238, 255, 0.06);
+  --signal-danger: #f87171;
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.045);
   --shadow-stage:
-    0 1px 2px rgba(0, 0, 0, 0.5),
-    0 20px 48px rgba(0, 0, 0, 0.65),
-    0 0 80px -24px rgba(34, 211, 238, 0.14),
-    inset 0 1px 0 rgba(226, 238, 255, 0.08);
+    0 1px 2px rgba(0, 0, 0, 0.6),
+    0 24px 64px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 html {
   scroll-behavior: smooth;
   background: var(--surface-canvas);
-  color: #f1f5f9;
+  color: #fafafa;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -47,12 +43,8 @@ html {
 
 body {
   background: var(--surface-canvas);
-  color: #f1f5f9;
+  color: #fafafa;
   overflow-x: clip;
-}
-
-h1, h2, h3, .font-display {
-  font-family: var(--font-display);
 }
 
 code, kbd, pre, .font-mono {
@@ -61,23 +53,22 @@ code, kbd, pre, .font-mono {
 }
 
 ::selection {
-  background: #22d3ee;
-  color: #030508;
+  background: #ffffff;
+  color: #09090b;
 }
 
 :focus-visible {
-  outline: 2px solid #22d3ee;
+  outline: 2px solid #ffffff;
   outline-offset: 3px;
 }
 
-/* Open laboratory container (distinct from docs vertical rails) */
 .cs-rail-container {
   max-width: 78rem;
   margin-inline: auto;
 }
 
 section[id] {
-  scroll-margin-top: 5.25rem;
+  scroll-margin-top: 4.5rem;
 }
 
 .cs-no-scrollbar {
@@ -87,38 +78,29 @@ section[id] {
   display: none;
 }
 
-/* Subtle oscilloscope calibration grid in hero */
-.foc-scope-grid {
+/* Subtle architectural drafting grid on pure OLED black */
+.foc-draft-grid {
   background-image:
-    linear-gradient(to right, rgba(34, 211, 238, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(34, 211, 238, 0.045) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse 80% 62% at 50% 18%, #000 18%, transparent 88%);
-  -webkit-mask-image: radial-gradient(ellipse 80% 62% at 50% 18%, #000 18%, transparent 88%);
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 78% 58% at 50% 10%, #000 12%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse 78% 58% at 50% 10%, #000 12%, transparent 82%);
 }
 
-@keyframes foc-wave-drift {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-.foc-wave-track {
-  animation: foc-wave-drift 22s linear infinite;
-}
-
-/* Hairline ruled technical grid */
+/* Hairline ruled specification grid */
 .cs-ruled-grid {
   display: grid;
   gap: 1px;
-  background: #1b2432;
-  border: 1px solid #1b2432;
+  background: #1e1e24;
+  border: 1px solid #1e1e24;
   border-radius: 0.5rem;
   overflow: hidden;
 }
 
 .cs-ruled-cell {
   position: relative;
-  background: #090d13;
+  background: #0a0a0c;
   transition: background-color 180ms ease;
 }
 
@@ -128,7 +110,7 @@ section[id] {
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgba(34, 211, 238, 0.07), transparent 65%);
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.04), transparent 65%);
   transition: opacity 220ms ease;
 }
 
@@ -139,19 +121,19 @@ section[id] {
 .cs-card {
   position: relative;
   overflow: hidden;
-  border: 1px solid #1b2432;
+  border: 1px solid #1e1e24;
   border-radius: 0.5rem;
-  background: #0e141d;
+  background: #0a0a0c;
   box-shadow: var(--specular);
 }
 
-/* Stage frame with subtle cyan-tinted lab depth */
+/* Workbench preview stage matching apps/workbench */
 .cs-stage-shell {
   position: relative;
   overflow: hidden;
-  border: 1px solid #243144;
+  border: 1px solid #26262e;
   border-radius: 0.5rem;
-  background: #090d13;
+  background: #0a0a0c;
   box-shadow: var(--shadow-stage);
 }
 
@@ -159,27 +141,27 @@ section[id] {
   position: absolute;
   top: 0;
   left: -30%;
-  width: 34%;
-  height: 1.5px;
+  width: 30%;
+  height: 1px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.85), rgba(52, 211, 153, 0.55), transparent);
-  animation: cs-beam-sweep 6.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: cs-beam-sweep 7.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @keyframes cs-beam-sweep {
   0% { transform: translateX(0); opacity: 0; }
-  10% { opacity: 1; }
-  85% { opacity: 1; }
+  12% { opacity: 1; }
+  84% { opacity: 1; }
   100% { transform: translateX(460%); opacity: 0; }
 }
 
 .cs-btn-primary {
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.32) inset, 0 8px 24px -8px rgba(34, 211, 238, 0.45);
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), filter 140ms ease;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28) inset;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease, opacity 140ms ease;
 }
 
 .cs-btn-primary:hover {
-  filter: brightness(1.07);
+  background-color: #e4e4e7;
 }
 
 .cs-btn-primary:active,
@@ -200,7 +182,6 @@ section[id] {
   transform-origin: 50px 50px;
 }
 
-/* Animated SVG wire packet flow for architecture diagram */
 @keyframes cs-flow-dash {
   to { stroke-dashoffset: -28; }
 }
@@ -211,8 +192,8 @@ section[id] {
 }
 
 @keyframes cs-pulse-ring {
-  0% { transform: scale(1); opacity: 0.7; }
-  100% { transform: scale(2.4); opacity: 0; }
+  0% { transform: scale(1); opacity: 0.65; }
+  100% { transform: scale(2.3); opacity: 0; }
 }
 
 .cs-pulse {
@@ -221,31 +202,29 @@ section[id] {
   animation: cs-pulse-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-/* Sticky scroll showcase transition */
 .cs-scroll-panel {
-  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cs-chapter {
-  border-left: 2px solid #1b2432;
-  transition: border-color 220ms ease, opacity 220ms ease;
+  border-left: 2px solid #1e1e24;
+  transition: border-color 200ms ease, opacity 200ms ease, background-color 200ms ease;
 }
 
 .cs-chapter[data-active="true"] {
-  border-left-color: #22d3ee;
+  border-left-color: #ffffff;
 }
 
-/* Monumental single-line footer wordmark */
 .cs-wordmark {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: clamp(3.2rem, 14vw, 11.5rem);
   font-weight: 700;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.055em;
   line-height: 1.05;
   padding-block: 0.08em;
   white-space: nowrap;
   user-select: none;
-  background: linear-gradient(180deg, rgba(34, 211, 238, 0.22) 0%, rgba(241, 245, 249, 0.05) 75%, transparent 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.025) 75%, transparent 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -253,6 +232,6 @@ section[id] {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .cs-stage-beam, .cs-pulse, .cs-flow-line, .foc-wave-track { animation: none; }
+  .cs-stage-beam, .cs-pulse, .cs-flow-line { animation: none; }
   .cs-dial-arc, .cs-dial-needle, .cs-scroll-panel { transition: none; }
 }

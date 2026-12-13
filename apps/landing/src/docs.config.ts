@@ -72,7 +72,7 @@ export const docsConfig = createDocsConfig({
     mode: "popover",
     buttonLabel: "Ask AI",
     title: "Focrun Docs AI",
-    accent: "#22d3ee",
+    accent: "#ffffff",
     welcomeMessage:
       "Ask anything about Focrun configuration, All-CAN FOC setup, SWD recovery, telemetry, or CLI commands. Runs 100% locally in your browser.",
     suggestedQuestions: [
@@ -90,11 +90,11 @@ export const docsConfig = createDocsConfig({
     linkLabel: "CLI quick start →",
   },
   theme: {
-    bg: "#030508",
-    surface: "#090d13",
-    surfaceElevated: "#0e141d",
-    accent: "#22d3ee",
-    accentText: "#030508",
+    bg: "#000000",
+    surface: "#0a0a0c",
+    surfaceElevated: "#111114",
+    accent: "#ffffff",
+    accentText: "#09090b",
     radius: "8px",
   },
 });

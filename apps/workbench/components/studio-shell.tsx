@@ -2,7 +2,7 @@
 
 import {
   Activity, Cable, Calculator, ClipboardPlus, FileChartColumn, FileCode2, Gauge,
-  HardDrive, HeartPulse, Menu, Microchip, Network, Package, Settings, SlidersHorizontal, Terminal, X,
+  HardDrive, HeartPulse, Menu, Microchip, Network, Package, Search, Settings, SlidersHorizontal, Terminal, X,
 } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -59,7 +59,7 @@ function Brand() {
   return <img src={publicUrl("/app-icon.svg")} alt="Focrun" width={52} height={52} className="studio-brand" />;
 }
 
-function StudioNavigation({ view, onNavigate }: NavigationProps) {
+function StudioNavigation({ view, draftChangeCount = 0, onNavigate }: NavigationProps & { draftChangeCount?: number }) {
   const hintId = useId();
   const messages = useStudioMessages();
   return <nav aria-label={messages.navigation.workspace} className="studio-sidebar-nav">
@@ -73,6 +73,9 @@ function StudioNavigation({ view, onNavigate }: NavigationProps) {
               onClick={() => onNavigate(id)}>
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1 wrap-anywhere">{messages.views[id].title}</span>
+              {id === "configuration" && draftChangeCount > 0 ? (
+                <span className="studio-nav-badge" aria-hidden="true">{draftChangeCount}</span>
+              ) : null}
               <span id={hintId + id} className="sr-only">{messages.views[id].description}</span>
             </button>
           </li>
@@ -82,14 +85,23 @@ function StudioNavigation({ view, onNavigate }: NavigationProps) {
   </nav>;
 }
 
-function SetupButton({ ready, open, onClick }: { ready: boolean; open: boolean; onClick: () => void }) {
+function SetupButton({ ready, open, onClick, onQuickSearch }: { ready: boolean; open: boolean; onClick: () => void; onQuickSearch?: () => void }) {
   const { views } = useStudioMessages();
-  return <div className="studio-sidebar-setup">
+  return <div className="studio-sidebar-setup space-y-1.5">
     <Button type="button" variant="outline" className="h-9 w-full justify-start" disabled={!ready}
       title={views["device-setup"].description}
       aria-haspopup="dialog" aria-expanded={open} onClick={onClick}>
       <ClipboardPlus aria-hidden="true" />{views["device-setup"].title}
     </Button>
+    {onQuickSearch ? (
+      <button type="button" className="studio-quick-search" disabled={!ready} onClick={onQuickSearch}>
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <Search className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">Find parameter</span>
+        </span>
+        <kbd aria-hidden="true" className="rounded-lg border border-border px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
+      </button>
+    ) : null}
   </div>;
 }
 
@@ -116,17 +128,19 @@ function Connection({ connected, ready, open, onConnect, onDisconnect }: {
 }
 
 export function StudioShell({
-  children, hardwareStrip, view, ready, connected, connectionOpen, setupOpen, onNavigate, onConnect, onDisconnect, onSetup,
+  children, hardwareStrip, view, ready, connected, draftChangeCount = 0, connectionOpen, setupOpen, onNavigate, onConnect, onDisconnect, onSetup, onQuickSearch,
 }: NavigationProps & {
   children: ReactNode;
   hardwareStrip?: ReactNode;
   ready: boolean;
   connected: string;
+  draftChangeCount?: number;
   connectionOpen: boolean;
   setupOpen: boolean;
   onConnect: () => void;
   onDisconnect: () => void;
   onSetup: () => void;
+  onQuickSearch?: () => void;
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -163,8 +177,8 @@ export function StudioShell({
     </a>
     <aside aria-label={messages.navigation.sidebar} className="studio-sidebar">
       <header className="studio-sidebar-brand"><Brand /></header>
-      <SetupButton ready={ready} open={setupOpen} onClick={onSetup} />
-      <StudioNavigation view={view} onNavigate={navigate} />
+      <SetupButton ready={ready} open={setupOpen} onClick={onSetup} onQuickSearch={onQuickSearch} />
+      <StudioNavigation view={view} draftChangeCount={draftChangeCount} onNavigate={navigate} />
       <footer className="studio-sidebar-footer">
         <Connection {...connection} />
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
@@ -194,8 +208,9 @@ export function StudioShell({
           </Button>
         </header>
         <div className="studio-dialog-content">
-          <SetupButton ready={ready} open={setupOpen} onClick={() => { drawer.current?.close(); onSetup(); }} />
-          <StudioNavigation view={view} onNavigate={navigate} />
+          <SetupButton ready={ready} open={setupOpen} onClick={() => { drawer.current?.close(); onSetup(); }}
+            onQuickSearch={onQuickSearch ? () => { drawer.current?.close(); onQuickSearch(); } : undefined} />
+          <StudioNavigation view={view} draftChangeCount={draftChangeCount} onNavigate={navigate} />
         </div>
       </div>
     </dialog>

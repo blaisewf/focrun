@@ -1,9 +1,10 @@
 "use client";
 
-import { Cable, ClipboardPlus, Microchip, Pause, Play, Route, Zap } from "lucide-react";
+import { ArrowRight, Cable, ClipboardPlus, FileChartColumn, Microchip, Pause, Play, Route, SlidersHorizontal, Zap } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { WorkspaceHeading } from "@/components/workspace-heading";
+import type { StudioView } from "@/components/studio-shell";
 import { Button } from "@/components/ui/button";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { useStudioMessages } from "@/lib/studio-language";
@@ -41,27 +42,27 @@ function InstrumentDial({ name, value, units, min = 0, max, primary, power, bipo
   const magnitude = available ? (primary ? Math.abs(value) : value) : null;
   const position = magnitude == null ? start : (Math.min(max, Math.max(min, magnitude)) - min) / (max - min) * 270;
   const sweep = Math.abs(position - start);
-  const arcColor = !available ? "#22d3ee"
-    : thermal && value >= 85 ? "#fb7185"
+  const arcColor = !available ? "#e4e4e7"
+    : thermal && value >= 85 ? "#f87171"
     : thermal && value >= 70 ? "#fbbf24"
     : bipolar && value < -0.2 ? "#34d399"
-    : "#22d3ee";
+    : "#e4e4e7";
   const style = { "--needle": position - 135 + "deg" } as CSSProperties;
   return <section aria-label={name} className={"studio-instrument" + (primary ? " studio-instrument-primary" : "")}>
     <h2 className="studio-instrument-label">{name}</h2>
     <div className="studio-dial" style={style}>
       <svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" className="studio-dial-face" fill="none">
         <g transform="rotate(135 50 50)">
-          <circle cx="50" cy="50" r="41" pathLength="360" stroke="#1b2432" strokeWidth="2.4" strokeDasharray="270 90" />
+          <circle cx="50" cy="50" r="41" pathLength="360" stroke="#23232a" strokeWidth="2.4" strokeDasharray="270 90" />
           {sweep > 0 ? <circle cx="50" cy="50" r="41" pathLength="360" stroke={arcColor} strokeWidth="2.6"
             strokeDasharray={`${sweep} 360`} strokeDashoffset={-Math.min(start, position)} /> : null}
         </g>
         <path d="M16.06 83.94 A48 48 0 1 1 83.94 83.94" pathLength="270"
-          stroke="#334155" strokeWidth="2.6" strokeDasharray="0.7 8.3" />
+          stroke="#3f3f46" strokeWidth="2.6" strokeDasharray="0.7 8.3" />
       </svg>
       {available ? <div aria-hidden="true" className="studio-dial-needle" /> : null}
       <div className="studio-dial-value">
-        <p style={arcColor !== "#22d3ee" ? { color: arcColor } : undefined} data-reading={available ? value : undefined} data-reading-power={power && available ? value : undefined}>{display(available ? value : null, power ? 0 : 1)}</p>
+        <p style={arcColor !== "#e4e4e7" ? { color: arcColor } : undefined} data-reading={available ? value : undefined} data-reading-power={power && available ? value : undefined}>{display(available ? value : null, power ? 0 : 1)}</p>
         <span>{units}</span>
       </div>
       <div aria-hidden="true" className="studio-dial-scale"><span>{power ? (min / 1000) + "k" : min}</span><span>{power ? (max / 1000) + "k" : max}</span></div>
@@ -82,7 +83,7 @@ function CurrentHistory({ history }: { history: number[] }) {
       <span>{history.length ? (history.length === 1 ? copy.oneSample : copy.manySamples)
         .replace("{count}", history.length.toLocaleString()) : copy.waitingForSamples}</span>
     </figcaption>
-    <svg viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true" className="text-[#22d3ee]">
+    <svg viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true" className="text-[#e4e4e7]">
       <path d="M0 32H240" stroke="currentColor" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" opacity=".22" />
       {history.length > 1 ? <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.6" vectorEffect="non-scaling-stroke" /> : null}
     </svg>
@@ -150,7 +151,7 @@ function RideDetails({ values, unit, topSpeed, peakPower, consumption }: {
   </section>;
 }
 
-export function DashboardPanel({ connected, source, interval, read, enabled, legacy, units, onUnitsChange, onConnect, onSetup, onSample }: {
+export function DashboardPanel({ connected, source, interval, read, enabled, legacy, units, onUnitsChange, onConnect, onSetup, onNavigate, onSample }: {
   connected: boolean;
   source: string;
   interval: number;
@@ -161,6 +162,7 @@ export function DashboardPanel({ connected, source, interval, read, enabled, leg
   onUnitsChange: (units: Preferences["speedUnits"]) => void;
   onConnect: () => void;
   onSetup: () => void;
+  onNavigate?: (view: StudioView) => void;
   onSample?: (sample: DashboardTelemetry) => void;
 }) {
   const { dashboard: copy, views } = useStudioMessages();
@@ -245,14 +247,50 @@ export function DashboardPanel({ connected, source, interval, read, enabled, leg
     <div className="studio-instrument-panel">
       {!connected ? (
         <div className="studio-launchpad">
-          <div className="min-w-0 space-y-1">
-            <p role="status" className="studio-sampling-state" data-live="false">{state}</p>
-            <p className="wrap-anywhere text-xs text-muted-foreground">{copy.disconnectedHint}</p>
+          <div className="studio-launchpad-main">
+            <div className="min-w-0 space-y-1">
+              <p role="status" className="studio-sampling-state" data-live="false">{state}</p>
+              <p className="wrap-anywhere text-xs text-muted-foreground">{copy.disconnectedHint}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" onClick={onConnect}><Cable aria-hidden="true" />{copy.connectController}</Button>
+              <Button type="button" variant="outline" onClick={onSetup}><ClipboardPlus aria-hidden="true" />{views["device-setup"].title}</Button>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={onConnect}><Cable aria-hidden="true" />{copy.connectController}</Button>
-            <Button type="button" variant="outline" onClick={onSetup}><ClipboardPlus aria-hidden="true" />{views["device-setup"].title}</Button>
-          </div>
+          {onNavigate ? (
+            <div className="studio-launchpad-shortcuts" aria-label="Offline workflows">
+              <button type="button" className="studio-shortcut-card" onClick={() => onNavigate("configuration")}>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-semibold">Edit offline configuration</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">76 firmware schemas, XML &amp; backups</span>
+                  </span>
+                </span>
+                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+              <button type="button" className="studio-shortcut-card" onClick={() => onNavigate("logs")}>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <FileChartColumn className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-semibold">Analyze ride logs</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">CSV traces &amp; offline GNSS map</span>
+                  </span>
+                </span>
+                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+              <button type="button" className="studio-shortcut-card" onClick={() => onNavigate("firmware")}>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Microchip className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-semibold">Inspect firmware &amp; backups</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">Verify images, SWD &amp; controller archives</span>
+                  </span>
+                </span>
+                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="studio-instrument-toolbar flex flex-wrap items-center justify-between gap-3">

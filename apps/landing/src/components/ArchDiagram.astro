@@ -1,31 +1,56 @@
-<section id="architecture" class="border-t border-[#1b2432]">
+<section id="architecture" class="border-t border-[#1e1e24]">
   <div class="cs-rail-container px-4 py-14 sm:px-8 sm:py-24">
     <div class="flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-6">
       <div class="max-w-2xl">
-        <div class="inline-flex items-center gap-2 rounded-lg border border-[#22d3ee]/25 bg-[#22d3ee]/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#22d3ee]">ARCHITECTURE</div>
-        <h2 class="mt-3 text-balance text-2xl font-bold tracking-[-0.035em] text-[#f1f5f9] sm:text-4xl">
+        <div class="font-mono text-[11px] uppercase tracking-[0.12em] text-[#71717a]">02 · Safety &amp; Architecture</div>
+        <h2 class="mt-2.5 text-balance text-2xl font-semibold tracking-[-0.035em] text-[#fafafa] sm:text-4xl">
           One portable Rust core. Five targets. Zero drift.
         </h2>
-        <p class="mt-3 text-pretty text-sm leading-relaxed text-[#94a3b8] sm:text-base">
-          Instead of rewriting framing and configuration codecs per platform, every desktop app, phone build, browser tab, and CLI invocation executes the exact same <code class="whitespace-nowrap text-[#f1f5f9]">#![forbid(unsafe_code)]</code> Rust core.
+        <p class="mt-3 text-pretty text-sm leading-relaxed text-[#a1a1aa] sm:text-base">
+          Instead of rewriting framing and configuration codecs per platform, every desktop app, phone build, browser tab, and CLI invocation executes the exact same <code class="whitespace-nowrap text-[#fafafa]">#![forbid(unsafe_code)]</code> Rust core.
         </p>
       </div>
 
-      <div class="grid w-full grid-cols-2 rounded-lg border border-[#1b2432] bg-[#090d13] p-1 sm:inline-flex sm:w-auto" role="tablist" aria-label="Architecture diagram view">
-        <button type="button" role="tab" data-arch-tab="topology" aria-selected="true"
-          class="arch-tab cs-btn-tactile h-9 rounded-lg bg-[#141d29] px-3 text-xs font-medium text-[#f1f5f9] sm:h-8">
-          System Topology
-        </button>
-        <button type="button" role="tab" data-arch-tab="safety" aria-selected="false"
-          class="arch-tab cs-btn-tactile h-9 rounded-lg px-3 text-xs font-medium text-[#94a3b8] hover:text-[#f1f5f9] sm:h-8">
+      <div class="grid w-full grid-cols-2 rounded-lg border border-[#1e1e24] bg-[#0a0a0c] p-1 sm:inline-flex sm:w-auto" role="tablist" aria-label="Architecture diagram view">
+        <button type="button" role="tab" data-arch-tab="safety" aria-selected="true"
+          class="arch-tab cs-btn-tactile h-9 rounded-lg bg-[#202026] px-3 text-xs font-medium text-[#fafafa] sm:h-8">
           4-Stage Write Safety
+        </button>
+        <button type="button" role="tab" data-arch-tab="topology" aria-selected="false"
+          class="arch-tab cs-btn-tactile h-9 rounded-lg px-3 text-xs font-medium text-[#a1a1aa] hover:text-[#fafafa] sm:h-8">
+          System Topology
         </button>
       </div>
     </div>
 
-    <!-- DIAGRAM A: System Topology -->
-    <div data-arch-panel="topology" class="mt-6 overflow-hidden rounded-lg border border-[#1b2432] bg-[#090d13] p-4 sm:mt-8 sm:p-6">
-      <!-- Purpose-built vertical topology diagram for mobile (zero clipping, zero horizontal scroll) -->
+    <!-- DIAGRAM A (Default): 4-Stage Write Safety & E-Stop Pipeline -->
+    <div data-arch-panel="safety" class="mt-6 overflow-hidden rounded-lg border border-[#1e1e24] bg-[#0a0a0c] p-4 sm:mt-8 sm:p-6">
+      <div class="grid gap-3 md:grid-cols-4">
+        {[
+          ["01", "Re-Read Baseline", "Before sending any byte, Focrun re-reads the controller configuration and checks it matches your draft baseline. Stale snapshots abort safely.", "#e4e4e7"],
+          ["02", "Automatic Local Backup", "The exact pre-write snapshot is persisted locally on your device so you can restore the previous working configuration in one click.", "#e4e4e7"],
+          ["03", "Overlay Encode + ACK", "Only edited parameters are serialized at firmware wire precision; untouched configuration bytes are preserved verbatim and ACK-checked.", "#fbbf24"],
+          ["04", "Byte-Verified Readback", "Focrun reads the controller back and verifies every byte. Any hardware-enforced float clamps are explicitly reported by parameter key.", "#34d399"],
+        ].map(([step, title, desc, accent]) => (
+          <div class="flex flex-col justify-between rounded-lg border border-[#1e1e24] bg-[#111114] p-4">
+            <div>
+              <div class="flex items-center justify-between font-mono text-xs">
+                <span style={`color:${accent}`}>{step}</span>
+                <span class="text-[10px] text-[#71717a]">MANDATORY</span>
+              </div>
+              <h3 class="mt-3 text-sm font-semibold text-[#fafafa]">{title}</h3>
+              <p class="mt-2 text-xs leading-relaxed text-[#a1a1aa]">{desc}</p>
+            </div>
+            <div class="mt-4 h-0.5 w-full rounded bg-[#1e1e24]">
+              <div class="h-full rounded" style={`width:100%;background:${accent};opacity:0.55`}></div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <!-- DIAGRAM B: System Topology -->
+    <div data-arch-panel="topology" class="hidden mt-6 overflow-hidden rounded-lg border border-[#1e1e24] bg-[#0a0a0c] p-4 sm:mt-8 sm:p-6">
       <div class="space-y-3 md:hidden">
         <div>
           <div class="mb-2 font-mono text-[10px] tracking-[0.14em] text-[#71717a]">5 RUNTIME TARGETS</div>
@@ -36,9 +61,9 @@
               ["Android & iOS", "Tauri Mobile · TCP · Hub"],
               ["CLI (focrun)", "1.8 MB · JSON · XML · CI"],
             ].map(([title, sub]) => (
-              <div class="rounded-lg border border-[#282832] bg-[#111115] p-3">
+              <div class="rounded-lg border border-[#24242c] bg-[#111114] p-3">
                 <div class="text-xs font-semibold text-[#fafafa]">{title}</div>
-                <div class="mt-1 font-mono text-[10px] leading-snug text-[#9b9ba6]">{sub}</div>
+                <div class="mt-1 font-mono text-[10px] leading-snug text-[#a1a1aa]">{sub}</div>
               </div>
             ))}
           </div>
@@ -51,20 +76,20 @@
           </svg>
         </div>
 
-        <div class="rounded-lg border border-[#3c3c4a] bg-[linear-gradient(155deg,#1b1b23,#111116)] p-4">
+        <div class="rounded-lg border border-[#34343e] bg-[#141418] p-4">
           <div class="flex items-center justify-between gap-2">
             <span class="font-mono text-[10px] tracking-[0.12em] text-[#71717a]">SHARED CORE</span>
-            <span class="rounded-md border border-[#34d399]/35 bg-[#34d399]/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#34d399]">NO UNSAFE RUST</span>
+            <span class="rounded-lg border border-[#34d399]/35 bg-[#34d399]/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#34d399]">NO UNSAFE RUST</span>
           </div>
           <div class="mt-2 text-base font-semibold text-[#fafafa]">controller-core</div>
-          <p class="mt-0.5 text-xs text-[#9b9ba6]">Portable VESC protocol &amp; schema engine</p>
+          <p class="mt-0.5 text-xs text-[#a1a1aa]">Portable VESC protocol &amp; schema engine</p>
           <div class="mt-3 grid grid-cols-2 gap-1.5 font-mono text-[10px] text-[#d4d4d8]">
-            <span class="rounded-md border border-[#252530] bg-[#09090c] px-2.5 py-1.5">CRC16 Framing</span>
-            <span class="rounded-md border border-[#252530] bg-[#09090c] px-2.5 py-1.5">76 XML Schemas</span>
-            <span class="rounded-md border border-[#252530] bg-[#09090c] px-2.5 py-1.5">FOC / SWD / CAN</span>
-            <span class="rounded-md border border-[#252530] bg-[#09090c] px-2.5 py-1.5">FFT / FIR / DBC</span>
+            <span class="rounded-lg border border-[#24242c] bg-[#000000] px-2.5 py-1.5">CRC16 Framing</span>
+            <span class="rounded-lg border border-[#24242c] bg-[#000000] px-2.5 py-1.5">76 XML Schemas</span>
+            <span class="rounded-lg border border-[#24242c] bg-[#000000] px-2.5 py-1.5">FOC / SWD / CAN</span>
+            <span class="rounded-lg border border-[#24242c] bg-[#000000] px-2.5 py-1.5">FFT / FIR / DBC</span>
           </div>
-          <div class="mt-2 rounded-md border border-[#252530] bg-[#09090c] px-2.5 py-1.5 font-mono text-[10px] text-[#9b9ba6]">
+          <div class="mt-2 rounded-lg border border-[#24242c] bg-[#000000] px-2.5 py-1.5 font-mono text-[10px] text-[#a1a1aa]">
             Oracle-tested vs vedderb/vesc_tool &amp; bldc
           </div>
         </div>
@@ -84,9 +109,9 @@
               ["CAN Bus Fleet & BMS", "Dual/4WD ESCs · BMS · IMU · GNSS"],
               ["SWD & Remote Express", "Black Magic Probe · Wi-Fi · Hub"],
             ].map(([title, sub]) => (
-              <div class="flex items-center justify-between gap-2 rounded-lg border border-[#282832] bg-[#111115] px-3 py-2.5">
+              <div class="flex items-center justify-between gap-2 rounded-lg border border-[#24242c] bg-[#111114] px-3 py-2.5">
                 <span class="text-xs font-semibold text-[#fafafa]">{title}</span>
-                <span class="text-right font-mono text-[10px] text-[#9b9ba6]">{sub}</span>
+                <span class="text-right font-mono text-[10px] text-[#a1a1aa]">{sub}</span>
               </div>
             ))}
           </div>
@@ -98,12 +123,11 @@
         <svg viewBox="0 0 960 330" class="w-full" role="img" aria-label="Focrun shared Rust core architecture diagram">
           <defs>
             <linearGradient id="coreGlow" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#1b1b23" />
-              <stop offset="100%" stop-color="#111116" />
+              <stop offset="0%" stop-color="#17171c" />
+              <stop offset="100%" stop-color="#0e0e11" />
             </linearGradient>
           </defs>
 
-          <!-- Background subtle drafting lines -->
           <g stroke="rgba(255,255,255,0.035)" stroke-width="1">
             <line x1="0" y1="110" x2="960" y2="110" />
             <line x1="0" y1="220" x2="960" y2="220" />
@@ -111,13 +135,11 @@
             <line x1="655" y1="0" x2="655" y2="330" />
           </g>
 
-          <!-- Column Headers -->
           <text x="20" y="24" fill="#71717a" font-family="ui-monospace, monospace" font-size="10" letter-spacing="1.4">5 RUNTIME TARGETS</text>
           <text x="330" y="24" fill="#71717a" font-family="ui-monospace, monospace" font-size="10" letter-spacing="1.4">SHARED PORTABLE CORE</text>
           <text x="690" y="24" fill="#71717a" font-family="ui-monospace, monospace" font-size="10" letter-spacing="1.4">PHYSICAL HARDWARE</text>
 
-          <!-- Static connectors -->
-          <g fill="none" stroke="#272732" stroke-width="1.5">
+          <g fill="none" stroke="#24242c" stroke-width="1.5">
             <path d="M250 72 C295 72, 295 145, 330 145" />
             <path d="M250 136 C290 136, 295 158, 330 158" />
             <path d="M250 200 C290 200, 295 178, 330 178" />
@@ -127,7 +149,6 @@
             <path d="M620 185 C655 185, 655 248, 690 248" />
           </g>
 
-          <!-- Animated live packet flow overlays -->
           <g fill="none" stroke="#34d399" stroke-opacity="0.7" stroke-width="1.5" class="cs-flow-line">
             <path d="M250 72 C295 72, 295 145, 330 145" />
             <path d="M250 136 C290 136, 295 158, 330 158" />
@@ -136,96 +157,67 @@
             <path d="M620 185 C655 185, 655 248, 690 248" />
           </g>
 
-          <!-- Left column: Targets -->
-          <g class="arch-node" data-detail="Browser PWA · 981 KB WASM binary running inside a dedicated Web Worker with Web Serial, Web Bluetooth, and WebSocket Bridge.">
-            <rect x="20" y="46" width="230" height="52" rx="8" fill="#111115" stroke="#282832" />
-            <text x="36" y="69" fill="#fafafa" font-size="13" font-weight="600">Web App (WASM PWA)</text>
-            <text x="36" y="86" fill="#9b9ba6" font-family="ui-monospace, monospace" font-size="10">981 KB · Web Serial · BLE · WS</text>
-          </g>
-
-          <g class="arch-node" data-detail="Native Desktop · 8.9 MB thin-LTO Tauri 2 executable for Linux, macOS, and Windows with direct USB/Serial, SocketCAN, TCP/UDP, LAN discovery, and Hub.">
-            <rect x="20" y="110" width="230" height="52" rx="8" fill="#111115" stroke="#282832" />
-            <text x="36" y="133" fill="#fafafa" font-size="13" font-weight="600">Desktop (Tauri 2)</text>
-            <text x="36" y="150" fill="#9b9ba6" font-family="ui-monospace, monospace" font-size="10">8.9 MB · Linux · macOS · Win</text>
-          </g>
-
-          <g class="arch-node" data-detail="Mobile Apps · Android APK & iOS wrapper sharing the serialized WASM core plus native TCP/UDP/Hub networking.">
-            <rect x="20" y="174" width="230" height="52" rx="8" fill="#111115" stroke="#282832" />
-            <text x="36" y="197" fill="#fafafa" font-size="13" font-weight="600">Android &amp; iOS</text>
-            <text x="36" y="214" fill="#9b9ba6" font-family="ui-monospace, monospace" font-size="10">Tauri Mobile · TCP · Hub · BLE</text>
-          </g>
-
-          <g class="arch-node" data-detail="Headless CLI (`focrun`) · 1.8 MB binary for automated fleet backups, CI firmware oracles, SocketCAN reads, and JSON/XML pipelines.">
-            <rect x="20" y="238" width="230" height="52" rx="8" fill="#111115" stroke="#282832" />
-            <text x="36" y="261" fill="#fafafa" font-size="13" font-weight="600">CLI (focrun)</text>
-            <text x="36" y="278" fill="#9b9ba6" font-family="ui-monospace, monospace" font-size="10">1.8 MB · JSON · XML · CI Ready</text>
-          </g>
-
-          <!-- Center: Shared Rust Core -->
           <g>
-            <rect x="330" y="64" width="290" height="206" rx="8" fill="url(#coreGlow)" stroke="#3c3c4a" stroke-width="1.25" />
+            <rect x="20" y="46" width="230" height="52" rx="8" fill="#111114" stroke="#24242c" />
+            <text x="36" y="69" fill="#fafafa" font-size="13" font-weight="600">Web App (WASM PWA)</text>
+            <text x="36" y="86" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10">981 KB · Web Serial · BLE · WS</text>
+          </g>
+
+          <g>
+            <rect x="20" y="110" width="230" height="52" rx="8" fill="#111114" stroke="#24242c" />
+            <text x="36" y="133" fill="#fafafa" font-size="13" font-weight="600">Desktop (Tauri 2)</text>
+            <text x="36" y="150" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10">8.9 MB · Linux · macOS · Win</text>
+          </g>
+
+          <g>
+            <rect x="20" y="174" width="230" height="52" rx="8" fill="#111114" stroke="#24242c" />
+            <text x="36" y="197" fill="#fafafa" font-size="13" font-weight="600">Android &amp; iOS</text>
+            <text x="36" y="214" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10">Tauri Mobile · TCP · Hub · BLE</text>
+          </g>
+
+          <g>
+            <rect x="20" y="238" width="230" height="52" rx="8" fill="#111114" stroke="#24242c" />
+            <text x="36" y="261" fill="#fafafa" font-size="13" font-weight="600">CLI (focrun)</text>
+            <text x="36" y="278" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10">1.8 MB · JSON · XML · CI Ready</text>
+          </g>
+
+          <g>
+            <rect x="330" y="64" width="290" height="206" rx="8" fill="url(#coreGlow)" stroke="#383842" stroke-width="1.25" />
             <rect x="346" y="80" width="96" height="20" rx="6" fill="#34d399" fill-opacity="0.14" stroke="#34d399" stroke-opacity="0.35" />
             <text x="356" y="94" fill="#34d399" font-family="ui-monospace, monospace" font-size="10" font-weight="600">NO UNSAFE RUST</text>
             <text x="346" y="122" fill="#fafafa" font-size="16" font-weight="650">controller-core</text>
-            <text x="346" y="140" fill="#9b9ba6" font-size="11">Portable VESC protocol &amp; schema engine</text>
+            <text x="346" y="140" fill="#a1a1aa" font-size="11">Portable VESC protocol &amp; schema engine</text>
 
             <g font-family="ui-monospace, monospace" font-size="10" fill="#d4d4d8">
-              <rect x="346" y="154" width="124" height="24" rx="5" fill="#09090c" stroke="#252530" />
+              <rect x="346" y="154" width="124" height="24" rx="5" fill="#000000" stroke="#24242c" />
               <text x="356" y="170">CRC16 Framing</text>
-              <rect x="480" y="154" width="124" height="24" rx="5" fill="#09090c" stroke="#252530" />
+              <rect x="480" y="154" width="124" height="24" rx="5" fill="#000000" stroke="#24242c" />
               <text x="490" y="170">76 XML Schemas</text>
-              <rect x="346" y="186" width="124" height="24" rx="5" fill="#09090c" stroke="#252530" />
+              <rect x="346" y="186" width="124" height="24" rx="5" fill="#000000" stroke="#24242c" />
               <text x="356" y="202">FOC / SWD / CAN</text>
-              <rect x="480" y="186" width="124" height="24" rx="5" fill="#09090c" stroke="#252530" />
+              <rect x="480" y="186" width="124" height="24" rx="5" fill="#000000" stroke="#24242c" />
               <text x="490" y="202">FFT / FIR / DBC</text>
-              <rect x="346" y="218" width="258" height="34" rx="5" fill="#09090c" stroke="#252530" />
-              <text x="356" y="239" fill="#9b9ba6">Oracle-tested vs vedderb/vesc_tool &amp; bldc</text>
+              <rect x="346" y="218" width="258" height="34" rx="5" fill="#000000" stroke="#24242c" />
+              <text x="356" y="239" fill="#a1a1aa">Oracle-tested vs vedderb/vesc_tool &amp; bldc</text>
             </g>
           </g>
 
-          <!-- Right column: Physical Hardware -->
           <g>
-            <rect x="690" y="54" width="250" height="58" rx="8" fill="#111115" stroke="#282832" />
+            <rect x="690" y="54" width="250" height="58" rx="8" fill="#111114" stroke="#24242c" />
             <text x="706" y="79" fill="#fafafa" font-size="13" font-weight="600">Primary VESC Controller</text>
-            <text x="706" y="96" fill="#9b9ba6" font-family="ui-monospace, monospace" font-size="10">USB · BLE · UART · FW 3.55–8.x</text>
+            <text x="706" y="96" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10">USB · BLE · UART · FW 3.55–8.x</text>
           </g>
           <g>
-            <rect x="690" y="136" width="250" height="58" rx="8" fill="#111115" stroke="#282832" />
+            <rect x="690" y="136" width="250" height="58" rx="8" fill="#111114" stroke="#24242c" />
             <text x="706" y="161" fill="#fafafa" font-size="13" font-weight="600">CAN Bus Fleet &amp; BMS</text>
-            <text x="706" y="178" fill="#9b9ba6" font-family="ui-monospace, monospace" font-size="10">Dual/4WD ESCs · BMS · IMU · GNSS</text>
+            <text x="706" y="178" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10">Dual/4WD ESCs · BMS · IMU · GNSS</text>
           </g>
           <g>
-            <rect x="690" y="218" width="250" height="58" rx="8" fill="#111115" stroke="#282832" />
+            <rect x="690" y="218" width="250" height="58" rx="8" fill="#111114" stroke="#24242c" />
             <text x="706" y="243" fill="#fafafa" font-size="13" font-weight="600">SWD &amp; Remote Express</text>
-            <text x="706" y="260" fill="#9b9ba6" font-family="ui-monospace, monospace" font-size="10">Black Magic Probe · Wi-Fi · Hub</text>
+            <text x="706" y="260" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10">Black Magic Probe · Wi-Fi · Hub</text>
           </g>
         </svg>
-      </div>
-    </div>
-
-    <!-- DIAGRAM B: 4-Stage Write Safety & E-Stop Pipeline -->
-    <div data-arch-panel="safety" class="hidden mt-8 overflow-hidden rounded-lg border border-[#202026] bg-[#0a0a0d] p-4 sm:p-6">
-      <div class="grid gap-3 md:grid-cols-4">
-        {[
-          ["01", "Re-Read Baseline", "Before sending any byte, Studio re-reads the controller configuration and checks it matches your draft baseline. Stale snapshots abort safely.", "#e4e4e7"],
-          ["02", "Automatic Local Backup", "The exact pre-write snapshot is persisted locally on your device so you can restore the previous working configuration in one click.", "#e4e4e7"],
-          ["03", "Overlay Encode + ACK", "Only edited parameters are serialized at firmware wire precision; untouched configuration bytes are preserved verbatim and ACK-checked.", "#fbbf24"],
-          ["04", "Byte-Verified Readback", "Studio reads the controller back and verifies every byte. Any hardware-enforced float clamps are explicitly reported by parameter key.", "#34d399"],
-        ].map(([step, title, desc, accent]) => (
-          <div class="flex flex-col justify-between rounded-lg border border-[#222228] bg-[#111115] p-4">
-            <div>
-              <div class="flex items-center justify-between font-mono text-xs">
-                <span style={`color:${accent}`}>{step}</span>
-                <span class="text-[10px] text-[#71717a]">MANDATORY</span>
-              </div>
-              <h3 class="mt-3 text-sm font-semibold text-[#fafafa]">{title}</h3>
-              <p class="mt-2 text-xs leading-relaxed text-[#9b9ba6]">{desc}</p>
-            </div>
-            <div class="mt-4 h-0.5 w-full rounded bg-[#202026]">
-              <div class="h-full rounded" style={`width:100%;background:${accent};opacity:0.55`}></div>
-            </div>
-          </div>
-        ))}
       </div>
     </div>
   </div>
@@ -238,9 +230,9 @@
       document.querySelectorAll<HTMLButtonElement>(".arch-tab").forEach((other) => {
         const active = other === btn;
         other.setAttribute("aria-selected", String(active));
-        other.classList.toggle("bg-[#141d29]", active);
+        other.classList.toggle("bg-[#202026]", active);
         other.classList.toggle("text-[#fafafa]", active);
-        other.classList.toggle("text-[#9b9ba6]", !active);
+        other.classList.toggle("text-[#a1a1aa]", !active);
       });
       document.querySelectorAll<HTMLElement>("[data-arch-panel]").forEach((panel) => {
         panel.classList.toggle("hidden", panel.dataset.archPanel !== target);

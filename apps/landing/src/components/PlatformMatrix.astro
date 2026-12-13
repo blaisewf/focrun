@@ -15,7 +15,7 @@ const platforms = [
     subtitle: "Instant zero-install workbench running the full Rust core in WebAssembly with offline caching.",
     transports: ["Web Serial", "Bluetooth LE", "WebSocket Bridge", "CAN Forwarding"],
     installHint: "Works immediately in Chromium browsers, Android Chrome, and iPhone Safari / Bluefy.",
-    ctaLabel: "Launch Focrun Web",
+    ctaLabel: "Open Focrun Web",
     ctaHref: studioUrl,
   },
   {
@@ -85,16 +85,16 @@ const allTransports = [
 ];
 ---
 
-<section id="platforms" class="border-t border-[#1b2432]">
+<section id="platforms" class="border-t border-[#1e1e24]">
   <div class="cs-rail-container px-4 py-14 sm:px-8 sm:py-24">
     <div class="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
       <div class="max-w-2xl">
-        <div class="inline-flex items-center gap-2 rounded-lg border border-[#22d3ee]/25 bg-[#22d3ee]/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#22d3ee]">PLATFORMS &amp; TRANSPORTS</div>
-        <h2 class="mt-3 text-balance text-2xl font-bold tracking-[-0.035em] text-[#f1f5f9] sm:text-4xl">
+        <div class="font-mono text-[11px] uppercase tracking-[0.12em] text-[#71717a]">04 · Platforms &amp; Transports</div>
+        <h2 class="mt-2.5 text-balance text-2xl font-semibold tracking-[-0.035em] text-[#fafafa] sm:text-4xl">
           Run it in your browser, on your laptop, or trackside on your phone.
         </h2>
       </div>
-      <span class="hidden font-mono text-[11px] text-[#64748b] sm:inline">Select a target</span>
+      <span class="hidden font-mono text-[11px] text-[#71717a] sm:inline">Select a target</span>
     </div>
 
     <div class="cs-no-scrollbar -mx-4 mt-6 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:mt-8 sm:flex-wrap sm:overflow-visible sm:px-0" role="tablist" aria-label="Target platforms">
@@ -106,8 +106,8 @@ const allTransports = [
           aria-selected={idx === 0 ? "true" : "false"}
           class={`platform-tab cs-btn-tactile h-9 shrink-0 rounded-lg border px-3.5 text-xs font-medium ${
             idx === 0
-              ? "border-[#22d3ee]/40 bg-[#131e2c] text-[#f1f5f9]"
-              : "border-[#1b2432] bg-[#090d13] text-[#94a3b8] hover:text-[#f1f5f9]"
+              ? "border-[#3f3f46] bg-[#202026] text-[#fafafa]"
+              : "border-[#1e1e24] bg-[#0a0a0c] text-[#a1a1aa] hover:text-[#fafafa]"
           }`}
         >
           {p.label}
@@ -123,8 +123,8 @@ const allTransports = [
         <div class="flex min-w-0 flex-col justify-between gap-4 sm:gap-5">
           <div>
             <h3 class="text-xl font-semibold tracking-tight text-[#fafafa]">{p.label}</h3>
-            <p class="mt-2 text-sm leading-relaxed text-[#9b9ba6]">{p.subtitle}</p>
-            <p class="mt-3 break-words rounded-md border border-[#202026] bg-[#08080a] px-3 py-2 font-mono text-xs text-[#9b9ba6]">
+            <p class="mt-2 text-sm leading-relaxed text-[#a1a1aa]">{p.subtitle}</p>
+            <p class="mt-3 break-words rounded-lg border border-[#1e1e24] bg-[#000000] px-3 py-2 font-mono text-xs text-[#a1a1aa]">
               {p.installHint}
             </p>
           </div>
@@ -133,7 +133,7 @@ const allTransports = [
               href={p.ctaHref}
               target={p.ctaHref.startsWith("/") ? undefined : "_blank"}
               rel={p.ctaHref.startsWith("/") ? undefined : "noreferrer"}
-              class="cs-btn-primary inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-[#09090b] sm:h-10 sm:w-auto"
+              class="cs-btn-primary inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#ffffff] px-4 text-sm font-semibold text-[#09090b] sm:h-10 sm:w-auto"
             >
               {p.ctaLabel}
               <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -146,10 +146,10 @@ const allTransports = [
             const supported = p.transports.includes(name);
             return (
               <div
-                class={`flex items-center justify-between rounded-md border px-3.5 py-2.5 text-xs ${
+                class={`flex items-center justify-between rounded-lg border px-3.5 py-2.5 text-xs ${
                   supported
-                    ? "border-[#34d399]/35 bg-[#08080a] text-[#fafafa]"
-                    : "border-[#202026]/70 bg-[#0c0c0f]/70 text-[#71717a]/55"
+                    ? "border-[#34d399]/35 bg-[#000000] text-[#fafafa]"
+                    : "border-[#1e1e24] bg-[#0a0a0c] text-[#71717a]/55"
                 }`}
               >
                 <span class="font-medium">{name}</span>
@@ -172,12 +172,12 @@ const allTransports = [
       document.querySelectorAll<HTMLButtonElement>(".platform-tab").forEach((other) => {
         const active = other === btn;
         other.setAttribute("aria-selected", String(active));
-        other.classList.toggle("bg-[#131e2c]", active);
-        other.classList.toggle("border-[#22d3ee]/40", active);
+        other.classList.toggle("bg-[#202026]", active);
+        other.classList.toggle("border-[#3f3f46]", active);
         other.classList.toggle("text-[#fafafa]", active);
-        other.classList.toggle("bg-[#0c0c0f]", !active);
-        other.classList.toggle("border-[#202026]", !active);
-        other.classList.toggle("text-[#9b9ba6]", !active);
+        other.classList.toggle("bg-[#0a0a0c]", !active);
+        other.classList.toggle("border-[#1e1e24]", !active);
+        other.classList.toggle("text-[#a1a1aa]", !active);
       });
       document.querySelectorAll<HTMLElement>("[data-platform-panel]").forEach((panel) => {
         panel.classList.toggle("hidden", panel.dataset.platformPanel !== target);

@@ -1161,8 +1161,14 @@ export function Workbench() {
   ) : null;
 
   return (
-    <StudioShell view={view} ready={!busy && Boolean(workspace)} connected={connected} hardwareStrip={hardwareStrip}
+    <StudioShell view={view} ready={!busy && Boolean(workspace)} connected={connected} draftChangeCount={draftChangeCount} hardwareStrip={hardwareStrip}
       connectionOpen={showConnect} setupOpen={showSetup} onSetup={() => setShowSetup(true)}
+      onQuickSearch={() => {
+        setShowConnect(false);
+        setReview(false);
+        if (view === "configuration") parameterSearch.current?.focus();
+        else { setFocusSearch(true); setView("configuration"); }
+      }}
       onNavigate={next => { setShowConnect(false); setView(next); }}
       onConnect={() => setShowConnect(open => !open)}
       onDisconnect={() => void disconnect()}>
@@ -1186,7 +1192,7 @@ export function Workbench() {
             interval={Math.max(sampleInterval, preferences.dashboardInterval)} read={readDashboard}
             enabled={view === "dashboard" && !busy && !showConnect && !showSetup && motorConnected} legacy={legacyDashboard}
             units={preferences.speedUnits} onUnitsChange={speedUnits => changePreferences({ ...preferences, speedUnits })}
-            onConnect={() => setShowConnect(true)} onSetup={() => setShowSetup(true)}
+            onConnect={() => setShowConnect(true)} onSetup={() => setShowSetup(true)} onNavigate={setView}
             onSample={setLiveVitals} />
         </div>
         {view === "dashboard" ? null
@@ -1424,6 +1430,21 @@ export function Workbench() {
                 ))}
               </div>
             )}
+            {draftChangeCount > 0 && !review ? (
+              <div role="region" aria-label="Staged configuration changes" className="studio-draft-bar">
+                <div className="flex min-w-0 items-center gap-2.5 text-sm">
+                  <span className="size-2 shrink-0 rounded-full bg-[var(--warning)]" aria-hidden="true" />
+                  <span className="font-medium text-foreground">
+                    {draftChangeCount} staged {draftChangeCount === 1 ? "change" : "changes"} in draft
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" size="sm" onClick={() => { setReview(true); window.scrollTo({ top: 0 }); }}>
+                    Open diff &amp; write
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </section>
         ) : busy ? <p role="status" className="p-5 text-sm text-muted-foreground">Loading configuration workspace…</p> : null}
         </>}

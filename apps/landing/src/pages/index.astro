@@ -9,125 +9,234 @@ import SiteFooter from "../components/SiteFooter.astro";
 
 const STUDIO_URL = import.meta.env.PUBLIC_STUDIO_URL || "https://focrun.app.pascalaznar.tech";
 const REPO_URL = "https://github.com/blaisewf/focrun";
+
+const transports = [
+  {
+    id: "usb",
+    label: "USB Serial",
+    endpoint: "/dev/ttyACM0 · 115200 bps",
+    protocol: "VESC CRC16 short/long framing",
+    latency: "1.4 ms round-trip",
+    hosts: "Desktop · Web Serial · CLI",
+    packet: "02 01 00 00 00 03  →  COMM_FW_VERSION (6.06 · VESC 6 MkV)",
+    cli: "focrun info --serial /dev/ttyACM0",
+  },
+  {
+    id: "ble",
+    label: "Bluetooth LE",
+    endpoint: "Nordic UART · 6E400001",
+    protocol: "Chunked GATT notify / write",
+    latency: "14 ms round-trip",
+    hosts: "Chrome · Android · Bluefy iOS",
+    packet: "GATT TX 20B MTU    →  COMM_GET_VALUES_SETUP_SELECTIVE",
+    cli: "focrun sim --listen 127.0.0.1:65102",
+  },
+  {
+    id: "can",
+    label: "CAN Bus",
+    endpoint: "CAN ID 0 → Forward ID 7",
+    protocol: "COMM_FORWARD_CAN (0x22)",
+    latency: "2.8 ms bridged",
+    hosts: "Dual / 4WD ESCs · BMS · Express",
+    packet: "02 03 22 07 00 ... →  All-CAN FOC & Multi-ESC Backup",
+    cli: "focrun can scan --serial /dev/ttyACM0",
+  },
+  {
+    id: "hub",
+    label: "TCP / Hub",
+    endpoint: "192.168.4.1:65102 · VESC Hub",
+    protocol: "Direct TCP/UDP or Relay Auth",
+    latency: "6.2 ms LAN",
+    hosts: "Desktop · Android · iOS · CLI",
+    packet: "TCP 65102 / UDP    →  VESC Express Wi-Fi & Remote Bench",
+    cli: "focrun info --tcp 192.168.4.1:65102",
+  },
+];
+
+const lifecycle = [
+  ["01", "Identify & Auto-Schema", "COMM_FW_VERSION", "Reads firmware & hardware ID, loads the matching schema out of 76 official definitions."],
+  ["02", "Guided All-CAN FOC", "COMM_DETECT_APPLY_ALL_FOC", "Measures R, L, flux linkage, Hall tables & encoders behind explicit wheel-clearance gates."],
+  ["03", "Byte-Verified Write", "COMM_SET_MCCONF", "Re-reads baseline, stores automatic local backup, writes only edited fields, verifies readback."],
+  ["04", "Telemetry, Logs & SWD", "COMM_BM_CONNECT", "Streams 60 fps telemetry, plots offline GNSS routes, or recovers bricked MCUs over SWD."],
+];
 ---
 
 <BaseLayout>
-  <!-- Floating instrument console topbar -->
-  <div class="sticky top-0 z-40 px-3 pt-3 sm:px-6">
-    <header class="mx-auto max-w-[78rem] rounded-lg border border-[#1b2432] bg-[#090d13]/85 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.65)]">
-      <div class="flex h-13 items-center justify-between gap-2 px-3.5 sm:px-5">
-        <a href="#top" class="flex min-w-0 items-center gap-2.5 rounded-lg text-sm font-semibold tracking-tight text-[#f1f5f9]">
-          <img src="/app-icon.svg" alt="Focrun" width="24" height="24" class="h-6 w-6 shrink-0" />
-          <span class="font-display truncate whitespace-nowrap text-[15px] tracking-[-0.02em]">Focrun</span>
-          <span class="hidden rounded-lg border border-[#22d3ee]/25 bg-[#22d3ee]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[#22d3ee] lg:inline">
-            VESC 3.55–8.x
-          </span>
+  <!-- Slim serious monochrome topbar -->
+  <header class="sticky top-0 z-40 border-b border-[#1c1c22] bg-[#000000]/88 backdrop-blur-md">
+    <div class="cs-rail-container flex h-14 items-center justify-between gap-3 px-4 sm:px-8">
+      <a href="#top" class="flex min-w-0 items-center gap-2.5 rounded-lg text-sm font-semibold tracking-tight text-[#fafafa]">
+        <img src="/app-icon.svg" alt="Focrun" width="24" height="24" class="h-6 w-6 shrink-0" />
+        <span class="truncate whitespace-nowrap text-[15px] tracking-[-0.02em]">Focrun</span>
+        <span class="hidden rounded-lg border border-[#222228] bg-[#0a0a0c] px-2 py-0.5 font-mono text-[10px] font-medium text-[#a1a1aa] lg:inline">
+          VESC 3.55–8.00
+        </span>
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden items-center gap-6 text-xs font-medium text-[#a1a1aa] md:flex">
+        <a href="#bench" class="transition-colors hover:text-[#fafafa]">Bench</a>
+        <a href="#capabilities" class="transition-colors hover:text-[#fafafa]">Workflows</a>
+        <a href="#architecture" class="transition-colors hover:text-[#fafafa]">Safety &amp; Core</a>
+        <a href="#features" class="transition-colors hover:text-[#fafafa]">Specs</a>
+        <a href="#platforms" class="transition-colors hover:text-[#fafafa]">Platforms</a>
+        <a href="/docs/" class="transition-colors hover:text-[#fafafa]">Docs</a>
+        <a href={REPO_URL} target="_blank" rel="noreferrer" class="group inline-flex items-center gap-1 transition-colors hover:text-[#fafafa]">
+          GitHub
+          <svg class="size-3 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
         </a>
+      </nav>
 
-        <nav aria-label="Primary navigation" class="hidden items-center gap-6 text-xs font-medium text-[#94a3b8] md:flex">
-          <a href="#capabilities" class="transition-colors hover:text-[#f1f5f9]">Workflows</a>
-          <a href="#architecture" class="transition-colors hover:text-[#f1f5f9]">Architecture</a>
-          <a href="#features" class="transition-colors hover:text-[#f1f5f9]">Specs</a>
-          <a href="#platforms" class="transition-colors hover:text-[#f1f5f9]">Downloads</a>
-          <a href="/docs/" class="transition-colors hover:text-[#f1f5f9]">Docs</a>
-          <a href={REPO_URL} target="_blank" rel="noreferrer" class="inline-flex items-center gap-1 transition-colors hover:text-[#f1f5f9]">
-            GitHub
-            <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
-          </a>
-        </nav>
-
-        <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <a
-            href="/docs/"
-            class="cs-btn-tactile inline-flex h-8.5 items-center whitespace-nowrap rounded-lg border border-[#243144] bg-[#0e141d] px-2.5 text-xs font-medium text-[#f1f5f9] hover:bg-[#141d29] md:hidden"
-          >
-            Docs
-          </a>
-          <a
-            href={STUDIO_URL}
-            class="cs-btn-primary inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#22d3ee] px-3 text-xs font-semibold text-[#030508] sm:h-9 sm:px-3.5"
-          >
-            <span class="hidden sm:inline">Launch </span>Workbench
-            <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-          </a>
-        </div>
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <a
+          href="/docs/"
+          class="cs-btn-tactile inline-flex h-8.5 items-center whitespace-nowrap rounded-lg border border-[#222228] bg-[#0a0a0c] px-2.5 text-xs font-medium text-[#fafafa] hover:bg-[#151519] md:hidden"
+        >
+          Docs
+        </a>
+        <a
+          href={STUDIO_URL}
+          class="cs-btn-primary inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#ffffff] px-3 text-xs font-semibold text-[#09090b] sm:h-9 sm:px-3.5"
+        >
+          <span class="hidden sm:inline">Open </span>Workbench
+          <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </a>
       </div>
-    </header>
-  </div>
+    </div>
+  </header>
 
   <main id="top">
-    <!-- Instrument Lab Hero (distinct from docs Swiss editorial & portfolio monochrome) -->
+    <!-- Asymmetric 12-Col Engineering Masthead + Interactive Wire Transport Inspector -->
     <section class="relative overflow-hidden">
-      <div aria-hidden="true" class="foc-scope-grid pointer-events-none absolute inset-0"></div>
-      <div
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 top-0 h-[34rem] bg-[radial-gradient(ellipse_62%_48%_at_50%_-8%,rgba(34,211,238,0.13),rgba(52,211,153,0.04)_44%,transparent_72%)]"
-      ></div>
-      <!-- Subtle oscilloscope 3-phase wave trace in hero backdrop -->
-      <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-20 h-44 overflow-hidden opacity-[0.14]">
-        <svg class="foc-wave-track h-full w-[200%]" viewBox="0 0 1600 160" preserveAspectRatio="none" fill="none">
-          <path d="M0 80 Q 100 18 200 80 T 400 80 T 600 80 T 800 80 T 1000 80 T 1200 80 T 1400 80 T 1600 80" stroke="#22d3ee" stroke-width="1.2" />
-          <path d="M0 80 Q 100 142 200 80 T 400 80 T 600 80 T 800 80 T 1000 80 T 1200 80 T 1400 80 T 1600 80" stroke="#34d399" stroke-width="1" stroke-opacity="0.65" />
-        </svg>
-      </div>
+      <div aria-hidden="true" class="foc-draft-grid pointer-events-none absolute inset-0"></div>
 
-      <div class="cs-rail-container relative px-4 pt-10 pb-14 sm:px-8 sm:pt-16 sm:pb-24">
-        <div class="mx-auto max-w-4xl text-center">
-          <div class="mb-5 inline-flex items-center gap-2 rounded-lg border border-[#1b2432] bg-[#090d13]/90 px-3 py-1 font-mono text-[11px] text-[#94a3b8]">
-            <span class="size-1.5 rounded-full bg-[#34d399]" aria-hidden="true"></span>
-            <span>Local-first Rust &amp; WebAssembly · Zero cloud · GPL-3.0</span>
+      <div class="cs-rail-container relative px-4 pt-10 pb-14 sm:px-8 sm:pt-16 sm:pb-20">
+        <div class="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
+          <!-- Left: Editorial Engineering Thesis -->
+          <div class="lg:col-span-7">
+            <div class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.11em] text-[#a1a1aa]">
+              <span class="size-1.5 shrink-0 rounded-full bg-[#34d399]" aria-hidden="true"></span>
+              <span>Local-first VESC workbench · GPL-3.0</span>
+            </div>
+
+            <h1 class="mt-4 text-balance text-[2.15rem] leading-[1.06] font-semibold tracking-[-0.04em] text-[#fafafa] sm:text-5xl lg:text-[3.5rem]">
+              Configure, flash, and diagnose VESC hardware without guesswork.
+            </h1>
+
+            <p class="mt-4 max-w-2xl text-pretty text-sm leading-relaxed text-[#a1a1aa] sm:text-base">
+              One local-first Rust core powering Web, Desktop, Mobile, and CLI. Stage motor and application schemas with inline guidance, verify every write byte-for-byte, run All-CAN FOC detection behind spin-safety gates, and recover boards over SWD.
+            </p>
+
+            <div class="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+              <a
+                href={STUDIO_URL}
+                class="cs-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#ffffff] px-5 text-sm font-semibold text-[#09090b]"
+              >
+                Open Workbench
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+              <a
+                href="#platforms"
+                class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#26262e] bg-[#0a0a0c] px-5 text-sm font-medium text-[#fafafa] hover:border-[#3f3f46] hover:bg-[#141418]"
+              >
+                Desktop, Mobile &amp; CLI
+              </a>
+              <a
+                href="/docs/"
+                class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#1e1e24] bg-transparent px-4 text-sm font-medium text-[#a1a1aa] hover:border-[#2e2e37] hover:text-[#fafafa]"
+              >
+                Documentation
+              </a>
+            </div>
           </div>
 
-          <h1 class="font-display text-balance text-[2.35rem] leading-[1.04] font-bold tracking-[-0.04em] text-[#f1f5f9] sm:text-6xl lg:text-[4.35rem]">
-            Precision control for
-            <span class="text-[#22d3ee]"> VESC® hardware.</span>
-          </h1>
+          <!-- Right: Interactive Hardware Transport & Wire Inspector (unique to Focrun) -->
+          <div class="lg:col-span-5">
+            <div class="rounded-lg border border-[#1e1e24] bg-[#0a0a0c] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+              <div class="flex flex-col gap-2 border-b border-[#1e1e24] px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:py-2">
+                <span class="font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717a]">Link Inspector</span>
+                <div class="grid grid-cols-4 gap-1 sm:flex sm:items-center" role="tablist" aria-label="Inspect VESC transport">
+                  {transports.map((t, idx) => (
+                    <button
+                      type="button"
+                      role="tab"
+                      data-hero-transport={t.id}
+                      aria-selected={idx === 0 ? "true" : "false"}
+                      class={`hero-transport-btn cs-btn-tactile whitespace-nowrap rounded-lg px-2 py-1 text-center font-mono text-[10px] font-medium ${
+                        idx === 0
+                          ? "bg-[#202026] text-[#fafafa]"
+                          : "text-[#71717a] hover:bg-[#151519] hover:text-[#e4e4e7]"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          <p class="mx-auto mt-5 max-w-2xl text-pretty text-sm leading-relaxed text-[#94a3b8] sm:text-base">
-            Configure motors, run All-CAN FOC detection, verify every write byte-for-byte, recover bricked controllers over SWD, and stream 60 fps telemetry — from browser, desktop, phone, or terminal.
-          </p>
-
-          <div class="mt-7 flex flex-col justify-center gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-            <a
-              href={STUDIO_URL}
-              class="cs-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#22d3ee] px-5 text-sm font-semibold text-[#030508]"
-            >
-              Launch Focrun Web
-              <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-            </a>
-            <a
-              href="#platforms"
-              class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#243144] bg-[#0e141d] px-5 text-sm font-medium text-[#f1f5f9] hover:border-[#22d3ee]/40 hover:bg-[#141d29]"
-            >
-              Desktop, Mobile &amp; CLI
-            </a>
-            <a
-              href="/docs/"
-              class="cs-btn-tactile inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#1b2432] bg-[#090d13] px-4 text-sm font-medium text-[#94a3b8] hover:text-[#f1f5f9]"
-            >
-              Read Docs
-            </a>
+              {transports.map((t, idx) => (
+                <div data-hero-transport-panel={t.id} class={idx === 0 ? "" : "hidden"}>
+                  <dl class="divide-y divide-[#1a1a20] px-4 text-xs">
+                    <div class="flex items-baseline justify-between gap-4 py-2.5">
+                      <dt class="text-[#71717a]">Endpoint</dt>
+                      <dd class="text-right font-mono text-[11px] font-medium text-[#fafafa]">{t.endpoint}</dd>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-4 py-2.5">
+                      <dt class="text-[#71717a]">Framing</dt>
+                      <dd class="text-right font-mono text-[11px] text-[#d4d4d8]">{t.protocol}</dd>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-4 py-2.5">
+                      <dt class="text-[#71717a]">Available on</dt>
+                      <dd class="text-right font-mono text-[11px] text-[#d4d4d8]">{t.hosts}</dd>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-4 py-2.5">
+                      <dt class="text-[#71717a]">Typical RTT</dt>
+                      <dd class="text-right font-mono text-[11px] font-medium text-[#34d399] tabular-nums">{t.latency}</dd>
+                    </div>
+                  </dl>
+                  <div class="border-t border-[#1e1e24] bg-[#060608] px-3.5 py-2 font-mono text-[10px] text-[#a1a1aa]">
+                    <span class="block truncate">{t.packet}</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 border-t border-[#1e1e24] bg-[#000000] px-3.5 py-2.5">
+                    <code class="min-w-0 truncate font-mono text-[11px] text-[#e4e4e7]">
+                      <span class="text-[#71717a]">$ </span>{t.cli}
+                    </code>
+                    <button
+                      type="button"
+                      data-copy-cmd={t.cli}
+                      class="copy-cmd-btn cs-btn-tactile shrink-0 rounded-lg border border-[#26262e] bg-[#111114] px-2.5 py-1 font-mono text-[10px] font-medium text-[#e4e4e7] hover:border-[#3f3f46] hover:bg-[#1a1a20]"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
-        <!-- Telemetry Spec Cells -->
-        <dl class="mt-10 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-          {[
-            ["76", "Firmware schemas (3.55–8.x)"],
-            ["8.9 MB", "Native Tauri 2 binary"],
-            ["981 KB", "Shared Rust WASM core"],
-            ["60 fps", "Live telemetry & waveforms"],
-          ].map(([val, label]) => (
-            <div class="rounded-lg border border-[#1b2432] bg-[#090d13]/90 px-4 py-3.5 shadow-[inset_0_1px_0_rgba(34,211,238,0.14)]">
-              <dt class="font-mono text-lg font-semibold tracking-tight text-[#f1f5f9] tabular-nums sm:text-xl">{val}</dt>
-              <dd class="mt-0.5 text-[11px] text-[#94a3b8]">{label}</dd>
+        <!-- Interactive Real-Workbench Bench -->
+        <div id="bench" class="mt-10 scroll-mt-20 sm:mt-14">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#71717a]">
+            <span class="font-mono text-[11px] uppercase tracking-[0.1em] text-[#a1a1aa]">Interactive Workbench Preview</span>
+            <span class="font-mono text-[11px]">Test throttle, 4-stage write readback, spin safety gate, firmware guard &amp; terminal</span>
+          </div>
+          <HeroStage />
+        </div>
+
+        <!-- 4-Step End-to-End Board Setup Lifecycle Rail -->
+        <div class="mt-8 grid gap-px overflow-hidden rounded-lg border border-[#1e1e24] bg-[#1e1e24] sm:mt-10 md:grid-cols-4">
+          {lifecycle.map(([num, title, cmd, desc]) => (
+            <div class="flex flex-col justify-between gap-3 bg-[#0a0a0c] p-4">
+              <div>
+                <div class="flex items-center justify-between font-mono text-[10px] text-[#71717a]">
+                  <span class="text-[#e4e4e7]">{num}</span>
+                  <span class="truncate">{cmd}</span>
+                </div>
+                <h2 class="mt-2.5 text-sm font-semibold tracking-tight text-[#fafafa]">{title}</h2>
+                <p class="mt-1.5 text-xs leading-relaxed text-[#a1a1aa]">{desc}</p>
+              </div>
             </div>
           ))}
-        </dl>
-
-        <!-- Interactive 60fps Live Bench Stage -->
-        <div class="mt-8 sm:mt-10">
-          <HeroStage />
         </div>
       </div>
     </section>
@@ -150,6 +259,39 @@ const REPO_URL = "https://github.com/blaisewf/focrun";
       const rect = cell.getBoundingClientRect();
       cell.style.setProperty("--mx", `${e.clientX - rect.left}px`);
       cell.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    });
+  });
+
+  // Hero Link Inspector transport switcher
+  document.querySelectorAll<HTMLButtonElement>(".hero-transport-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.heroTransport;
+      document.querySelectorAll<HTMLButtonElement>(".hero-transport-btn").forEach((other) => {
+        const active = other === btn;
+        other.setAttribute("aria-selected", String(active));
+        other.classList.toggle("bg-[#202026]", active);
+        other.classList.toggle("text-[#fafafa]", active);
+        other.classList.toggle("text-[#71717a]", !active);
+      });
+      document.querySelectorAll<HTMLElement>("[data-hero-transport-panel]").forEach((panel) => {
+        panel.classList.toggle("hidden", panel.dataset.heroTransportPanel !== target);
+      });
+    });
+  });
+
+  // Tactile copy buttons
+  document.querySelectorAll<HTMLButtonElement>(".copy-cmd-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const cmd = btn.dataset.copyCmd || "";
+      if (!cmd) return;
+      try {
+        await navigator.clipboard.writeText(cmd);
+        const orig = btn.textContent;
+        btn.textContent = "Copied ✓";
+        setTimeout(() => { btn.textContent = orig; }, 1600);
+      } catch {
+        // Ignore clipboard denial in restricted contexts.
+      }
     });
   });
 </script>
