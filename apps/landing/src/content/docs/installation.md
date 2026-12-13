@@ -9,7 +9,7 @@ Focrun ships for five runtime targets built from the same Rust protocol engine.
 
 ## Web App (PWA)
 
-Open [controller-studio-one.vercel.app](https://controller-studio-one.vercel.app) in any modern browser. After the first load, the service worker caches the WebAssembly runtime and all 76 firmware schemas so the studio continues working completely offline.
+Open [focrun.app.pascalaznar.tech](https://focrun.app.pascalaznar.tech) in any modern browser. After the first load, the service worker caches the WebAssembly runtime and all 76 firmware schemas so Focrun continues working completely offline.
 
 - **Desktop Chrome / Edge / Brave**: Supports **Web Serial** (direct USB cable), **Web Bluetooth LE**, and **WebSocket Bridge**.
 - **Android Chrome**: Supports **Web Bluetooth LE** and **WebSocket Bridge**. Tap **Add to Home Screen** to install as a standalone app.
@@ -17,7 +17,7 @@ Open [controller-studio-one.vercel.app](https://controller-studio-one.vercel.app
 
 ## Desktop (Linux, macOS, Windows)
 
-Download the release package for your platform from [GitHub Releases](https://github.com/blaisewf/controller-studio/releases):
+Download the release package for your platform from [GitHub Releases](https://github.com/blaisewf/focrun/releases):
 
 - **Linux**: `.deb` or `.AppImage` (8.9 MB thin-LTO binary with direct serial, SocketCAN, TCP/UDP, LAN discovery, and VESC TCP Hub).
 - **macOS**: Universal/Apple Silicon (`aarch64`) and Intel (`x86_64`) `.dmg` installers.

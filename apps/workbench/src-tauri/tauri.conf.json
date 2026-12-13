@@ -29,7 +29,7 @@
     "active": true,
     "targets": "all",
     "publisher": "Focrun",
-    "homepage": "https://focrun.com",
+    "homepage": "https://focrun.pascalaznar.tech",
     "license": "GPL-3.0-or-later",
     "licenseFile": "../../../LICENSE",
     "shortDescription": "Motor controller configuration and telemetry",

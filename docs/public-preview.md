@@ -18,4 +18,4 @@ Use the installer for your operating system and CPU. macOS downloads are labeled
 
 Desktop packages are currently unsigned builds. All real-hardware protocol codecs and write/flash/detection workflows are wired across USB/Serial, Bluetooth LE, TCP, UDP, and CAN forwarding with explicit safety checks (spin-safety confirmations, armed motor controls with always-accessible E-Stop, pre-flash confirmation dialogs, and automatic configuration backup + byte-for-byte readback). Always verify motor clearances, keep an accessible emergency disconnect, and back up your controller before flashing firmware.
 
-[Build and usage guide](https://github.com/blaisewf/controller-studio#readme) · [Platform status](https://github.com/blaisewf/controller-studio/blob/main/docs/platform-status.md) · [Roadmap](https://github.com/blaisewf/controller-studio/blob/main/ROADMAP.md)
+[Build and usage guide](https://github.com/blaisewf/focrun#readme) · [Platform status](https://github.com/blaisewf/focrun/blob/main/docs/platform-status.md) · [Roadmap](https://github.com/blaisewf/focrun/blob/main/ROADMAP.md)

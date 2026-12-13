@@ -1,13 +1,13 @@
 # Focrun
 
-[![Compatibility](https://github.com/blaisewf/controller-studio/actions/workflows/compatibility.yml/badge.svg)](https://github.com/blaisewf/controller-studio/actions/workflows/compatibility.yml)
+[![Compatibility](https://github.com/blaisewf/focrun/actions/workflows/compatibility.yml/badge.svg)](https://github.com/blaisewf/focrun/actions/workflows/compatibility.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 
 A local-first workstation for VESC®-compatible motor controllers. Watch live speed and current, run single or multi-CAN FOC motor setup, edit and verify firmware-specific settings, flash firmware or recover boards over SWD, and inspect logs from one workspace. The desktop app, mobile apps, static web app, and CLI share one Rust core.
 
 ![Focrun dark cockpit dashboard showing the Quick-Connect Launchpad, grouped sidebar navigation, and instrument gauges](docs/images/dashboard.png)
 
-**[Try Web App](https://controller-studio-one.vercel.app)** · [Quick start](#quick-start) · [CLI](#command-line) · [Tests](#tests-and-compatibility) · [Releases](#releases) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+**[Try Web App](https://focrun.app.pascalaznar.tech)** · [Quick start](#quick-start) · [CLI](#command-line) · [Tests](#tests-and-compatibility) · [Releases](#releases) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 **Ready for real VESC hardware.** Connect directly over native USB/Serial (with port auto-detection), Web Serial, Web Bluetooth, WebSocket Bridge, TCP, UDP (with LAN discovery), VESC TCP Hub, or CAN forwarding. All configuration writes verify the controller baseline, save an automatic local backup, check the write acknowledgement, and verify readback (reporting any hardware-clamped parameters).
 

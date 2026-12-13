@@ -18,8 +18,8 @@ const previous = currentIndex > 0 ? DOC_PAGES[currentIndex - 1] : undefined;
 const next = currentIndex >= 0 ? DOC_PAGES[currentIndex + 1] : undefined;
 const toc = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 
-const STUDIO_URL = import.meta.env.PUBLIC_STUDIO_URL || "https://controller-studio-one.vercel.app";
-const REPO_URL = "https://github.com/blaisewf/controller-studio";
+const STUDIO_URL = import.meta.env.PUBLIC_STUDIO_URL || "https://focrun.app.pascalaznar.tech";
+const REPO_URL = "https://github.com/blaisewf/focrun";
 const editFile = entry.id.endsWith(".md") ? entry.id : `${entry.id}.md`;
 ---
 
