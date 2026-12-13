@@ -52,10 +52,12 @@ def desktop(target, output):
         if len(candidates) != 1:
             raise SystemExit(f"Expected one {bundle} installer in {bundle_root / bundle}")
         installers.append((candidates[0], output / (prefix + suffix)))
-    cli_name = "controller-cli.exe" if name.startswith("windows") else "controller-cli"
-    cli = ROOT / "target" / target / "release" / cli_name
+    ext = ".exe" if name.startswith("windows") else ""
+    cli_bins = [f"cs{ext}", f"controller-studio{ext}", f"controller-cli{ext}"]
     with ZipFile(output / f"controller-cli-{release}-{name}.zip", "x", ZIP_DEFLATED) as archive:
-        archive.write(cli, cli_name)
+        for cli_name in cli_bins:
+            cli = ROOT / "target" / target / "release" / cli_name
+            archive.write(cli, cli_name)
         archive.write(ROOT / "LICENSE", "LICENSE")
         archive.write(WORKBENCH / "public" / "NOTICES.txt", "NOTICES.txt")
         archive.write(ROOT / "README.md", "README.md")

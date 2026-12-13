@@ -34,97 +34,198 @@ use transport::{parse_can_node, parse_target_with_flags, query_serial, CliTarget
 
 const DEFAULT_PORT: u16 = 65102;
 const TIMEOUT: Duration = Duration::from_secs(3);
-const HELP: &str = "Usage:
-  controller-cli simulate [PORT]
-  controller-cli simulate-udp [PORT]
-  controller-cli discover-lan [--port PORT] [--timeout-ms MS]
-  controller-cli serial-ports
-  controller-cli firmware-version TARGET [--can NODE] [--baud RATE] [--password PASS] [--json]
-  controller-cli firmware-version-udp ADDRESS:PORT [--can NODE] [--json]
-  controller-cli firmware-version-serial DEVICE [--baud RATE] [--can NODE] [--json]
-  controller-cli read-config TARGET <motor|app> SCHEMA [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli write-config TARGET <motor|app> SCHEMA INPUT.xml [--can NODE] [--baud RATE] [--password PASS] [--dry-run]
-  controller-cli read-custom-config TARGET SLOT [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli config-diff <motor|app|custom> SCHEMA BEFORE.xml AFTER.xml
-  controller-cli legacy-backups SETTINGS [--extract INDEX <motor|app|custom>]
-  controller-cli telemetry TARGET [--can NODE] [--baud RATE] [--password PASS] [--watch MS] [--count N]
-  controller-cli telemetry-serial DEVICE [--baud RATE] [--can NODE]
-  controller-cli diagnostics TARGET <bms|imu|stats|gnss|ppm|adc|nunchuk> [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli sample-motor TARGET [--mode now|start|start-now|last] [--samples N] [--decimation D] [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli stop TARGET [--duration-ms MS] [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli reboot TARGET [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli sd-list TARGET DEVICE-DIRECTORY [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli sd-download TARGET DEVICE-FILE OUTPUT [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli sd-upload TARGET LOCAL-FILE DEVICE-FILE [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli sd-mkdir TARGET DEVICE-DIRECTORY [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli sd-remove TARGET DEVICE-PATH [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli can-version INTERFACE NODE [--json]
-  controller-cli can-scan TARGET [--baud RATE] [--password PASS]
-  controller-cli swd-connect TARGET [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli swd-read TARGET HEX-ADDRESS LENGTH [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli battery-cutoff SERIES_CELLS [START_V_PER_CELL END_V_PER_CELL]
-  controller-cli drivetrain MOTOR_POLES DIAMETER_MM ERPM [MOTOR_TEETH WHEEL_TEETH]
-  controller-cli drivetrain MOTOR_POLES DIAMETER_MM ERPM --ratio RATIO
-  controller-cli pack-firmware INPUT OUTPUT
-  controller-cli simulate-update INPUT [--can NODE]
-  controller-cli firmware-match IMAGE HARDWARE_NAME
-  controller-cli firmware-catalog
-  controller-cli pack-lisp SOURCE OUTPUT
-  controller-cli read-lisp TARGET OUTPUT [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli write-lisp TARGET SOURCE [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli lisp-control TARGET <start|stop> [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli lisp-stats TARGET [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli lisp-repl TARGET EXPRESSION [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli terminal TARGET COMMAND [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli dbc-decode DBC_FILE CAN_ID HEX_BYTES [--extended]
-  controller-cli log-info LOG.csv
-  controller-cli read-qml TARGET <hardware|application> OUTPUT [--can NODE] [--baud RATE] [--password PASS]
-  controller-cli package-info PACKAGE
-  controller-cli build-package DESCRIPTOR OUTPUT
-  controller-cli --version
-
-TARGET formats:
-  IP:PORT                   Direct TCP controller or bridge (e.g. 127.0.0.1:65102)
-  tcp://HOST:PORT           TCP controller with DNS/hostname resolution
-  udp://HOST:PORT           UDP controller
-  serial://DEVICE | /dev/*  Direct USB/UART serial port (Linux, macOS, Windows COM*)
-  hub://HOST:PORT/VESC_ID   VESC TCP Hub relay (use --password if required)
-
-Commands:
-  simulate              Run a TCP virtual controller on loopback with CAN node 7.
-  simulate-udp          Run the virtual controller on a loopback UDP socket.
-  discover-lan          Broadcast UDP probe on LAN to find VESC Express / Wi-Fi bridges.
-  serial-ports          List native serial ports as JSON on Linux, macOS and Windows.
-  firmware-version      Query controller firmware & hardware identity.
-  read-config           Export live configuration to XML on stdout using SCHEMA (.xml or .qz).
-  write-config          Safely write XML edits with baseline re-read, ACK, and byte readback.
-  read-custom-config    Read a zero-based custom schema slot and export its values.
-  config-diff           Compare two fully materialized configuration XML files and emit JSON.
-  legacy-backups        List VESC Tool INI backups as JSON or extract a numbered entry's XML.
-  telemetry             Emit live motor telemetry sample(s) as JSON / JSONL.
-  diagnostics           Emit a battery, IMU, ride, location or control input snapshot as JSON.
-  sample-motor          Capture high-rate motor phase waveforms & compute Hann FFT peak.
-  stop                  Send immediate MOTOR_ESTOP + zero current safety stop.
-  reboot                Reboot the target controller.
-  sd-list/download/...  Browse, download, upload, create directories, or remove SD files.
-  can-version           Query firmware identity over Linux SocketCAN.
-  can-scan              Discover CAN nodes attached to TARGET and emit JSON.
-  swd-connect/swd-read  Connect Black Magic SWD probe and inspect target flash/RAM.
-  battery-cutoff        Calculate pack cutoff voltages as JSON.
-  drivetrain            Calculate shaft RPM, wheel RPM and speed as JSON.
-  pack-firmware         Build a staged application file from BIN, Intel HEX or staged image.
-  simulate-update       Verify an image in a virtual bootloader.
-  firmware-match        Check if a firmware filename matches a controller's hardware name.
-  firmware-catalog      List known VESC hardware board families as JSON.
-  pack/read/write-lisp  Bundle, back up, upload, start/stop, inspect, or REPL LispBM.
-  terminal              Run a synchronous VESC terminal command and print the response.
-  dbc-decode            Decode a CAN frame against a DBC database as JSON.
-  log-info              Inspect a VESC realtime or controller CSV ride log as JSON.
-  read-qml              Export a controller's advertised QML interface as source.
-  package-info/build    Inspect or build a .vescpkg archive.
-";
 
 type CommandResult = Result<(), Box<dyn std::error::Error>>;
+
+fn program_name() -> String {
+    std::env::args_os()
+        .next()
+        .and_then(|arg| {
+            Path::new(&arg)
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+        })
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "cs".to_owned())
+}
+
+fn format_help(bin: &str) -> String {
+    format!(
+        "Controller Studio CLI — local-first VESC workbench & automation tool
+
+Usage:
+  {bin} <command> [arguments] [options]
+  {bin} help [topic]
+  {bin} version
+
+DISCOVERY & LINK
+  {bin} ports                                         List native USB/UART serial ports (JSON)
+  {bin} discover [--port PORT] [--timeout-ms MS]      Discover VESC Express / Wi-Fi bridges on LAN
+  {bin} fw TARGET [--can NODE] [--json]               Query firmware & hardware identity
+  {bin} scan TARGET                                   Scan CAN bus nodes behind TARGET
+  {bin} can-version INTERFACE NODE [--json]           Query firmware identity over Linux SocketCAN
+
+TELEMETRY & CONTROL
+  {bin} telemetry TARGET [--watch MS] [--count N]     Read live motor telemetry (JSON / JSONL)
+  {bin} diag TARGET <bms|imu|stats|gnss|ppm|adc|nunchuk>  Read subsystem diagnostics (JSON)
+  {bin} sample TARGET [--mode ...] [--samples N]      Capture high-rate motor waveforms + FFT peak
+  {bin} term TARGET COMMAND                           Execute synchronous VESC terminal command
+  {bin} estop TARGET [--duration-ms MS]               Send immediate MOTOR_ESTOP + zero current
+  {bin} reboot TARGET                                 Reboot target controller
+
+CONFIGURATION
+  {bin} config read TARGET <motor|app> SCHEMA         Export live controller config to XML
+  {bin} config write TARGET <motor|app> SCHEMA XML [--dry-run]  4-stage readback-verified write
+  {bin} config custom TARGET SLOT                     Export custom schema configuration slot
+  {bin} config diff <motor|app|custom> SCHEMA A B     Compare two configuration XML files (JSON)
+  {bin} config backups SETTINGS [--extract N KIND]    Inspect or extract legacy VESC Tool INI backups
+
+FIRMWARE & SWD
+  {bin} fw match IMAGE HARDWARE                       Verify firmware filename matches target board
+  {bin} fw catalog                                    List known VESC board families (JSON)
+  {bin} fw pack INPUT OUTPUT                          Pack BIN/HEX into staged firmware image
+  {bin} fw sim INPUT [--can NODE]                     Verify firmware update in virtual bootloader
+  {bin} swd connect TARGET                            Attach Black Magic SWD probe to target MCU
+  {bin} swd read TARGET HEX_ADDR LENGTH               Read target flash/RAM over SWD
+
+SD CARD FILES
+  {bin} sd ls TARGET DIR                              List SD directory entries (JSON)
+  {bin} sd get TARGET DEVICE_FILE OUTPUT              Download file from device SD card
+  {bin} sd put TARGET LOCAL_FILE DEVICE_FILE          Upload local file to device SD card
+  {bin} sd mkdir TARGET DIR                           Create directory on device SD card
+  {bin} sd rm TARGET PATH                             Remove file or directory on device SD card
+
+LISPBM, QML & PACKAGES
+  {bin} lisp read TARGET OUTPUT                       Back up stored LispBM program & imports
+  {bin} lisp write TARGET SOURCE                      Bundle imports and upload LispBM program
+  {bin} lisp start|stop TARGET                        Start or stop the LispBM VM
+  {bin} lisp stats TARGET                             Inspect LispBM CPU, heap, and bindings (JSON)
+  {bin} lisp repl TARGET EXPR                         Evaluate an expression in the LispBM REPL
+  {bin} lisp pack SOURCE OUTPUT                       Bundle LispBM source and imports offline
+  {bin} qml read TARGET <hardware|application> OUT    Export device QML UI source
+  {bin} pkg info PACKAGE                              Inspect a .vescpkg archive (JSON)
+  {bin} pkg build DESCRIPTOR OUTPUT                   Build a .vescpkg from QML descriptor
+
+CALCULATORS, LOGS & SIMULATION
+  {bin} battery-cutoff CELLS [START_V END_V]          Compute pack cutoff voltages (JSON)
+  {bin} drivetrain POLES DIAM_MM ERPM [M W | --ratio R]  Compute speed & gearing (JSON)
+  {bin} dbc DBC_FILE CAN_ID HEX_BYTES [--extended]    Decode a CAN frame against a DBC file
+  {bin} log LOG.csv                                   Summarize a realtime or controller CSV log
+  {bin} sim [PORT]                                    Run loopback TCP virtual controller (CAN 0+7)
+  {bin} sim-udp [PORT]                                Run loopback UDP virtual controller
+
+TARGET formats (works on every live command; add --can NODE, --baud RATE, --password PASS):
+  127.0.0.1:65102            Direct TCP controller or bridge
+  tcp://HOST:PORT            TCP with hostname resolution
+  udp://HOST:PORT            UDP controller
+  /dev/ttyACM0 | COM3        Direct USB/UART serial port (or serial://DEVICE)
+  hub://HOST:PORT/VESC_ID    VESC TCP Hub relay
+
+Run `{bin} help <topic>` (config, fw, sd, lisp, swd, telemetry, sim) for examples.
+"
+    )
+}
+
+fn format_topic_help(bin: &str, topic: &str) -> Option<String> {
+    let text = match topic {
+        "config" | "cfg" => format!(
+            "Configuration commands (`{bin} config ...`):
+  {bin} config read TARGET <motor|app> SCHEMA [--can NODE]
+  {bin} config write TARGET <motor|app> SCHEMA INPUT.xml [--dry-run] [--can NODE]
+  {bin} config custom TARGET SLOT [--can NODE]
+  {bin} config diff <motor|app|custom> SCHEMA BEFORE.xml AFTER.xml
+  {bin} config backups SETTINGS [--extract INDEX <motor|app|custom>]
+
+Examples:
+  {bin} config read /dev/ttyACM0 motor resources/schemas/6.06/parameters_mcconf.xml.qz > motor.xml
+  {bin} config write /dev/ttyACM0 motor resources/schemas/6.06/parameters_mcconf.xml.qz motor.xml --dry-run
+  {bin} config write /dev/ttyACM0 motor resources/schemas/6.06/parameters_mcconf.xml.qz motor.xml
+"
+        ),
+        "fw" | "firmware" => format!(
+            "Firmware commands (`{bin} fw ...`):
+  {bin} fw TARGET [--can NODE] [--json]
+  {bin} fw match IMAGE HARDWARE_NAME
+  {bin} fw catalog
+  {bin} fw pack INPUT OUTPUT
+  {bin} fw sim INPUT [--can NODE]
+
+Examples:
+  {bin} fw /dev/ttyACM0 --json
+  {bin} fw hub://veschub.example.com:65101/my-board --password secret --json
+  {bin} fw match VESC_60_mk5_6.06.bin 60_mk5
+"
+        ),
+        "sd" | "files" => format!(
+            "SD card commands (`{bin} sd ...`):
+  {bin} sd ls TARGET DEVICE_DIR [--can NODE]
+  {bin} sd get TARGET DEVICE_FILE OUTPUT [--can NODE]
+  {bin} sd put TARGET LOCAL_FILE DEVICE_FILE [--can NODE]
+  {bin} sd mkdir TARGET DEVICE_DIR [--can NODE]
+  {bin} sd rm TARGET DEVICE_PATH [--can NODE]
+
+Examples:
+  {bin} sd ls 127.0.0.1:65102 /logs
+  {bin} sd get 127.0.0.1:65102 /logs/session.csv ./session.csv
+  {bin} sd put /dev/ttyACM0 ./notes.txt /logs/notes.txt
+"
+        ),
+        "lisp" | "lbm" => format!(
+            "LispBM commands (`{bin} lisp ...`):
+  {bin} lisp read TARGET OUTPUT [--can NODE]
+  {bin} lisp write TARGET SOURCE [--can NODE]
+  {bin} lisp start TARGET [--can NODE]
+  {bin} lisp stop TARGET [--can NODE]
+  {bin} lisp stats TARGET [--can NODE]
+  {bin} lisp repl TARGET EXPRESSION [--can NODE]
+  {bin} lisp pack SOURCE OUTPUT
+
+Examples:
+  {bin} lisp stats /dev/ttyACM0
+  {bin} lisp repl /dev/ttyACM0 \"(+ 10 32)\"
+  {bin} lisp write /dev/ttyACM0 ./my-script.lisp
+"
+        ),
+        "swd" => format!(
+            "Black Magic SWD programmer commands (`{bin} swd ...`):
+  {bin} swd connect TARGET [--can NODE]
+  {bin} swd read TARGET HEX_ADDRESS LENGTH [--can NODE]
+
+Examples:
+  {bin} swd connect /dev/ttyACM0
+  {bin} swd read /dev/ttyACM0 0x08000000 64
+"
+        ),
+        "telemetry" | "diag" | "control" => format!(
+            "Telemetry, diagnostics & safety control:
+  {bin} telemetry TARGET [--watch MS] [--count N] [--can NODE]
+  {bin} diag TARGET <bms|imu|stats|gnss|ppm|adc|nunchuk> [--can NODE]
+  {bin} sample TARGET [--mode now|start|start-now|last] [--samples N] [--decimation D]
+  {bin} term TARGET COMMAND [--can NODE]
+  {bin} estop TARGET [--duration-ms MS] [--can NODE]
+  {bin} reboot TARGET [--can NODE]
+
+Examples:
+  {bin} telemetry /dev/ttyACM0 --watch 250 --count 10
+  {bin} diag 127.0.0.1:65102 bms
+  {bin} estop /dev/ttyACM0
+"
+        ),
+        "sim" | "simulate" => format!(
+            "Virtual controller simulation:
+  {bin} sim [PORT]      Start TCP virtual controller on 127.0.0.1 (default port 65102)
+  {bin} sim-udp [PORT]  Start UDP virtual controller on 127.0.0.1 (default port 65102)
+
+Examples:
+  {bin} sim
+  {bin} fw 127.0.0.1:65102 --json
+  {bin} fw 127.0.0.1:65102 --can 7 --json
+"
+        ),
+        _ => return None,
+    };
+    Some(text)
+}
 
 fn simulate(port: u16) -> CommandResult {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
@@ -512,27 +613,102 @@ fn parse_serial_options(
     ))
 }
 
-fn main() -> ExitCode {
-    let args: Vec<_> = std::env::args().skip(1).collect();
-    let args: Vec<_> = args.iter().map(String::as_str).collect();
+/// Normalize modern `cs <group> <verb>` & short aliases into canonical command slices
+/// while preserving 100% compatibility with legacy flat subcommands.
+fn normalize_command<'a>(raw: &[&'a str]) -> Vec<&'a str> {
+    match raw {
+        // Short single-word aliases
+        ["sim", rest @ ..] => [&["simulate"], rest].concat(),
+        ["sim-udp", rest @ ..] => [&["simulate-udp"], rest].concat(),
+        ["ports", rest @ ..] => [&["serial-ports"], rest].concat(),
+        ["discover", rest @ ..] => [&["discover-lan"], rest].concat(),
+        ["scan", rest @ ..] => [&["can-scan"], rest].concat(),
+        ["diag", rest @ ..] => [&["diagnostics"], rest].concat(),
+        ["sample", rest @ ..] => [&["sample-motor"], rest].concat(),
+        ["term", rest @ ..] => [&["terminal"], rest].concat(),
+        ["estop", rest @ ..] => [&["stop"], rest].concat(),
+        ["dbc", rest @ ..] => [&["dbc-decode"], rest].concat(),
+        ["log", rest @ ..] => [&["log-info"], rest].concat(),
+
+        // Grouped `cs fw ...`
+        ["fw", "match", rest @ ..] => [&["firmware-match"], rest].concat(),
+        ["fw", "catalog", rest @ ..] => [&["firmware-catalog"], rest].concat(),
+        ["fw", "pack", rest @ ..] => [&["pack-firmware"], rest].concat(),
+        ["fw", "sim", rest @ ..] => [&["simulate-update"], rest].concat(),
+        ["fw", rest @ ..] => [&["firmware-version"], rest].concat(),
+
+        // Grouped `cs config ...` / `cs cfg ...`
+        ["config" | "cfg", "read", rest @ ..] => [&["read-config"], rest].concat(),
+        ["config" | "cfg", "write", rest @ ..] => [&["write-config"], rest].concat(),
+        ["config" | "cfg", "custom", rest @ ..] => [&["read-custom-config"], rest].concat(),
+        ["config" | "cfg", "diff", rest @ ..] => [&["config-diff"], rest].concat(),
+        ["config" | "cfg", "backups", rest @ ..] => [&["legacy-backups"], rest].concat(),
+
+        // Grouped `cs sd ...`
+        ["sd", "ls" | "list", rest @ ..] => [&["sd-list"], rest].concat(),
+        ["sd", "get" | "download", rest @ ..] => [&["sd-download"], rest].concat(),
+        ["sd", "put" | "upload", rest @ ..] => [&["sd-upload"], rest].concat(),
+        ["sd", "mkdir", rest @ ..] => [&["sd-mkdir"], rest].concat(),
+        ["sd", "rm" | "remove", rest @ ..] => [&["sd-remove"], rest].concat(),
+
+        // Grouped `cs lisp ...`
+        ["lisp", "read", rest @ ..] => [&["read-lisp"], rest].concat(),
+        ["lisp", "write", rest @ ..] => [&["write-lisp"], rest].concat(),
+        ["lisp", "pack", rest @ ..] => [&["pack-lisp"], rest].concat(),
+        ["lisp", "stats", rest @ ..] => [&["lisp-stats"], rest].concat(),
+        ["lisp", "repl", rest @ ..] => [&["lisp-repl"], rest].concat(),
+        ["lisp", "start", spec, rest @ ..] => [&["lisp-control", *spec, "start"], rest].concat(),
+        ["lisp", "stop", spec, rest @ ..] => [&["lisp-control", *spec, "stop"], rest].concat(),
+
+        // Grouped `cs swd ...`
+        ["swd", "connect", rest @ ..] => [&["swd-connect"], rest].concat(),
+        ["swd", "read", rest @ ..] => [&["swd-read"], rest].concat(),
+
+        // Grouped `cs qml ...` & `cs pkg ...`
+        ["qml", "read", rest @ ..] => [&["read-qml"], rest].concat(),
+        ["pkg", "info", rest @ ..] => [&["package-info"], rest].concat(),
+        ["pkg", "build", rest @ ..] => [&["build-package"], rest].concat(),
+
+        _ => raw.to_vec(),
+    }
+}
+
+pub fn run() -> ExitCode {
+    let bin = program_name();
+    let owned: Vec<_> = std::env::args().skip(1).collect();
+    let raw: Vec<_> = owned.iter().map(String::as_str).collect();
+
+    match raw.as_slice() {
+        [] | ["help"] | ["--help" | "-h"] => {
+            print!("{}", format_help(&bin));
+            return ExitCode::SUCCESS;
+        }
+        ["help", topic] | [topic, "--help" | "-h"] => {
+            if let Some(help) = format_topic_help(&bin, topic) {
+                print!("{help}");
+                return ExitCode::SUCCESS;
+            }
+            print!("{}", format_help(&bin));
+            return ExitCode::SUCCESS;
+        }
+        ["version"] | ["--version" | "-V"] => {
+            println!("{bin} {}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
+        _ => {}
+    }
+
+    let args = normalize_command(&raw);
     let result = match args.as_slice() {
-        [] | ["--help" | "-h"] => {
-            print!("{HELP}");
-            return ExitCode::SUCCESS;
-        }
-        ["--version"] => {
-            println!("controller-cli {}", env!("CARGO_PKG_VERSION"));
-            return ExitCode::SUCCESS;
-        }
         ["simulate"] => simulate(DEFAULT_PORT),
         ["simulate-udp"] => simulate_udp(DEFAULT_PORT),
         ["simulate-udp", port] => match port.parse() {
             Ok(port) => simulate_udp(port),
-            Err(_) => return usage_error("PORT must be an unsigned 16-bit integer"),
+            Err(_) => return usage_error(&bin, "PORT must be an unsigned 16-bit integer"),
         },
         ["simulate", port] => match port.parse() {
             Ok(port) => simulate(port),
-            Err(_) => return usage_error("PORT must be an unsigned 16-bit integer"),
+            Err(_) => return usage_error(&bin, "PORT must be an unsigned 16-bit integer"),
         },
         ["discover-lan", flags @ ..] => {
             let mut port = DEFAULT_PORT;
@@ -545,17 +721,24 @@ fn main() -> ExitCode {
                             port = val;
                             tail
                         }
-                        Err(_) => return usage_error("PORT must be an unsigned 16-bit integer"),
+                        Err(_) => {
+                            return usage_error(&bin, "PORT must be an unsigned 16-bit integer")
+                        }
                     },
                     ["--timeout-ms", ms, tail @ ..] => match ms.parse() {
                         Ok(val) => {
                             timeout_ms = val;
                             tail
                         }
-                        Err(_) => return usage_error("timeout-ms must be an unsigned integer"),
+                        Err(_) => {
+                            return usage_error(&bin, "timeout-ms must be an unsigned integer")
+                        }
                     },
                     _ => {
-                        return usage_error("discover-lan accepts --port PORT and --timeout-ms MS")
+                        return usage_error(
+                            &bin,
+                            "discover-lan accepts --port PORT and --timeout-ms MS",
+                        )
                     }
                 };
             }
@@ -564,7 +747,7 @@ fn main() -> ExitCode {
         ["firmware-version", spec, flags @ ..] => {
             let (target, opts) = match parse_target_with_flags(spec, flags, true, false) {
                 Ok(parsed) => parsed,
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             };
             target
                 .query(ReadCommand::FirmwareVersion)
@@ -578,15 +761,15 @@ fn main() -> ExitCode {
             };
             let addr = match address.parse() {
                 Ok(addr) => addr,
-                Err(_) => return usage_error("expected a numeric IP address and port"),
+                Err(_) => return usage_error(&bin, "expected a numeric IP address and port"),
             };
             let node = match flags {
                 [] => None,
                 ["--can", value] => match parse_can_node(value) {
                     Ok(n) => Some(n),
-                    Err(msg) => return usage_error(msg),
+                    Err(msg) => return usage_error(&bin, msg),
                 },
-                _ => return usage_error("expected --can NODE"),
+                _ => return usage_error(&bin, "expected --can NODE"),
             };
             query_udp(addr, ReadCommand::FirmwareVersion, node)
                 .map_err(Into::into)
@@ -597,7 +780,7 @@ fn main() -> ExitCode {
             let identity = *command == "firmware-version-serial";
             let (options, json) = match parse_serial_options(flags, identity) {
                 Ok(options) => options,
-                Err(message) => return usage_error(message),
+                Err(message) => return usage_error(&bin, message),
             };
             (|| {
                 if identity {
@@ -623,24 +806,24 @@ fn main() -> ExitCode {
         ["read-lisp", spec, output, flags @ ..] => {
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => read_lisp(&target, Path::new(output)),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["write-lisp", spec, source, flags @ ..] => {
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => operations::write_lisp(&target, Path::new(source)),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["lisp-control", spec, action, flags @ ..] => {
             let running = match *action {
                 "start" => true,
                 "stop" => false,
-                _ => return usage_error("lisp-control action must be start or stop"),
+                _ => return usage_error(&bin, "lisp-control action must be start or stop"),
             };
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => operations::lisp_control(&target, running),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["lisp-stats", spec, flags @ ..] => {
@@ -649,7 +832,7 @@ fn main() -> ExitCode {
                     let reply = target.query(ReadCommand::LispStats { all: true })?;
                     print_json(&parse_lisp_stats(&reply)?)
                 })(),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["lisp-repl", spec, expr, flags @ ..] => {
@@ -661,7 +844,7 @@ fn main() -> ExitCode {
                     println!("{}", parse_lisp_print(&reply)?);
                     Ok(())
                 })(),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["terminal", spec, command, flags @ ..] => {
@@ -674,28 +857,28 @@ fn main() -> ExitCode {
                     println!("{}", parse_print(&reply)?);
                     Ok(())
                 })(),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["dbc-decode", dbc_path, id_str, hex_data, flags @ ..] => {
             let extended = match flags {
                 [] => false,
                 ["--extended"] => true,
-                _ => return usage_error("dbc-decode accepts only --extended"),
+                _ => return usage_error(&bin, "dbc-decode accepts only --extended"),
             };
             let Ok(id) = parse_u32_hex_or_dec(id_str) else {
-                return usage_error("CAN_ID must be decimal or 0x-prefixed hexadecimal");
+                return usage_error(&bin, "CAN_ID must be decimal or 0x-prefixed hexadecimal");
             };
             let hex_clean: String = hex_data.chars().filter(|c| !c.is_whitespace()).collect();
             if !hex_clean.len().is_multiple_of(2) || hex_clean.len() > 16 {
-                return usage_error("HEX_BYTES must be 0 to 8 hex-encoded bytes");
+                return usage_error(&bin, "HEX_BYTES must be 0 to 8 hex-encoded bytes");
             }
             let Ok(data) = (0..hex_clean.len())
                 .step_by(2)
                 .map(|i| u8::from_str_radix(&hex_clean[i..i + 2], 16))
                 .collect::<Result<Vec<u8>, _>>()
             else {
-                return usage_error("HEX_BYTES contains invalid hexadecimal characters");
+                return usage_error(&bin, "HEX_BYTES contains invalid hexadecimal characters");
             };
             (|| {
                 let db = DbcDatabase::parse(&std::fs::read_to_string(dbc_path)?)?;
@@ -710,11 +893,11 @@ fn main() -> ExitCode {
             let slot = match *slot {
                 "hardware" => QmlSlot::Hardware,
                 "application" => QmlSlot::Application,
-                _ => return usage_error("QML slot must be hardware or application"),
+                _ => return usage_error(&bin, "QML slot must be hardware or application"),
             };
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => read_qml(&target, slot, Path::new(output)),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["package-info", package] => package_info(Path::new(package)),
@@ -729,7 +912,7 @@ fn main() -> ExitCode {
         ["simulate-update", input] => simulate_firmware(Path::new(input), None),
         ["simulate-update", input, "--can", node] => match parse_can_node(node) {
             Ok(id) => simulate_firmware(Path::new(input), Some(id)),
-            Err(message) => return usage_error(message),
+            Err(message) => return usage_error(&bin, message),
         },
         ["firmware-match", image, hardware] => operations::firmware_match(image, hardware),
         ["firmware-catalog"] => operations::firmware_catalog(),
@@ -737,20 +920,20 @@ fn main() -> ExitCode {
             let json = match flags {
                 [] => false,
                 ["--json"] => true,
-                _ => return usage_error("can-version accepts only --json after the node"),
+                _ => return usage_error(&bin, "can-version accepts only --json after the node"),
             };
             match node.parse() {
                 Ok(node @ 0..=253) => can_version(interface, node, json),
-                _ => return usage_error("direct CAN node must be between 0 and 253"),
+                _ => return usage_error(&bin, "direct CAN node must be between 0 and 253"),
             }
         }
         ["can-scan", spec, flags @ ..] => {
             let (target, _) = match parse_target_with_flags(spec, flags, false, false) {
                 Ok(parsed) => parsed,
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             };
             if target.can_id.is_some() {
-                return usage_error("can-scan does not accept --can");
+                return usage_error(&bin, "can-scan does not accept --can");
             }
             (|| {
                 let reply = target.query(ReadCommand::CanScan)?;
@@ -769,14 +952,19 @@ fn main() -> ExitCode {
                             watch_ms = Some(val);
                             tail
                         }
-                        _ => return usage_error("watch interval must be a positive integer (ms)"),
+                        _ => {
+                            return usage_error(
+                                &bin,
+                                "watch interval must be a positive integer (ms)",
+                            )
+                        }
                     },
                     ["--count", n, tail @ ..] if count.is_none() => match n.parse::<usize>() {
                         Ok(val) if val > 0 => {
                             count = Some(val);
                             tail
                         }
-                        _ => return usage_error("count must be a positive integer"),
+                        _ => return usage_error(&bin, "count must be a positive integer"),
                     },
                     [flag, val, tail @ ..]
                         if matches!(*flag, "--can" | "--baud" | "--password") =>
@@ -785,12 +973,12 @@ fn main() -> ExitCode {
                         target_flags.push(*val);
                         tail
                     }
-                    _ => return usage_error("invalid telemetry option"),
+                    _ => return usage_error(&bin, "invalid telemetry option"),
                 };
             }
             match parse_target_with_flags(spec, &target_flags, false, false) {
                 Ok((target, _)) => operations::telemetry_stream(&target, watch_ms, count),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["diagnostics", spec, kind, flags @ ..] => {
@@ -804,13 +992,14 @@ fn main() -> ExitCode {
                 "nunchuk" => DiagnosticKind::Nunchuk,
                 _ => {
                     return usage_error(
+                        &bin,
                         "diagnostics type must be bms, imu, stats, gnss, ppm, adc or nunchuk",
                     )
                 }
             };
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => diagnostics(&target, kind),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["sample-motor", spec, flags @ ..] => {
@@ -829,6 +1018,7 @@ fn main() -> ExitCode {
                                 "start-now" => DebugSamplingMode::StartNow,
                                 "last" => DebugSamplingMode::SendLastSamples,
                                 _ => return usage_error(
+                                    &bin,
                                     "sample-motor --mode must be now, start, start-now, or last",
                                 ),
                             };
@@ -839,14 +1029,14 @@ fn main() -> ExitCode {
                             samples = val;
                             tail
                         }
-                        _ => return usage_error("sample count must be between 1 and 4096"),
+                        _ => return usage_error(&bin, "sample count must be between 1 and 4096"),
                     },
                     ["--decimation", d, tail @ ..] => match d.parse::<u8>() {
                         Ok(val) if val > 0 => {
                             decimation = val;
                             tail
                         }
-                        _ => return usage_error("decimation must be between 1 and 255"),
+                        _ => return usage_error(&bin, "decimation must be between 1 and 255"),
                     },
                     [flag, val, tail @ ..]
                         if matches!(*flag, "--can" | "--baud" | "--password") =>
@@ -855,12 +1045,12 @@ fn main() -> ExitCode {
                         target_flags.push(*val);
                         tail
                     }
-                    _ => return usage_error("invalid sample-motor option"),
+                    _ => return usage_error(&bin, "invalid sample-motor option"),
                 };
             }
             match parse_target_with_flags(spec, &target_flags, false, false) {
                 Ok((target, _)) => operations::sample_motor(&target, mode, samples, decimation),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["stop", spec, flags @ ..] => {
@@ -875,7 +1065,10 @@ fn main() -> ExitCode {
                             tail
                         }
                         Err(_) => {
-                            return usage_error("duration-ms must be an unsigned 16-bit integer")
+                            return usage_error(
+                                &bin,
+                                "duration-ms must be an unsigned 16-bit integer",
+                            )
                         }
                     },
                     [flag, val, tail @ ..]
@@ -885,55 +1078,58 @@ fn main() -> ExitCode {
                         target_flags.push(*val);
                         tail
                     }
-                    _ => return usage_error("invalid stop option"),
+                    _ => return usage_error(&bin, "invalid stop option"),
                 };
             }
             match parse_target_with_flags(spec, &target_flags, false, false) {
                 Ok((target, _)) => operations::emergency_stop(&target, duration_ms),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["reboot", spec, flags @ ..] => match parse_target_with_flags(spec, flags, false, false) {
             Ok((target, _)) => operations::reboot(&target),
-            Err(message) => return usage_error(&message),
+            Err(message) => return usage_error(&bin, &message),
         },
         ["swd-connect", spec, flags @ ..] => {
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => operations::swd_connect(&target),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["swd-read", spec, address, length, flags @ ..] => {
             let Ok(address) = parse_u32_hex_or_dec(address) else {
-                return usage_error("HEX-ADDRESS must be decimal or 0x-prefixed hexadecimal");
+                return usage_error(
+                    &bin,
+                    "HEX-ADDRESS must be decimal or 0x-prefixed hexadecimal",
+                );
             };
             let Ok(length) = length.parse::<u16>() else {
-                return usage_error("LENGTH must be between 1 and 384 bytes");
+                return usage_error(&bin, "LENGTH must be between 1 and 384 bytes");
             };
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => operations::swd_read(&target, address, length),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["read-custom-config", spec, index, flags @ ..] => {
             let Ok(index) = index.parse() else {
-                return usage_error("custom configuration slot must be a byte");
+                return usage_error(&bin, "custom configuration slot must be a byte");
             };
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => read_custom_config(&target, index),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["sd-list", spec, path, flags @ ..] => {
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => device_files::ls(&target, path),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["sd-download", spec, path, output, flags @ ..] => {
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => device_files::download(&target, path, Path::new(output)),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["sd-upload", spec, local_file, device_path, flags @ ..] => {
@@ -941,37 +1137,37 @@ fn main() -> ExitCode {
                 Ok((target, _)) => {
                     device_files::upload(&target, Path::new(local_file), device_path)
                 }
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["sd-mkdir", spec, device_path, flags @ ..] => {
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => device_files::mkdir(&target, device_path),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["sd-remove", spec, device_path, flags @ ..] => {
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => device_files::remove(&target, device_path),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["read-config", spec, kind, schema, flags @ ..] => {
             let kind = match *kind {
                 "motor" => ConfigKind::Motor,
                 "app" => ConfigKind::Application,
-                _ => return usage_error("configuration kind must be motor or app"),
+                _ => return usage_error(&bin, "configuration kind must be motor or app"),
             };
             match parse_target_with_flags(spec, flags, false, false) {
                 Ok((target, _)) => read_config(&target, kind, Path::new(schema)),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["write-config", spec, kind, schema, input_xml, flags @ ..] => {
             let kind = match *kind {
                 "motor" => ConfigKind::Motor,
                 "app" => ConfigKind::Application,
-                _ => return usage_error("configuration kind must be motor or app"),
+                _ => return usage_error(&bin, "configuration kind must be motor or app"),
             };
             match parse_target_with_flags(spec, flags, false, true) {
                 Ok((target, opts)) => operations::write_config(
@@ -981,7 +1177,7 @@ fn main() -> ExitCode {
                     Path::new(input_xml),
                     opts.dry_run,
                 ),
-                Err(message) => return usage_error(&message),
+                Err(message) => return usage_error(&bin, &message),
             }
         }
         ["config-diff", kind, schema, before, after] => {
@@ -989,33 +1185,33 @@ fn main() -> ExitCode {
                 "motor" => ConfigKind::Motor,
                 "app" => ConfigKind::Application,
                 "custom" => ConfigKind::Custom,
-                _ => return usage_error("configuration kind must be motor, app or custom"),
+                _ => return usage_error(&bin, "configuration kind must be motor, app or custom"),
             };
             config_diff(kind, Path::new(schema), Path::new(before), Path::new(after))
         }
         ["legacy-backups", path] => legacy_backups(Path::new(path), None),
         ["legacy-backups", path, "--extract", index, kind] => {
             let Ok(index) = index.parse::<std::num::NonZeroUsize>() else {
-                return usage_error("backup INDEX must be a positive integer");
+                return usage_error(&bin, "backup INDEX must be a positive integer");
             };
             let kind = match *kind {
                 "motor" => ConfigKind::Motor,
                 "app" => ConfigKind::Application,
                 "custom" => ConfigKind::Custom,
-                _ => return usage_error("configuration kind must be motor, app or custom"),
+                _ => return usage_error(&bin, "configuration kind must be motor, app or custom"),
             };
             legacy_backups(Path::new(path), Some((index.get(), kind)))
         }
-        _ => return usage_error("invalid arguments"),
+        _ => return usage_error(&bin, "invalid arguments"),
     };
     if let Err(error) = result {
-        eprintln!("controller-cli: {error}");
+        eprintln!("{bin}: {error}");
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
 }
 
-fn usage_error(message: &str) -> ExitCode {
-    eprintln!("controller-cli: {message}\n\n{HELP}");
+fn usage_error(bin: &str, message: &str) -> ExitCode {
+    eprintln!("{bin}: {message}\n\n{}", format_help(bin));
     ExitCode::from(2)
 }

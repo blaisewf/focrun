@@ -68,7 +68,7 @@ const platforms = [
     label: "Headless CLI",
     subtitle: "1.8 MB scriptable binary emitting JSON/XML for bench testing, CI oracles, and fleet backups.",
     transports: ["USB / Serial", "CAN Forwarding", "TCP / UDP / LAN", "VESC TCP Hub"],
-    installHint: "cargo run --locked -p controller-cli -- --help",
+    installHint: "cargo install --path crates/controller-cli && cs help",
     ctaLabel: "Explore CLI Docs",
     ctaHref: `${repoUrl}#command-line`,
   },

@@ -49,45 +49,56 @@ The web app caches its code and schema catalog after the first successful load. 
 
 The website can be installed from supported browsers and used offline after its first successful load. Android and iPhone use the same workbench in Tauri. See the [mobile and website build guide](docs/mobile-and-web.md) for SDK requirements, build commands, and connection support.
 
-## Command line
+## Command line (`cs` / `controller-studio`)
 
-From the repository root, start the simulator. It listens on local IPv4 loopback and includes a forwarded controller at CAN node 7.
+Install the CLI locally as `cs` and `controller-studio` (a legacy `controller-cli` alias is also provided):
 
 ```sh
-cargo run --locked -p controller-cli -- simulate
+cargo install --path crates/controller-cli
+cs help
 ```
 
-In another terminal, try a firmware read, a diagnostic snapshot, or a file download.
+Or run directly from the repository root. Start the simulator (loopback TCP + CAN node 7):
 
 ```sh
-cargo run --locked -p controller-cli -- firmware-version 127.0.0.1:65102
-cargo run --locked -p controller-cli -- firmware-version 127.0.0.1:65102 --can 7 --json
-cargo run --locked -p controller-cli -- can-scan 127.0.0.1:65102
-cargo run --locked -p controller-cli -- telemetry 127.0.0.1:65102 --can 7
-cargo run --locked -p controller-cli -- diagnostics 127.0.0.1:65102 adc --can 7
-cargo run --locked -p controller-cli -- sd-list 127.0.0.1:65102 /logs
-cargo run --locked -p controller-cli -- sd-download 127.0.0.1:65102 /logs/session.csv session.csv
-cargo run --locked -p controller-cli -- read-lisp 127.0.0.1:65102 controller-program.lbm
-cargo run --locked -p controller-cli -- read-qml 127.0.0.1:65102 application controller-application.qml
+cargo run --locked -p controller-cli -- sim
 ```
 
-The CLI also supports XML configuration export and comparison, offline battery and drivetrain calculators, staged firmware packing, simulated updates, and LispBM and QML package tools. Run `cargo run --locked -p controller-cli -- --help` for the full command list.
+In another terminal, query firmware, inspect telemetry/diagnostics, manage SD files, or safely write configuration changes over TCP, UDP, USB Serial (`/dev/ttyACM0`, `COM3`), or VESC TCP Hub (`hub://HOST:PORT/ID`):
 
 ```sh
-cargo run --locked -p controller-cli -- battery-cutoff 12
-cargo run --locked -p controller-cli -- drivetrain 14 120 21000 15 45
+cs fw 127.0.0.1:65102
+cs fw 127.0.0.1:65102 --can 7 --json
+cs scan 127.0.0.1:65102
+cs telemetry 127.0.0.1:65102 --can 7 --watch 250 --count 4
+cs diag 127.0.0.1:65102 adc --can 7
+cs sd ls 127.0.0.1:65102 /logs
+cs sd get 127.0.0.1:65102 /logs/session.csv session.csv
+cs lisp read 127.0.0.1:65102 controller-program.lbm
+cs qml read 127.0.0.1:65102 application controller-application.qml
+cs config read 127.0.0.1:65102 motor resources/schemas/8.00/parameters_mcconf.xml.qz > motor.xml
+cs config write 127.0.0.1:65102 motor resources/schemas/8.00/parameters_mcconf.xml.qz motor.xml --dry-run
+```
+
+Run `cs help` or `cs help <topic>` (`config`, `fw`, `sd`, `lisp`, `swd`, `telemetry`, `sim`) for the full command list and offline calculators:
+
+```sh
+cs battery-cutoff 12
+cs drivetrain 14 120 21000 15 45
 ```
 
 The drivetrain example uses 14 motor poles, a 120 mm wheel, 21,000 eRPM, and 15 and 45 teeth at the motor and wheel.
 
 ### Native serial and automation
 
-On Linux, macOS and Windows, `serial-ports` lists device paths and optional USB labels as JSON. Use a listed path in place of `/dev/ttyACM0`, for example `COM3` on Windows. The serial commands default to 115,200 baud. `--can` forwards the read to a single node through the connected controller.
+On Linux, macOS and Windows, `cs ports` lists device paths and optional USB labels as JSON. Pass `/dev/ttyACM0`, `COM3`, `tcp://HOST:PORT`, `udp://HOST:PORT`, or `hub://HOST:PORT/VESC_ID` as the `TARGET` to any live command. Serial targets default to 115,200 baud (`--baud RATE`). `--can NODE` forwards commands over CAN.
 
 ```sh
-controller-cli serial-ports
-controller-cli firmware-version-serial /dev/ttyACM0 --json
-controller-cli telemetry-serial /dev/ttyACM0 --can 7
+cs ports
+cs discover
+cs fw /dev/ttyACM0 --json
+cs telemetry /dev/ttyACM0 --can 7
+cs estop /dev/ttyACM0
 ```
 
 | Commands | Output on success |

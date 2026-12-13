@@ -697,3 +697,93 @@ fn runs_offline_firmware_match_catalog_log_info_and_udp_discovery() {
         "expected SIM-LOCAL in LAN discovery output: {discovered}"
     );
 }
+
+#[test]
+fn runs_cs_and_controller_studio_ergonomic_cli_style() {
+    let cs = env!("CARGO_BIN_EXE_cs");
+    let full = env!("CARGO_BIN_EXE_controller-studio");
+
+    // Prefix-aware help and version
+    let cs_help = Command::new(cs).args(["help"]).output().unwrap();
+    assert!(cs_help.status.success());
+    let help_text = String::from_utf8(cs_help.stdout).unwrap();
+    assert!(help_text.contains("cs <command>"));
+    assert!(help_text.contains("cs config write"));
+
+    let topic_help = Command::new(cs).args(["help", "config"]).output().unwrap();
+    assert!(topic_help.status.success());
+    assert!(String::from_utf8(topic_help.stdout)
+        .unwrap()
+        .contains("cs config read"));
+
+    let cs_ver = Command::new(cs).args(["version"]).output().unwrap();
+    assert!(cs_ver.status.success());
+    assert!(String::from_utf8(cs_ver.stdout).unwrap().starts_with("cs "));
+
+    let full_ver = Command::new(full).args(["version"]).output().unwrap();
+    assert!(full_ver.status.success());
+    assert!(String::from_utf8(full_ver.stdout)
+        .unwrap()
+        .starts_with("controller-studio "));
+
+    let full_help = Command::new(full).args(["help"]).output().unwrap();
+    assert!(full_help.status.success());
+    assert!(String::from_utf8(full_help.stdout)
+        .unwrap()
+        .contains("controller-studio <command>"));
+
+    // Live workflow using `cs sim` + nested/short commands
+    let mut simulator = Simulator(
+        Command::new(cs)
+            .args(["sim", "0"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut ready = String::new();
+    BufReader::new(simulator.0.stdout.take().unwrap())
+        .read_line(&mut ready)
+        .unwrap();
+    let address = ready.split_whitespace().last().unwrap();
+
+    let run_cs_json = |args: &[&str]| -> serde_json::Value {
+        let out = Command::new(cs).args(args).output().unwrap();
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+
+    assert_eq!(
+        run_cs_json(&["fw", address, "--json"])["hardware_name"],
+        "SIM-LOCAL"
+    );
+    assert_eq!(run_cs_json(&["scan", address]), serde_json::json!([7]));
+    assert!(
+        run_cs_json(&["sd", "ls", address, "/logs"])
+            .as_array()
+            .unwrap()
+            .len()
+            >= 2
+    );
+    assert_eq!(
+        run_cs_json(&["lisp", "stop", address])["acknowledged"],
+        true
+    );
+    assert_eq!(
+        run_cs_json(&["lisp", "start", address])["acknowledged"],
+        true
+    );
+    assert_eq!(run_cs_json(&["swd", "connect", address])["connected"], true);
+    assert_eq!(
+        run_cs_json(&["swd", "read", address, "0x08000000", "8"])["length"],
+        8
+    );
+    assert_eq!(run_cs_json(&["estop", address])["stopped"], true);
+    assert_eq!(
+        run_cs_json(&["fw", "match", "VESC_60_mk5.bin", "60_mk5"])["confidence"],
+        "exact"
+    );
+}
