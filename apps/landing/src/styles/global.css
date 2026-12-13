@@ -214,10 +214,11 @@ section[id] {
 
 /* Monumental single-line footer wordmark */
 .cs-wordmark {
-  font-size: clamp(1.7rem, 6.8vw, 5.75rem);
+  font-size: clamp(1.45rem, 6.4vw, 5.65rem);
   font-weight: 700;
   letter-spacing: -0.045em;
-  line-height: 0.94;
+  line-height: 1.1;
+  padding-block: 0.1em;
   white-space: nowrap;
   user-select: none;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.025) 84%, transparent 100%);

@@ -14,10 +14,10 @@ const REPO_URL = "https://github.com/blaisewf/controller-studio";
 <BaseLayout>
   <!-- Crisp drafting topbar aligned to vertical rails -->
   <header class="sticky top-0 z-40 border-b border-[#1b1b21] bg-[#070709]/88 backdrop-blur-md">
-    <div class="cs-rail-container flex h-14 items-center justify-between gap-3 px-4 sm:px-10">
-      <a href="#top" class="flex items-center gap-2.5 rounded-lg text-sm font-semibold tracking-tight text-[#fafafa]">
-        <img src="/app-icon.svg" alt="Controller Studio" width="26" height="26" class="h-6.5 w-6.5 shrink-0" />
-        <span>Controller Studio</span>
+    <div class="cs-rail-container flex h-14 items-center justify-between gap-2 px-4 sm:gap-3 sm:px-10">
+      <a href="#top" class="flex min-w-0 items-center gap-2 rounded-lg text-[13px] font-semibold tracking-tight text-[#fafafa] sm:gap-2.5 sm:text-sm">
+        <img src="/app-icon.svg" alt="Controller Studio" width="24" height="24" class="h-6 w-6 shrink-0 sm:h-6.5 sm:w-6.5" />
+        <span class="truncate whitespace-nowrap">Controller Studio</span>
       </a>
 
       <nav aria-label="Primary navigation" class="hidden items-center gap-7 text-xs font-medium text-[#9b9ba6] md:flex">
@@ -32,19 +32,19 @@ const REPO_URL = "https://github.com/blaisewf/controller-studio";
         </a>
       </nav>
 
-      <div class="flex items-center gap-2">
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <a
           href="/docs/"
-          class="cs-btn-tactile inline-flex h-9 items-center rounded-lg border border-[#282832] bg-[#111115] px-3 text-xs font-medium text-[#fafafa] hover:bg-[#191920] md:hidden"
+          class="cs-btn-tactile inline-flex h-8.5 items-center whitespace-nowrap rounded-lg border border-[#282832] bg-[#111115] px-2.5 text-xs font-medium text-[#fafafa] hover:bg-[#191920] sm:h-9 sm:px-3 md:hidden"
         >
           Docs
         </a>
         <a
           href={STUDIO_URL}
-          class="cs-btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3.5 text-xs font-semibold text-[#09090b]"
+          class="cs-btn-primary inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-lg bg-white px-3 text-xs font-semibold text-[#09090b] sm:h-9 sm:px-3.5"
         >
-          Launch Studio
-          <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          <span class="hidden sm:inline">Launch </span>Studio
+          <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </a>
       </div>
     </div>
@@ -61,7 +61,7 @@ const REPO_URL = "https://github.com/blaisewf/controller-studio";
       <div class="cs-rail-container relative px-4 pt-8 pb-12 sm:px-10 sm:pt-18 sm:pb-24">
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-end lg:gap-12">
           <div>
-            <h1 class="text-balance text-[2.25rem] leading-[1.03] font-semibold tracking-[-0.045em] text-[#fafafa] sm:text-6xl sm:leading-[0.98] lg:text-[4.25rem]">
+            <h1 class="text-balance text-[2.25rem] leading-[1.08] font-semibold tracking-[-0.045em] text-[#fafafa] sm:text-6xl sm:leading-[1.03] lg:text-[4.25rem]">
               The workstation VESC® hardware deserves.
             </h1>
           </div>

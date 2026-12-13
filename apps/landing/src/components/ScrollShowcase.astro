@@ -82,21 +82,21 @@ const chapters = [
       </div>
 
       <!-- Right: Sticky live instrumentation viewport (+ mobile active description) -->
-      <div class="space-y-4 lg:sticky lg:top-20">
+      <div class="min-w-0 space-y-4 lg:sticky lg:top-20">
         <!-- Mobile active chapter summary -->
-        <div class="lg:hidden">
+        <div class="min-w-0 lg:hidden">
           {chapters.map((c, idx) => (
             <div data-mobile-copy={c.id} class={idx === 0 ? "space-y-2" : "hidden space-y-2"}>
               <h3 class="text-base font-semibold tracking-tight text-[#fafafa]">{c.title}</h3>
               <p class="text-sm leading-relaxed text-[#9b9ba6]">{c.body}</p>
-              <p class="font-mono text-[10px] leading-relaxed text-[#71717a]">{c.meta}</p>
+              <p class="break-words font-mono text-[10px] leading-relaxed text-[#71717a]">{c.meta}</p>
             </div>
           ))}
         </div>
-        <div class="overflow-hidden rounded-lg border border-[#24242d] bg-[#0c0c0f] shadow-[0_24px_70px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.06)]">
+        <div class="min-w-0 overflow-hidden rounded-lg border border-[#24242d] bg-[#0c0c0f] shadow-[0_24px_70px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.06)]">
           <!-- Panel 01: FOC -->
-          <div data-chapter-view="foc" class="cs-scroll-panel p-5 sm:p-6">
-            <div class="flex items-center justify-between border-b border-[#202026] pb-3.5 text-xs">
+          <div data-chapter-view="foc" class="cs-scroll-panel min-w-0 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#202026] pb-3.5 text-xs">
               <span class="font-medium text-[#fafafa]">All-CAN Auto FOC · Dual Drive</span>
               <span class="rounded-md bg-[#fbbf24]/15 px-2 py-0.5 font-mono text-[10px] text-[#fbbf24]">WHEELS CLEAR CHECKED</span>
             </div>
@@ -131,17 +131,17 @@ const chapters = [
           </div>
 
           <!-- Panel 02: Firmware & SWD -->
-          <div data-chapter-view="firmware" class="cs-scroll-panel hidden p-5 sm:p-6">
-            <div class="flex items-center justify-between border-b border-[#202026] pb-3.5 text-xs">
+          <div data-chapter-view="firmware" class="cs-scroll-panel hidden min-w-0 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#202026] pb-3.5 text-xs">
               <span class="font-medium text-[#fafafa]">Firmware &amp; SWD Programmer</span>
               <span class="rounded-md bg-[#34d399]/15 px-2 py-0.5 font-mono text-[10px] text-[#34d399]">EXACT HARDWARE MATCH</span>
             </div>
-            <div class="mt-4 space-y-3 font-mono text-xs">
-              <div class="flex items-center justify-between rounded-md border border-[#202026] bg-[#111115] px-3.5 py-2.5">
-                <span class="text-[#fafafa]">VESC_60_MK5_6.06.bin</span>
-                <span class="text-[#34d399]">CRC 0x4F2A · Verified</span>
+            <div class="mt-4 min-w-0 space-y-3 font-mono text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-[#202026] bg-[#111115] px-3 py-2.5">
+                <span class="truncate text-[#fafafa]">VESC_60_MK5_6.06.bin</span>
+                <span class="shrink-0 text-[#34d399]">CRC 0x4F2A · Verified</span>
               </div>
-              <pre class="overflow-x-auto rounded-md border border-[#202026] bg-[#08080a] p-3.5 text-[11px] leading-relaxed text-[#d4d4d8]">[SWD] COMM_BM_CONNECT → STM32F405RGT6 (OK)
+              <pre class="max-w-full overflow-x-auto rounded-md border border-[#202026] bg-[#08080a] p-3 text-[11px] leading-relaxed text-[#d4d4d8]">[SWD] COMM_BM_CONNECT → STM32F405RGT6 (OK)
 [SWD] 0x08000000: 00 00 02 20 8D 01 00 08 41 02 00 08
 [SWD] Erasing application flash across CAN 0, 7…
 [SWD] Bootloader verified · Ready to reboot</pre>
@@ -149,8 +149,8 @@ const chapters = [
           </div>
 
           <!-- Panel 03: GNSS & FFT -->
-          <div data-chapter-view="gnss" class="cs-scroll-panel hidden p-5 sm:p-6">
-            <div class="flex items-center justify-between border-b border-[#202026] pb-3.5 text-xs">
+          <div data-chapter-view="gnss" class="cs-scroll-panel hidden min-w-0 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#202026] pb-3.5 text-xs">
               <span class="font-medium text-[#fafafa]">Offline GNSS Route &amp; Phase FFT</span>
               <span class="font-mono text-[10px] text-[#9b9ba6]">14.8 km · 420 Hz peak</span>
             </div>
@@ -186,16 +186,16 @@ const chapters = [
           </div>
 
           <!-- Panel 04: LispBM & QML -->
-          <div data-chapter-view="qml" class="cs-scroll-panel hidden p-5 sm:p-6">
-            <div class="flex items-center justify-between border-b border-[#202026] pb-3.5 text-xs">
+          <div data-chapter-view="qml" class="cs-scroll-panel hidden min-w-0 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#202026] pb-3.5 text-xs">
               <span class="font-medium text-[#fafafa]">LispBM REPL &amp; Sandboxed QML UI</span>
               <span class="font-mono text-[10px] text-[#34d399]">CPU 4.2% · HEAP 18%</span>
             </div>
-            <div class="mt-4 space-y-3">
-              <pre class="overflow-x-auto rounded-md border border-[#202026] bg-[#08080a] p-3.5 font-mono text-[11px] leading-relaxed text-[#a1a1aa]"><span class="text-[#fafafa]">lbm&gt;</span> (defun pack-watts () (* (get-vin) (get-current-in)))
+            <div class="mt-4 min-w-0 space-y-3">
+              <pre class="max-w-full overflow-x-auto rounded-md border border-[#202026] bg-[#08080a] p-3 font-mono text-[11px] leading-relaxed text-[#a1a1aa]"><span class="text-[#fafafa]">lbm&gt;</span> (defun pack-watts () (* (get-vin) (get-current-in)))
 <span class="text-[#fafafa]">lbm&gt;</span> (pack-watts)
 <span class="text-[#34d399]">=&gt; 1141.32</span></pre>
-              <div class="flex items-center justify-between rounded-md border border-[#202026] bg-[#111115] px-3.5 py-2.5 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-[#202026] bg-[#111115] px-3 py-2.5 text-xs">
                 <span class="text-[#9b9ba6]">QML package preview: 6 elements active</span>
                 <span class="font-mono text-[#fafafa]">.vescpkg verified</span>
               </div>
