@@ -11,7 +11,7 @@ const REPO_URL = "https://github.com/blaisewf/controller-studio";
 
 <BaseLayout>
   <!-- Sticky glassmorphic navigation -->
-  <header class="sticky top-0 z-40 border-b border-[#222228]/80 bg-[#08080a]/85 backdrop-blur-md">
+  <header class="sticky top-0 z-40 border-b border-[#222228]/80 bg-[#08080a]/82 backdrop-blur-md">
     <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
       <a href="#top" class="flex items-center gap-2.5 rounded-lg text-sm font-semibold tracking-tight text-[#fafafa]">
         <img src="/app-icon.svg" alt="Controller Studio" width="28" height="28" class="h-7 w-7 shrink-0" />
@@ -33,13 +33,13 @@ const REPO_URL = "https://github.com/blaisewf/controller-studio";
           href={REPO_URL}
           target="_blank"
           rel="noreferrer"
-          class="hidden h-9 items-center rounded-lg border border-[#222228] bg-[#141418] px-3 text-xs font-medium text-[#fafafa] transition-colors hover:bg-[#1b1b20] sm:inline-flex"
+          class="cs-btn-tactile hidden h-9 items-center rounded-lg border border-[#222228] bg-[#141418] px-3 text-xs font-medium text-[#fafafa] hover:bg-[#1b1b20] sm:inline-flex"
         >
           Source
         </a>
         <a
           href={STUDIO_URL}
-          class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3.5 text-xs font-semibold text-[#09090b] transition-opacity hover:opacity-90"
+          class="cs-btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3.5 text-xs font-semibold text-[#09090b]"
         >
           Launch Studio
           <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -53,14 +53,14 @@ const REPO_URL = "https://github.com/blaisewf/controller-studio";
     <section class="cs-hero-grid relative overflow-hidden border-b border-[#222228]/70">
       <div class="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-20 sm:pb-24">
         <div class="mx-auto max-w-3xl text-center">
-          <div class="mb-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-lg border border-[#222228] bg-[#141418]/90 px-3 py-1 font-mono text-[11px] text-[#a1a1aa] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+          <div class="mb-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-lg border border-[#222228] bg-[#141418]/90 px-3 py-1 font-mono text-[11px] text-[#a1a1aa] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
             <span class="size-1.5 rounded-full bg-[#34d399]" aria-hidden="true"></span>
             <span>Open-Source · GPL-3.0-or-later</span>
             <span aria-hidden="true">·</span>
             <span class="text-[#fafafa]">Rust + WebAssembly + Tauri 2</span>
           </div>
 
-          <h1 class="text-balance text-4xl font-semibold tracking-[-0.04em] text-[#fafafa] sm:text-6xl sm:leading-[1.05]">
+          <h1 class="cs-headline-gradient text-balance text-4xl font-semibold tracking-[-0.045em] sm:text-6xl sm:leading-[1.03]">
             Precision control for VESC® hardware.
           </h1>
 
@@ -73,14 +73,14 @@ const REPO_URL = "https://github.com/blaisewf/controller-studio";
           <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
             <a
               href={STUDIO_URL}
-              class="inline-flex h-11 items-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-[#09090b] transition-opacity hover:opacity-90"
+              class="cs-btn-primary inline-flex h-11 items-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-[#09090b]"
             >
               Launch Web Studio
               <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </a>
             <a
               href="#platforms"
-              class="inline-flex h-11 items-center gap-2 rounded-lg border border-[#32323b] bg-[#141418] px-5 text-sm font-medium text-[#fafafa] transition-colors hover:bg-[#1b1b20]"
+              class="cs-btn-tactile inline-flex h-11 items-center gap-2 rounded-lg border border-[#32323b] bg-[#141418] px-5 text-sm font-medium text-[#fafafa] hover:bg-[#1b1b20]"
             >
               Desktop, Mobile &amp; CLI
             </a>
@@ -93,14 +93,14 @@ const REPO_URL = "https://github.com/blaisewf/controller-studio";
         </div>
 
         <!-- Credibility / benchmark metrics bar -->
-        <dl class="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <dl class="cs-reveal mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             ["76", "Official VESC schemas", "FW 3.x through 8.x + custom"],
             ["8.9 MB", "Native desktop binary", "Thin-LTO Rust + Tauri 2"],
             ["981 KB", "Shared WASM core", "Runs offline in browser"],
             ["0", "Cloud dependencies", "Local-first & zero telemetry"],
           ].map(([stat, label, sub]) => (
-            <div class="cs-frame p-4">
+            <div class="cs-card p-4">
               <dt class="font-mono text-2xl font-semibold tracking-tight text-[#fafafa] tabular-nums sm:text-3xl">{stat}</dt>
               <dd class="mt-1 text-xs font-medium text-[#fafafa]">{label}</dd>
               <dd class="mt-0.5 text-[11px] text-[#a1a1aa]">{sub}</dd>
@@ -116,7 +116,7 @@ const REPO_URL = "https://github.com/blaisewf/controller-studio";
 
     <!-- Architecture & Safety Pillars -->
     <section id="architecture" class="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-      <div class="max-w-2xl">
+      <div class="cs-reveal max-w-2xl">
         <p class="font-mono text-xs uppercase tracking-[0.12em] text-[#a1a1aa]">Built for Real Hardware</p>
         <h2 class="mt-2 text-balance text-2xl font-semibold tracking-[-0.03em] sm:text-4xl">
           One Rust core. Zero shortcuts.
@@ -137,7 +137,7 @@ const REPO_URL = "https://github.com/blaisewf/controller-studio";
             body: "Continuous CI checks our Rust framing, wire floats, Heatshrink staging, Qt INI recovery, and diagnostic buffers directly against pinned vedderb/vesc_tool and vedderb/bldc source.",
           },
         ].map(({ title, body }) => (
-          <div class="cs-frame p-5">
+          <div class="cs-card cs-reveal p-5">
             <h3 class="text-base font-semibold tracking-tight text-[#fafafa]">{title}</h3>
             <p class="mt-2 text-sm leading-relaxed text-[#a1a1aa]">{body}</p>
           </div>
@@ -148,3 +148,37 @@ const REPO_URL = "https://github.com/blaisewf/controller-studio";
 
   <SiteFooter studioUrl={STUDIO_URL} repoUrl={REPO_URL} />
 </BaseLayout>
+
+<script>
+  // Cursor-reactive spotlight across cards (horizonx / affectui inspired)
+  document.querySelectorAll<HTMLElement>(".cs-card").forEach((card) => {
+    card.addEventListener("pointermove", (e) => {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+      card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    });
+  });
+
+  // Progressive 60fps scroll reveal (only arms elements currently below viewport)
+  const reveals = document.querySelectorAll<HTMLElement>(".cs-reveal");
+  if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.setAttribute("data-reveal", "visible");
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0, rootMargin: "0px 0px -12px 0px" },
+    );
+    reveals.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top > window.innerHeight * 0.98) {
+        el.setAttribute("data-reveal", "pending");
+        io.observe(el);
+      }
+    });
+  }
+</script>
